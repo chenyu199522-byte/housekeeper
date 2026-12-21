@@ -1,0 +1,74 @@
+.finance-shell :is(.plan-section,.subscription-manager) {
+  container-type:inline-size;
+  min-width:0;
+  padding:clamp(14px,1.3vw,22px);
+  color:var(--hk-text);
+}
+.plan-section { container-name:plan-section; }
+.plan-section .finance-section-heading, .subscription-manager .finance-section-heading { margin-bottom:12px; }
+.plan-section .finance-section-meta { display:block; margin-top:4px; font-variant-numeric:tabular-nums; }
+.plan-section .plan-add-action, .plan-section .plan-save-action {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  border-radius:8px; border:1px solid var(--hk-line); min-height:32px; padding:4px 10px;
+  font-size:12px; font-weight:600; line-height:1.4; color:var(--hk-text); background:var(--hk-field);
+}
+.plan-section .plan-add-action:focus-visible, .plan-section button:focus-visible { outline:2px solid var(--hk-accent-ink); outline-offset:2px; }
+.plan-section .plan-add-action[aria-expanded='true'], .plan-section .plan-save-action { border-color:color-mix(in srgb,var(--hk-accent-ink) 36%,var(--hk-line)); }
+.plan-section .plan-save-action { color:var(--hk-text); background:color-mix(in srgb,var(--hk-accent-ink) 16%,var(--hk-field)); justify-self:start; }
+.plan-section .plan-entry-form { min-width:0; padding:12px; margin-bottom:10px; border:1px solid var(--hk-line); border-radius:12px; background:var(--hk-field); }
+.plan-section .plan-entry-form[hidden] { display:none; }
+.plan-entry-form fieldset { margin:0; padding:0; border:0; min-width:0; }
+.plan-section .plan-entry-form label { display:block; color:var(--hk-muted); font-size:12px; line-height:18px; }
+.plan-section .plan-entry-form .grid-cols-2 { align-items:end; gap:12px; }
+.plan-section .plan-record [class~="text-[10px]"] { font-size:12px; }
+.plan-entry-form input { width:100%; min-width:0; color:var(--hk-text); }
+.plan-budget-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(7em,.65fr) auto; align-items:end; gap:8px; }
+.plan-records { display:grid; gap:8px; max-height:22rem; overflow:auto; }
+.plan-records > p, .subscription-manager .plan-empty { margin:0; padding:12px 2px; color:var(--hk-muted); text-align:start; font-size:13px; }
+.plan-record { padding:12px; border:1px solid var(--hk-line); border-radius:12px; background:var(--hk-field); color:var(--hk-text); font-variant-numeric:tabular-nums; }
+.plan-record[data-over-budget='true'] { border-color:color-mix(in srgb,var(--hk-negative) 45%,var(--hk-line)); }
+.plan-record .font-medium { font-size:14px; font-weight:650; overflow-wrap:anywhere; }
+.plan-record > div { gap:6px 12px; flex-wrap:wrap; }
+.plan-record button { font-size:12px; }
+.plan-progress { height:5px; overflow:hidden; border-radius:99px; background:color-mix(in srgb,var(--hk-muted) 23%,transparent); }
+.plan-progress > div { border-radius:inherit; }
+.plan-record :is(.text-white,.text-slate-300) { color:var(--hk-text); }
+.plan-record .text-slate-400 { color:var(--hk-muted); }
+.plan-record .text-rose-300 { color:var(--hk-negative); }
+.plan-record .text-sky-300 { color:var(--hk-blue); }
+.plan-record .text-emerald-300 { color:var(--hk-positive); }
+.hk-app[data-wallpaper='image'] .plan-record { background:color-mix(in srgb,var(--hk-field) 74%,transparent); }
+@media (hover:hover) {
+  .plan-section .plan-add-action:hover,.plan-section .plan-save-action:hover { background:var(--hk-raised); border-color:var(--hk-accent-ink); }
+}
+@container plan-section (max-width:410px) {
+  .plan-section .plan-budget-fields { grid-template-columns:minmax(0,1fr) minmax(6em,.8fr); }
+  .plan-budget-fields > button { grid-column:1/-1; }
+  .plan-entry-form .grid-cols-3 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .plan-entry-form .grid-cols-3 > :last-child { grid-column:1/-1; }
+}
+@container plan-section (max-width:365px) {
+  .plan-section .plan-entry-form :is(.grid-cols-2,.grid-cols-3,.plan-budget-fields) { grid-template-columns:minmax(0,1fr); }
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  .hk-app[data-wallpaper='image'] .plan-record { background:var(--hk-field); }
+}
+
+/* Content width, not the monitor, decides whether three usable forms fit. */
+.hk-app .ve-surface[data-density]:not([data-density=custom]):not([data-ve-custom-main]) .finance-shell > .grid:has(> .plan-section) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));
+  align-items:start;
+  gap:var(--hk-display-gap,14px);
+}
+.hk-app .ve-surface[data-density]:not([data-density=custom]):not([data-ve-custom-main]) .plan-section {
+  padding:var(--hk-display-space,16px);
+}
+.hk-app .ve-surface[data-density]:not([data-density=custom]):not([data-ve-custom-main]) .plan-records {
+  max-height:none;
+  overflow:visible;
+  grid-template-columns:minmax(0,1fr);
+  gap:calc(.7 * var(--hk-display-gap,14px));
+}
+.plan-section .plan-record {min-width:0;overflow-wrap:anywhere}
+:where(.ve-surface[data-density=comfortable]) .plan-record .font-medium {font-size:var(--hk-display-body,16px)}

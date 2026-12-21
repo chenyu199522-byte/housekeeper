@@ -1,0 +1,90 @@
+.wallet-detail .wallet-profile{min-width:0}
+.wallet-detail .wallet-profile fieldset{margin:0;border:0;padding:0;min-width:0}
+.wallet-detail .wallet-profile .profile-full{grid-column:1/-1}
+.wallet-detail .wallet-profile .profile-layout{display:block;container:profilebody / inline-size}
+.wallet-detail .wallet-profile .profile-layout header{display:flex;align-items:center;justify-content:space-between;gap:6px 13px;flex-wrap:wrap}
+.wallet-detail .wallet-profile .profile-group header{min-height:32px;margin:0 4px 8px}
+.wallet-detail .wallet-profile .profile-layout header h3{font-size:17px;font-weight:620;display:flex;align-items:center;gap:9px}
+.wallet-detail .wallet-profile .profile-layout header>span{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+.wallet-detail .wallet-profile .facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:0 19px;gap:0 36px}
+.wallet-detail .wallet-profile .facts .readout{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:67px;padding:13px 0;min-width:0;position:relative}
+.wallet-detail .wallet-profile .facts .readout:nth-child(n+3){border-top:1px solid var(--line)}
+.wallet-detail .wallet-profile .facts .readout:nth-child(even):before{content:"";position:absolute;left:-18px;top:28%;height:44%;width:1px;background:var(--line)}
+.wallet-detail .wallet-profile .facts dt{color:#b4c1d3;font-size:14px;flex-shrink:0}
+.wallet-detail .wallet-profile .facts dd{color:var(--ink);text-align:right;font-size:15px;font-weight:550;overflow-wrap:anywhere;min-width:0}
+.wallet-detail .wallet-profile .facts dd.blank{color:#a3afc4;font-size:14px;font-weight:400}
+.wallet-detail .wallet-profile .facts .readout.memo{grid-column:1/-1}
+.wallet-detail .wallet-profile .facts .readout.memo dd{white-space:pre-wrap;font-weight:420}
+.wallet-detail .wallet-profile .profile-layout button.profile-edit{font-size:14px;font-weight:520;color:var(--mint);min-height:32px;padding:3px 7px;gap:6px;border-radius:8px}
+.wallet-detail .wallet-profile .profile-layout button.profile-edit:hover{background:#96e4cb12}
+.wallet-detail .wallet-profile .profile-pane .profile-tools{display:flex;flex-wrap:wrap;gap:10px 14px;justify-content:space-between;align-items:center}
+.wallet-detail .wallet-profile .profile-tools{margin:0 3px}
+.wallet-detail .wallet-profile .profile-tools>span,.wallet-detail .wallet-profile .edit-ending>span{font-size:12.5px;color:#a9b7cd}
+.wallet-detail .wallet-profile .profile-tools>span.warn{color:#ffb4bc}
+.wallet-detail .wallet-profile .tool-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wallet-detail .wallet-profile button.small-edit{display:inline-flex;gap:6px;color:#c9d5e8;background:#222835;padding:8px 13px;font-weight:510;font-size:13px;border-radius:10px;min-height:36px}
+.wallet-detail .wallet-profile button.small-edit.negative{color:#ffa4b0;background:#37202c}
+.wallet-detail .wallet-profile button.small-edit.positive{color:#92e3c7;background:#233e38}
+.wallet-detail .wallet-profile button.small-edit.save{color:#08241b;background:#90e4c5}
+.wallet-detail .wallet-profile button.small-edit:hover{filter:brightness(1.16)}
+.wallet-detail .wallet-profile .offer-shelf{padding:12px 18px}
+.wallet-detail .wallet-profile .offer-shelf header h3{font-size:15px}
+.wallet-detail .wallet-profile .offer-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 0;margin-top:9px;border-top:1px solid var(--line)}
+.wallet-detail .wallet-profile .offer-entry>div{min-width:0;overflow-wrap:anywhere}
+.wallet-detail .wallet-profile .offer-entry strong{font-size:14px;font-weight:530}
+.wallet-detail .wallet-profile .offer-entry small{display:block;font-size:12px;color:var(--dim);margin-top:3px}
+.wallet-detail .wallet-profile .offer-entry button{flex:none}
+.wallet-detail .wallet-profile .profile-layout :is(input,select){color-scheme:dark;box-sizing:border-box;padding:9px 11px;border:1px solid #354050;border-radius:10px;font-size:15px;line-height:1.5;color:#eef5ff;background:#10151f;min-height:41px;min-width:0;max-width:100%;width:100%;font-family:inherit}
+.wallet-detail .wallet-profile .profile-layout input::placeholder{color:#96a5be}
+.wallet-detail .wallet-profile .profile-fields,.wallet-detail .wallet-profile .offer-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.wallet-detail .wallet-profile .offer-fields{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.wallet-detail .wallet-profile .edit-entry{min-width:0;color:#becde1;font-size:13px;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.wallet-detail .wallet-profile .profile-form{padding:20px}
+.wallet-detail .wallet-profile .profile-offer-form{border-top:1px solid var(--line);padding:13px 0 2px;margin-top:11px}
+.wallet-detail .wallet-profile .profile-layout .edit-ending{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-top:16px}
+.wallet-detail .wallet-profile .edit-ending>span{margin-right:auto}
+.wallet-detail .wallet-profile .profile-layout :is(input,select,button):focus-visible{outline:2px solid #9edbff;outline-offset:2px}
+@container openview (max-width:1480px){
+ .wallet-detail .wallet-profile .facts{padding:0 14px;column-gap:26px}
+ .wallet-detail .wallet-profile .facts .readout:nth-child(even):before{left:-13px}
+ .wallet-detail .wallet-profile .facts .readout{min-height:63px;gap:7px}
+}
+@container openview (max-width:1150px){
+ .wallet-detail .wallet-profile .facts .readout{min-height:56px}
+}
+@container openview (max-width:560px){
+ .wallet-detail .wallet-profile .facts{grid-template-columns:minmax(0,1fr)}
+ .wallet-detail .wallet-profile .facts .readout:nth-child(even):before{display:none}
+ .wallet-detail .wallet-profile .facts .readout:nth-child(2){border-top:1px solid var(--line)}
+ .wallet-detail .wallet-profile .facts .readout{min-height:48px;padding:10px 0}
+ .wallet-detail .wallet-profile .profile-layout header h3{font-size:15px}
+ .wallet-detail .wallet-profile .profile-layout header>span{font-size:12px}
+ .wallet-detail .wallet-profile .profile-fields,.wallet-detail .wallet-profile .offer-fields{grid-template-columns:minmax(0,1fr);gap:11px}
+ .wallet-detail .wallet-profile .profile-layout .offer-shelf{padding:8px 12px}
+ .wallet-detail .wallet-profile .profile-form{padding:15px}
+ .wallet-detail .wallet-profile .profile-layout input{font-size:16px}
+ .wallet-detail .wallet-profile .profile-layout .tool-actions{gap:8px}
+ .wallet-detail .wallet-profile .profile-layout .small-edit{font-size:13px;padding:6px 10px}
+}
+@media(pointer:coarse){
+ .wallet-detail .wallet-profile .profile-layout button{min-height:44px}
+}
+
+.wallet-detail .wallet-profile .profile-pane{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px 22px;min-width:0}
+.wallet-detail .wallet-profile .profile-pane>*{min-width:0}
+.wallet-detail .wallet-profile .profile-pane>:is(.profile-tools,.wallet-invalid),
+.wallet-detail .wallet-profile [data-editing=true] .profile-group{grid-column:1/-1}
+.wallet-detail .wallet-profile .profile-pane :is(.facts,.profile-form){background:var(--aw-soft,var(--panel));border:1px solid var(--aw-line,var(--line));border-radius:13px}
+.wallet-detail .wallet-profile .profile-pane .facts .readout{min-height:47px;padding-block:9px}
+.wallet-detail .wallet-profile .profile-pane .facts :is(dt,dd,dd.blank){font-size:13px;line-height:1.45}
+.wallet-detail .wallet-profile .profile-pane .profile-fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.wallet-detail .wallet-profile .profile-pane .profile-fields .profile-full:first-child{grid-column:span 2}
+@container profilebody (max-width:1100px){
+ .wallet-detail .wallet-profile .profile-pane{grid-template-columns:minmax(0,1fr)}
+ .wallet-detail .wallet-profile .profile-pane .profile-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container profilebody (max-width:560px){
+ .wallet-detail .wallet-profile .profile-pane .profile-fields,.wallet-detail .wallet-profile .profile-pane .facts{grid-template-columns:minmax(0,1fr)}
+ .wallet-detail .wallet-profile .profile-pane .profile-fields .profile-full:first-child{grid-column:1/-1}
+ .wallet-detail .wallet-profile .profile-pane .facts .readout:before{display:none}
+}

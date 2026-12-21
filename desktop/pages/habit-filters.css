@@ -1,0 +1,102 @@
+.habit-page { gap:clamp(.85rem,1.7vh,1.35rem); }
+.habit-heading { flex-wrap:wrap; gap:.8rem 1.3rem; }
+.habit-heading h2 { font-size:clamp(1.38rem,2vw,1.85rem); }
+.habit-filters {
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
+  flex:1 1 36rem; gap:.55rem .85rem; max-width:49rem;
+}
+.habit-filters .hk-local-search { flex:1 1 12rem; }
+.habit-filter-options {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.15rem; padding:.2rem;
+  background:var(--hk-panel); border:1px solid var(--hk-border,var(--hk-line));
+  border-radius:calc(var(--hk-radius,16px) * .75);
+}
+.habit-filter-options button {
+  color:var(--hk-muted); border-radius:calc(var(--hk-radius,16px) * .57);
+  font-size:.82rem; font-weight:600; padding:.3rem .65rem; min-height:1.95rem;
+}
+.habit-filter-options button:hover { background:var(--hk-field); }
+.habit-filter-options button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--hk-accent,var(--hk-accent-ink)) 15%,var(--hk-panel));
+  color:var(--hk-ink,var(--hk-text));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hk-accent,var(--hk-accent-ink)) 32%,transparent);
+}
+.habit-page .habit-calendar-list {
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(16.5rem,15vw,20rem)),1fr));
+  gap:clamp(.7rem,1vw,1rem);
+  padding:.2rem .25rem 1rem;
+}
+.habit-page .habit-calendar { border-radius:var(--hk-radius,18px); }
+.habit-page .habit-calendar header { gap:.4rem; }
+.habit-page .habit-calendar h3 { font-size:1rem; }
+.habit-page .habit-calendar .habit-delete { width:28px; height:28px; }
+.habit-page .habit-calendar .habit-month-grid button { font-size:.74rem; }
+.habit-page .habit-calendar .habit-month-grid button:disabled { opacity:.52; }
+.habit-page .habit-calendar .habit-month-grid [aria-current=date] { outline-width:2px; outline-offset:1px; }
+.habit-page .habit-calendar-meta, .habit-page .habit-calendar .habit-today { font-size:.76rem; }
+.habit-page .habit-calendar .habit-today:hover:not(:disabled) { background:color-mix(in srgb,var(--habit-color) 15%,var(--hk-panel)); }
+@media(max-width:1400px) {
+  .habit-filters { order:1; flex-basis:100%; max-width:none; justify-content:space-between; }
+  .habit-heading > div:first-child p { display:none; }
+  .habit-page .habit-summary > div { padding:.5rem .75rem; min-height:3.5rem; gap:.55rem; }
+}
+@media(max-height:760px) {
+  .habit-page { gap:.65rem; }
+  .habit-heading { row-gap:.55rem; }
+}
+/* Let the summary scroll away before the list gets shorter than a month card. */
+@media(max-height:650px) and (min-width:768px) {
+  .habit-page { overflow-y:auto; }
+  .habit-page > * { flex-shrink:0; }
+  .habit-page .habit-calendar-list { overflow:visible; }
+}
+@media(max-width:700px) {
+  .habit-filter-options { flex:1 1 100%; justify-content:space-between; }
+  .habit-filter-options button { padding-inline:.4rem; }
+}
+
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page {
+  gap:var(--hk-display-gap,14px);
+  --day-box:calc(var(--hk-display-body,15px) * 2 - 1px);
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page .habit-calendar-list {
+  --grid-card-min:clamp(18rem,16vw,22rem);
+  --grid-gutter:var(--hk-display-gap,14px);
+  gap:var(--card-gap,var(--grid-gutter));
+}
+.ve-surface[data-density=compact]:where(:not([data-ve-custom-main])) .habit-page .habit-calendar-list { --grid-card-min:clamp(16.5rem,15vw,20rem); }
+.ve-surface[data-density=comfortable]:where(:not([data-ve-custom-main])) .habit-page .habit-calendar-list { --grid-card-min:clamp(20rem,18vw,24rem); }
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page .habit-calendar {
+  padding:var(--hk-display-space,16px);
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page .habit-month-grid {
+  grid-template-rows:20px repeat(6,var(--day-box));
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page .habit-month-grid button {
+  font-size:calc(var(--hk-display-body,15px) - 2px);
+  width:calc(var(--day-box) - 2px);height:calc(var(--day-box) - 2px);
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-calendar h3 {font-size:calc(var(--hk-display-body,15px) + 1px)}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-calendar :is(.habit-calendar-meta,.habit-today) {
+  font-size:max(12px,calc(var(--hk-display-body,15px) - 2px));
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page :is(.habit-weekday,.habit-week-summary small) {font-size:12px}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page .habit-today {min-height:34px}
+@media (min-width:768px) and (max-height:800px) {
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page {overflow-y:auto}
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page > * {flex-shrink:0}
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .habit-page .habit-calendar-list {overflow:visible}
+}
+
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .habit-page {container:habit / inline-size}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .habit-page .habit-heading > div:last-child {flex-wrap:wrap}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .habit-page .habit-summary > div {min-width:0;flex-wrap:wrap}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .habit-page .habit-calendar-list {align-content:start}
+@container habit (max-width:950px) {
+  .habit-page .habit-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container habit (max-width:580px) {
+  .habit-page .habit-filter-options {flex:1 1 100%;justify-content:space-between}
+  .habit-page .habit-filter-options button {padding-inline:.4rem}
+  .habit-page .habit-summary .habit-week-summary {grid-column:1/-1}
+}

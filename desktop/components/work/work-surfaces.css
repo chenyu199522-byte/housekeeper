@@ -1,0 +1,254 @@
+/* WorkIncome renders the platform ledger outside .wi-home. Keep shared controls scoped. */
+.wi-home, .wi-library, .wi-setup[data-job], .wi-editor, .wi-home .wi, .wi-home .wi-switch {
+  --wi-gap: var(--hk-display-gap,14px);
+  --wi-glass: color-mix(in srgb,var(--hk-panel) 55%,transparent);
+  --work-tint: var(--hk-positive);
+  font-size: var(--hk-display-body,15px);
+}
+:is(.wi-home,.wi-template,.wi-setup,.wi-editor,.wd-jobs tr)[data-job=salary] {--work-tint:var(--hk-blue)}
+:is(.wi-home,.wi-template,.wi-setup,.wi-editor,.wd-jobs tr)[data-job=hourly] {--work-tint:var(--hk-gold)}
+:is(.wi-home,.wi-template,.wi-setup,.wi-editor,.wd-jobs tr)[data-job=studio] {--work-tint:color-mix(in srgb,var(--hk-blue) 44%,#c18aff)}
+:is(.wi-home,.wi-template,.wi-setup,.wi-editor,.wd-jobs tr)[data-job=business] {--work-tint:color-mix(in srgb,var(--hk-gold) 54%,var(--hk-negative))}
+:is(.wi-home,.wi-template,.wi-setup,.wi-editor,.wd-jobs tr)[data-job=sales] {--work-tint:color-mix(in srgb,var(--hk-positive) 66%,var(--hk-blue))}
+:is(.wi-home,.wi-template,.wi-setup,.wi-editor,.wd-jobs tr)[data-job=custom] {--work-tint:color-mix(in srgb,var(--hk-blue) 32%,#e18ace)}
+.wi-scene {
+  position:absolute; z-index:-1; pointer-events:none;
+  right:0; top:0; width:min(42%,345px); height:108px;
+  color:var(--work-tint); opacity:.7; border-top-right-radius:inherit;
+  mask-image:linear-gradient(to bottom,#000 44%,transparent),linear-gradient(to left,#000 55%,transparent);
+  mask-composite:intersect;
+}
+.wi-home .wi-head {gap:10px 14px; margin-bottom:var(--wi-gap)}
+.wi-home .wi-head h1 {font-size:1.36em; gap:9px}
+.wi-home .wi-head h1 > svg {width:1.72em;height:1.72em;padding:.38em; border-radius:11px; background:color-mix(in srgb,var(--hk-positive) 13%,transparent);color:var(--hk-positive)}
+.wi-home .wi-head .wi-tools {margin-inline-start:auto;gap:8px}
+.wi-home .wi-head :is(.wi-month,.wi-switch), .wi-home .wd-switch {
+  background:color-mix(in srgb,var(--hk-field) 64%,transparent);
+  padding:3px; gap:2px;
+}
+.wi-home .wi-head .wi-tools .wi-primary {
+  color:var(--hk-positive); background:color-mix(in srgb,var(--hk-positive) 10%,transparent);
+  border-color:color-mix(in srgb,var(--hk-positive) 25%,transparent)
+}
+.wi-home .wi-head button, .wi-home .wd-switch button {min-height:31px}
+.wi-home .wi-head .wi-switch {margin-inline-start:auto;max-width:100%}
+.wi-home .wi-switch button {padding:4px 10px;gap:6px}
+@container workarea (min-width:1370px) {
+  .wi-home .wi-head {
+    display:grid;
+    grid-template-columns:minmax(0,max-content) minmax(0,1fr) minmax(0,max-content);
+  }
+  .wi-home .wi-head h1 {max-width:19cqw;flex-wrap:nowrap}
+  .wi-home .wi-head .wi-switch {margin:0;justify-self:center}
+}
+@container workarea (1370px <= width < 1690px) {
+  .wi-home .wi-switch button {padding-inline:6px;gap:4px}
+}
+.wi-home .wi-switch button svg {width:20px;height:20px}
+.wi-home .wi-switch button:hover {border-color:transparent;background:var(--wi-border);color:var(--hk-text)}
+.wi-home .wi-switch button[aria-pressed=true], .wi-home .wd-switch button[aria-pressed=true] {
+  color:var(--hk-positive); background:color-mix(in srgb,var(--hk-positive) 16%,transparent)
+}
+.wi-home .wi-month input {min-height:31px}
+.wi-home .wi-archived {padding:9px 14px;border:1px solid var(--wi-border);background:var(--wi-glass)}
+.wi-home .wi-punch {background:none;margin:0 0 0 auto;padding:0;gap:9px;font-size:.92em;color:var(--hk-muted)}
+.wi-home .wi-punch svg {color:var(--hk-gold)}
+.wi-home .wi-punch button {min-height:34px;padding:4px 13px;color:var(--hk-text);font-weight:600}
+.wi-home .wi-punch button:first-of-type {background:color-mix(in srgb,var(--hk-gold) 11%,transparent);color:var(--hk-gold)}
+@container dashboard (max-width:835px) {
+  .wi-home .wi-punch {margin:0;order:3;width:100%;padding:5px 7px}
+}
+.wi-home .wd-switch button,.wi-home .wd-heading h3 {display:flex;gap:.45em;align-items:center;flex-wrap:wrap}
+.wi-home .wd-heading h3 > svg {color:var(--work-tint)}
+.wi-home .wd-heading h3 small {color:var(--hk-muted);font-size:.8em}
+.wi-home .wd-hero:has(.wi-scene) .wd-heading {justify-content:flex-start;gap:.75em}
+.wi-home .wd-hero .wd-heading small {color:var(--hk-muted)}
+.wi-home .wd-hero:not(:has(.wd-stock-totals)) .wd-headline strong {margin-block:.16em}
+.wi-home .wd-hero .wd-foot .wd-open {color:var(--hk-gold)}
+.wi-home .wd-stats dd:not(.wd-note) {overflow-wrap:break-word}
+.wi-home .wd-violet {color:color-mix(in srgb,var(--hk-blue) 36%,#ce91f6)}
+:root[data-material=light] .wi-home .wd-violet {color:#70449f}
+.wi-home .wd-table thead, .wi-home .wd-matrix thead {background:color-mix(in srgb,var(--hk-raised) 47%,transparent)}
+.wi-home .wd-table :is(th,td):first-child {padding-inline-start:10px}
+.wi-home .wd-table :is(th,td):last-child {padding-inline-end:10px}
+.wi-home .wd-table th:first-child {border-radius:8px 0 0 8px}
+.wi-home .wd-table th:last-child {border-radius:0 8px 8px 0}
+.wi-home .wd-table tbody tr:first-child td {border-top:0}
+.wi-home .wd-table td:is([data-tone=in],[data-tone=received]) {color:var(--hk-positive)}
+.wi-home .wd-table td[data-tone=out] {color:var(--hk-negative)}
+.wi-home .wd-table td[data-tone=cost] {color:color-mix(in srgb,var(--hk-text) 38%,var(--hk-negative))}
+.wi-home .wd-table td[data-tone=pending] {color:var(--hk-gold)}
+.wi-home .wd-table .wd-open {margin:0}
+.wi-home .wd-job {gap:.78em; padding:3px 0}
+.wi-home .wd-job small {margin-top:1px;font-size:.82em}
+.wi-home .wd-job:hover b {color:var(--hk-positive)}
+.wi-home .wd-jobs td:nth-child(4) {font-size:1.07em}
+.wi-home .wd-share {display:grid;grid-template-columns:minmax(3.2em,1fr) 4em;font-size:.94em}
+.wi-home .wd-share span {width:100%;height:6px;background:var(--wd-hair)}
+.wi-home .wd-share i {background:var(--work-tint)}
+.wi-home .wd-comparison span:first-child strong {color:var(--hk-positive)}
+.wi-home .wd-config > div:last-child {padding-bottom:0}
+.wi-home .wd-hours i {width:min(52%,42px);background:linear-gradient(var(--hk-blue),color-mix(in srgb,var(--hk-blue) 28%,transparent))}
+.wi-home .wd-hours [data-peak] i {background:linear-gradient(var(--hk-gold),color-mix(in srgb,var(--hk-gold) 30%,transparent))}
+.wi-home .wd-hours [data-peak] b {color:var(--hk-gold)}
+.wi-home .wd-expression {border-radius:12px;background:color-mix(in srgb,var(--work-tint) 5%,transparent);padding:1em;gap:.42em}
+.wi-home .wd-expression span {color:var(--hk-text);background:color-mix(in srgb,var(--work-tint) 13%,transparent)}
+.wi-home .wd-projects button {background:color-mix(in srgb,var(--hk-field) 54%,transparent)}
+.wi-home .wd-project-name small {background:color-mix(in srgb,var(--work-tint) 12%,transparent);padding:3px 9px;border-radius:8px;color:var(--hk-text)}
+.wi-home .wd-grid:not(.wd-month) button {
+  border:1px solid transparent; background:color-mix(in srgb,var(--hk-field) 51%,transparent);
+  min-height:clamp(3.7em,6.6cqw,5.8em);color:var(--hk-muted)
+}
+.wi-home .wd-grid:not(.wd-month) button:has(small) {background:color-mix(in srgb,var(--work-tint) 8%,var(--wi-glass));color:var(--hk-text);font-weight:600}
+.wi-home .wd-grid:not(.wd-month) button[aria-current=date] span {color:var(--hk-positive);font-weight:bold;text-decoration:underline;text-underline-offset:.23em}
+.wi-home .wd-grid:not(.wd-month) button[aria-pressed=true],.wi-home .wd-grid:not(.wd-month) button:hover {
+  background:color-mix(in srgb,var(--work-tint) 14%,var(--wi-glass));border-color:var(--work-tint);color:var(--hk-text)
+}
+.wi-home .wd-grid button[aria-pressed=true] small {color:var(--hk-positive)}
+.wi-home .wd-grid button[aria-pressed=true] small.wd-negative {color:var(--hk-negative)}
+.wi-home .wd-grid.wd-month {gap:5px}
+.wi-home .wd-grid.wd-month .wd-paid {background:color-mix(in srgb,var(--hk-positive) 20%,transparent);color:var(--hk-positive)}
+.wi-home .wd-grid.wd-month .wd-unpaid {background:color-mix(in srgb,var(--hk-gold) 14%,transparent);border:1px solid currentColor}
+.wi-home .wd-grid.wd-month button:hover {box-shadow:inset 0 0 0 2px currentColor}
+.wi-home .wd-stock-level {grid-column:1/-1;border-radius:3px;background:var(--hk-line);height:4px;overflow:hidden}
+.wi-home .wd-stock-level i {height:100%;display:block;background:var(--hk-positive);border-radius:3px}
+.wi-home .wd-stock-totals .wd-stats {align-items:center}
+.wi-home .wd-stock-totals >div:last-child strong {color:var(--work-tint)}
+.wi-home .wd-hero:has(.wd-stock-totals) .wi-scene {width:min(20%,280px);opacity:.36}
+.wi-home .wd-brand {gap:.7em}
+.wi-home .wd-matrix th:first-child {background:color-mix(in srgb,var(--wd-surface) 89%,transparent);backdrop-filter:blur(10px)}
+.wi-home .wd-matrix {container:stock / inline-size}
+@container stock (width < 940px) {
+  .wi-home .wd-matrix th:first-child {background:var(--wd-surface)}
+}
+@container workarea (width < 1370px) {
+  .wi-home .wi-head[data-many] .wi-switch {order:3;width:100%}
+}
+@container workarea (width < 1140px) {
+  .wi-home .wi-head .wi-switch {order:3;width:100%}
+}
+@container workarea (width < 570px) {
+  .wi-home .wi-head .wi-tools {margin-inline-start:0;gap:5px}
+  .wi-home .wi-head .wi-switch button {padding-inline:6px}
+  .wi-home .wi-head .wi-switch span {max-width:8em}
+}
+@container wdpanel (520px < width < 690px) {
+  .wi-home .wd-table:not(.wd-jobs) {font-size:.92em}
+  .wi-home .wd-table :is(th,td) {padding-inline:.38em}
+}
+@container wdpanel (width < 650px) {
+  .wi-home .wi-scene {height:85px;opacity:.46}
+  .wi-home .wd-table :is(td:first-child,td:last-child) {padding-inline:0}
+  .wi-home .wd-grid:not(.wd-month) button {min-height:3.2em}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wi-home :where(.wd-open,.wd-grid button,.wd-table tr,.wd-projects button),.wi-library .wi-template[data-job] {transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+}
+@media (forced-colors:active) {
+  .wi-scene {display:none}
+}
+
+/* Template chooser, settings and entry sheet */
+.wi-library {max-width:1740px;padding-block-start:5px}
+.wi-library h1,.wi-setup[data-job] h1 {font-size:1.52em}
+.wi-library header {margin:12px auto 19px}
+.wi-library .wi-search {margin-inline-start:auto}
+.wi-library .wi-search input {min-height:36px}
+.wi-library .wi-panel.wi-template {padding:1.22em;border-radius:var(--radius-panel)}
+.wi-library .wi-template[data-job],.wi-setup[data-job] .wi-example {
+  position:relative;isolation:isolate;
+  background:linear-gradient(142deg,color-mix(in srgb,var(--work-tint) 13%,transparent),transparent 76%), var(--wi-glass)
+}
+.wi-library .wi-template[data-job]:hover {
+  border-color:var(--work-tint);
+  background:linear-gradient(142deg,color-mix(in srgb,var(--work-tint) 21%,transparent),transparent 91%),var(--wi-glass)
+}
+.wi-library .wi-template .wi-scene {width:73%;height:92px;opacity:.78}
+.wi-library .wi-template .wi-art {height:clamp(52px,4.4cqw,72px);margin:0 0 9px}
+.wi-library .wi-template strong {font-size:1.16em}
+.wi-library .wi-template strong svg {color:var(--work-tint)}
+.wi-library .wi-template p {margin:1px 0 12px;line-height:1.48}
+.wi-library .wi-template small {padding-top:.78em}
+.wi-setup[data-job] {max-width:1240px;padding-block-start:5px}
+.wi-setup[data-job] .wi-panel {padding:1.35em;border-radius:var(--radius-panel)}
+.wi-setup[data-job] .wi-setup-fields {background:var(--wi-glass);gap:.82em}
+.wi-setup[data-job] .wi-identity {gap:15px}
+.wi-setup[data-job] .wi-identity > svg {width:58px;height:58px}
+.wi-setup[data-job] .wi-scene {width:66%;height:125px;opacity:.55;top:2.4em}
+.wi-setup[data-job] .wi-example h2 {font-size:1.14em}
+.wi-setup[data-job] .wi-example h2 small {padding:4px 9px;font-size:.74em;background:color-mix(in srgb,var(--work-tint) 11%,transparent);border-radius:8px;color:var(--hk-text)}
+.wi-setup[data-job] .wi-example > div {padding-top:.95em}
+.wi-setup[data-job] .wi-example > div > span {color:var(--hk-muted);font-size:.94em}
+.wi-setup[data-job] .wi-example strong {font-size:1.5em;margin-top:3px}
+.wi-setup[data-job] .wi-example p {margin:3px 0}
+.wi-setup[data-job] .wi-hint {padding-top:.95em;border-top:1px solid var(--wi-border)}
+.wi-setup[data-job] .wi-field, .wi-editor .wi-field {font-size:.94em;color:var(--hk-muted)}
+:is(.wi-editor,.wi-setup[data-job]) .wi-field :is(input,select,textarea) {
+  font-size:1.05em; color:var(--hk-text); min-height:37px;
+  padding:6px 10px; border-radius:9px;
+}
+:is(.wi-editor,.wi-setup[data-job]) .wi-field :is(input,select,textarea):focus-visible {
+  border-color:var(--work-tint); outline:2px solid color-mix(in srgb,var(--work-tint) 34%,transparent); outline-offset:0
+}
+.wi-editor .wi-fields,.wi-editor .wi-post {gap:10px 17px}
+.wi-editor :is(.wi-result,.wi-linked,.wi-finance) {padding:13px 16px; margin-top:14px; background:color-mix(in srgb,var(--hk-field) 52%,transparent)}
+.wi-editor .wi-result {
+  background:linear-gradient(110deg,color-mix(in srgb,var(--work-tint) 12%,transparent),transparent),var(--wi-glass);
+  border-color:color-mix(in srgb,var(--work-tint) 22%,var(--wi-border))
+}
+.wi-editor .wi-result strong {font-size:1.5em;font-weight:650}
+.wi-editor .wi-result[data-loss] strong {color:var(--hk-negative)}
+.wi-editor .wi-result > div + div:not(:empty) {margin-top:5px;gap:5px 18px}
+.wi-editor .wi-bottom {padding-top:13px;border-top:1px solid var(--wi-border)}
+.wi-editor .wi-bottom button,.wi-setup[data-job] .wi-bottom button {min-height:35px;padding-block:6px}
+@container workarea (width < 700px) {
+  .wi-library .wi-search {margin-inline-start:0}
+  .wi-library .wi-template .wi-scene {height:72px;width:57%}
+}
+
+/* Dense tables keep long job names and narrow frames free to wrap. */
+@container wdpanel (min-width:940px) {
+  .wi-home .wd-job > span:not(.wd-icon) {display:flex;column-gap:.8em;align-items:baseline;flex-wrap:wrap}
+  .wi-home .wd-job small {margin:0}
+  .wi-home .wd-jobs .wd-icon svg {width:2.22em}
+  .wi-home .wd-jobs tbody td {padding-block:3px}
+}
+.wi-home[data-job=all] .wd-dashboard[data-work-view=main] .wd-panel {gap:11px;padding-block:16px}
+.wi-home[data-job=all] .wd-list button {padding-block:.52em}
+.wi-home[data-job=all] .wd-pair .wd-panel > .wd-open {min-height:24px}
+.wi-home .wd-hero:has(.wi-scene) .wd-stats {margin-block:auto}
+.wi-home .wd-hero:has(.wi-scene) .wd-foot {margin-top:0}
+.wi-home .wd-projects button>span:not(.wd-banner) {padding:.48em 1.15em}
+.wi-home .wd-projects button>.wd-banner {min-height:clamp(60px,4.5cqw,76px)}
+.wi-home .wd-projects .wd-project-name b {font-size:1.07em}
+.wi-home[data-job=studio] .wd-list button {padding-block:.58em}
+.wi-home .wd-table td[data-tone=zero] {color:var(--hk-muted)}
+@container workarea (width >= 1350px) {
+  .hk-app .ve-surface[data-density]:not([data-density=custom]):not([data-ve-custom-main]) .wi-library .wi-grid {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
+@container workarea (940px <= width < 1350px) {
+  .hk-app .ve-surface[data-density]:not([data-density=custom]):not([data-ve-custom-main]) .wi-library .wi-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hk-app .ve-surface[data-density]:not([data-density=custom]):not([data-ve-custom-main]) .wi-grid:has(> :nth-child(7)) .wi-salary {grid-column:span 2}
+}
+
+@container workarea (940px <= width < 1350px) {
+  .wi-library .wi-template .wi-art {height:44px;margin-bottom:5px}
+  .wi-library .wi-template .wi-scene {height:72px}
+  .wi-library .wi-panel.wi-template {padding:14px}
+  .wi-library .wi-template p {margin-bottom:6px}
+  .wi-library .wi-template small {padding-top:8px}
+  .wi-library header {margin-block:7px 13px}
+}
+@media (max-height:950px) {
+  .ve-surface:not([data-density=custom],[data-density=comfortable],[data-ve-custom-main]) .wi-home .wd-panel {padding-block:13px;gap:10px}
+  .wi-home .wd-grid.wd-month {gap:3px}
+  .wi-home .wd-grid.wd-month :is(span,button) {width:27px}
+  .wi-home .wd-config>div {padding-block:.47em}
+  .wi-home .wd-hours {min-height:145px}
+}
+@container dashboard (min-width:1250px) {
+  .wi-home[data-job=studio] .wd-panel:has(.wd-projects) {padding-block:16px;gap:12px}
+  .wi-home[data-job=studio] .wd-list button {padding-block:.48em}
+}

@@ -1,0 +1,204 @@
+.ub-modal:has(> .asset-manager) {
+  padding: 0;
+  width: min(1040px, 100%);
+  border-radius: 20px;
+  color: var(--hk-text, #e7edf5);
+}
+.ub-modal:has(> .asset-manager) > header {
+  margin: 0;
+  padding: 17px 22px;
+  border-bottom: 1px solid var(--hk-line, #829bc22b);
+}
+.asset-manager {
+  --am-line: var(--hk-line, #829bc22b);
+  --am-muted: var(--hk-muted, #b6c2d0);
+  --am-ink: var(--hk-text, #e7edf5);
+  --am-accent: var(--hk-accent-ink, #a7caf5);
+  --am-surface: var(--material-cell, #ffffff08);
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: stretch;
+  color: var(--am-ink);
+}
+.asset-library {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(610px, calc(90dvh - 76px));
+  padding: 20px 12px 18px 18px;
+}
+.asset-library-heading, .asset-library-heading h3, .asset-new-action, .asset-row-actions, .asset-delete-actions {
+  display: flex;
+  align-items: center;
+}
+.asset-library-heading {
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 12px;
+}
+.asset-library-heading h3 { gap: 8px; margin: 0; font-size: 15px; font-weight: 650; }
+.asset-library-heading h3 > svg { color: var(--am-accent); }
+.asset-library-heading h3 > span { color: var(--am-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.asset-new-action {
+  gap: 4px;
+  padding: 5px 9px;
+  color: var(--am-accent);
+  border: 1px solid var(--am-line);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.asset-library-list { overflow: auto; overscroll-behavior: contain; padding: 2px 7px 3px 2px; }
+.asset-library-empty { padding: 24px 8px; margin: 0; color: var(--am-muted); font-size: 13px; }
+.asset-manager .asset-library-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 7px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--am-line);
+}
+.asset-library-row[data-editing=true] {
+  background: color-mix(in srgb, var(--finance-card-color) 11%, var(--am-surface));
+  border-radius: 10px;
+}
+.asset-mini-card, .asset-editor-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(123deg, transparent 34%, #ffffff1c 60%, transparent 60.6%),
+    linear-gradient(119deg, var(--finance-card-color), var(--finance-card-middle) 63%, #182234);
+  box-shadow: inset 0 0 0 1px #ffffff20, inset 0 1px 0 #ffffff22;
+}
+.asset-mini-card::after, .asset-editor-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -16%;
+  top: -47%;
+  width: 60%;
+  aspect-ratio: .7;
+  border: 1px solid #ffffff37;
+  border-radius: 35%;
+  transform: rotate(34deg);
+  box-shadow: 0 0 0 7px #ffffff08, 0 0 0 8px #ffffff21, 0 0 0 15px #ffffff09;
+  pointer-events: none;
+}
+.asset-mini-card {
+  display: grid;
+  align-items: center;
+  width: 68px;
+  height: 43px;
+  padding: 6px;
+  border-radius: 8px;
+}
+.asset-mini-card:has(.fo-wallet-picture)::after { content: none; }
+.asset-mini-card .fo-wallet-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.asset-manager .finance-card-mark { border-radius: 7px; width: 26px; height: 26px; background: #1519264d; border: 0; }
+.asset-manager .finance-card-mark :is(img,svg) { width: 19px; height: 19px; object-fit: contain; }
+.asset-manager .finance-card-mark-light { background: #fff; }
+.asset-row-copy { min-width: 0; }
+.asset-row-copy strong { display: block; font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.asset-row-meta { display: flex; flex-wrap: wrap; gap: 2px 9px; margin-top: 4px; color: var(--am-muted); font-size: 11px; line-height: 1.4; }
+.asset-row-meta > span { white-space: nowrap; }
+.asset-row-meta time { font-variant-numeric: tabular-nums; }
+.asset-row-meta .asset-inactive { color: var(--am-ink); font-weight: 600; }
+.asset-row-actions { gap: 2px; }
+.asset-row-actions button {
+  display: grid; place-items: center; width: 30px; height: 32px; border-radius: 7px;
+  color: var(--am-muted); background: transparent; border: 1px solid transparent;
+}
+.asset-manager :is(.asset-row-actions button,.asset-new-action):focus-visible {
+  outline: 2px solid var(--am-accent); outline-offset: 1px;
+}
+@media (hover:hover) {
+  .asset-library-row:hover { background-color: var(--am-surface); border-radius: 10px; }
+  .asset-row-actions button:hover, .asset-new-action:hover { background: var(--am-surface); color: var(--am-ink); border-color: var(--am-line); }
+  .asset-row-actions .asset-delete-action:hover { color: var(--material-negative, #ff9aa8); }
+}
+.asset-account-form {
+  display: flex; min-width: 0; flex-direction: column; align-self: stretch; gap: 16px;
+  padding: 20px;
+  border-left: 1px solid var(--am-line);
+  background: var(--am-surface);
+}
+.asset-editor-card {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 90px; padding: 16px; border-radius: 13px;
+  color: #fff;
+}
+.asset-editor-card > div { min-width: 0; }
+.asset-editor-card .fo-wallet-picture {
+  flex: none;
+  width: min(28%, 90px);
+  aspect-ratio: 85.6 / 53.98;
+  margin-inline-start: auto;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.asset-mini-card .fo-wallet-picture[data-artwork^="issuer-"],
+.asset-editor-card .fo-wallet-picture[data-artwork^="issuer-"] {object-fit:contain;}
+.asset-editor-card > div > span { display: block; width: fit-content; padding: 1px 5px; margin: 0 0 4px; border-radius: 4px; font-size: 11px; color: #fff; background: #14182070; }
+.asset-editor-card strong { font-size: 19px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; text-shadow: 0 1px 2px #0008; }
+.asset-editor-card .finance-card-mark { width: 39px; height: 39px; border-radius: 10px; }
+.asset-editor-card .finance-card-mark :is(img,svg) { width: 25px; height: 25px; }
+.asset-form-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.asset-form-fields > .ub-field { min-width: 0; }
+.asset-form-fields > .ub-field:first-child, .asset-form-fields > .ub-field:last-child:nth-child(6) { grid-column: 1 / -1; }
+.asset-account-form .ub-note { color: var(--am-muted); }
+.asset-account-form > .ub-actions { justify-content: flex-end; }
+.asset-card-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--am-line);
+}
+.asset-card-fields legend { padding: 0 8px 0 0; color: var(--am-ink); font-size: 13px; font-weight: 650; }
+.asset-card-fields legend span { color: var(--am-muted); font-size: 11px; font-weight: 500; }
+.asset-card-input { min-width: 0; }
+.asset-card-fields .asset-field-label { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+.asset-field-label small { color: var(--am-muted); font-size: 10px; font-weight: 400; }
+.asset-card-input input { min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.asset-card-input input[readonly] { background: transparent; color: var(--am-ink); border-color: var(--am-line); }
+.asset-clear-manual { color: var(--am-accent); font-size: 11px; text-align: start; padding: 2px 0; }
+.asset-delete-dialog {
+  margin: auto;
+  width: min(380px, calc(100vw - 36px)); padding: 22px;
+  border-radius: 16px; border: 1px solid var(--am-line);
+  background: var(--material-solid, #182235); color: var(--am-ink);
+  box-shadow: 0 22px 70px #0006;
+}
+.asset-delete-dialog::backdrop { background: #050b186b; }
+.asset-delete-symbol { width: 39px; height: 39px; border-radius: 11px; display: grid; place-items: center; color: var(--material-negative,#fca2af); background: color-mix(in srgb,currentColor 13%,transparent); }
+.asset-delete-dialog h3 { margin: 12px 0 6px; font-size: 18px; font-weight: 650; }
+.asset-delete-dialog > p { color: var(--am-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.asset-delete-dialog > p.ub-error { color: var(--material-negative,#fca2af); }
+.asset-delete-actions { justify-content: flex-end; gap: 8px; margin: 20px 0 0; }
+.asset-delete-actions .asset-confirm-delete { background: #a52e46; border-color: #a52e46; color: #fff; }
+.asset-delete-actions button:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .asset-manager { grid-template-columns: minmax(0,1fr); }
+  .asset-library { max-height: 41dvh; padding: 14px 10px 10px; }
+  .asset-account-form { border-top: 1px solid var(--am-line); border-left: 0; padding: 16px; }
+  .asset-editor-card { min-height: 66px; padding: 10px 14px; }
+}
+@media (max-width: 480px) {
+  .ub-overlay:has(> .ub-modal > .asset-manager) { padding: 10px; }
+  .asset-manager .asset-library-row { gap: 7px; }
+  .asset-mini-card { width: 50px; height: 34px; padding: 4px; }
+  .asset-row-actions button { width: 28px; }
+}

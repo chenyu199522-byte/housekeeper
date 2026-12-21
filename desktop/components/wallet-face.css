@@ -1,0 +1,34 @@
+.aw-picture {display:block;min-width:0;aspect-ratio:1.586;flex:none}
+.wallet-face {
+  position:relative;
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  border-radius:6.3% / 10%;
+  container-type:inline-size;
+  isolation:isolate;
+  pointer-events:none;
+  user-select:none;
+}
+.wallet-face > img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  border-radius:inherit;
+  box-shadow:none;
+}
+.wallet-face .mt-face .mt-bottom {justify-content:flex-end;line-height:1.15}
+.wallet-face .mt-face .mt-name {text-shadow:0 1px 2px #0a162c9c,0 1px 6px #0a162c44}
+.wallet-face .mt-face[data-custom=true] .mt-photo {
+  inset:0;
+  width:100%;
+  height:100%;
+  mask-image:none;
+}
+.wallet-face[data-small] .mt-face .mt-name {font-size:9cqi}
+.wallet-face[data-small] .mt-name[data-size=sm] {font-size:7.5cqi}
+.wallet-face[data-small] .mt-name[data-size=xs] {font-size:6.5cqi}
+.wallet-face[data-small] .mt-bottom > span {font-size:5.4cqi}
+.wallet-face[data-small] .mt-face svg.mt-nfc {width:10%}

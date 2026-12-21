@@ -1,0 +1,561 @@
+/* One native page tree, with a separate controls column when editing. */
+.ve-host {
+  --studio-bg: color-mix(in srgb, var(--hk-base) 36%, black);
+  --studio-tint: var(--hk-accent-ink);
+  --studio-edge: color-mix(in srgb, var(--hk-text) 12%, transparent);
+  --studio-field: color-mix(in srgb, var(--hk-text) 7%, transparent);
+}
+:root:is([data-material='light'], [data-theme='graphite']) .ve-host {
+  --studio-bg: var(--hk-panel);
+}
+:root .ve-host[data-studio-editing='true'] {
+  display: grid !important;
+  height: var(--stage-height, 85vh) !important;
+  min-height: 0;
+  min-width: 0;
+  gap: 14px 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  isolation: isolate;
+}
+:root .ve-host[data-studio-editing] .ve-studio-preview {
+  width: var(--stage-width) !important;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  margin-inline: auto;
+  overflow: auto;
+  overscroll-behavior: auto contain;
+  zoom: var(--stage-factor, 1);
+  scrollbar-width: thin;
+  scrollbar-color: var(--studio-edge) transparent;
+  outline: none;
+}
+.ve-host[data-studio-editing] .ve-studio-preview * {
+  cursor: default;
+}
+.ve-host[data-studio-editing] .ve-studio-preview [data-studio-module] {
+  cursor: pointer;
+}
+.ve-studio-preview:not(.ve-is-editing) [data-studio-module]:hover:not(:has([data-studio-module]:hover)) {
+  outline: 1px solid var(--studio-tint);
+  outline-offset: -2px;
+}
+.ve-host .studio-entry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  white-space: nowrap;
+  color: var(--hk-text);
+  font-size: 14px;
+  border: 1px solid var(--studio-edge);
+  background: var(--hk-field);
+  cursor: pointer;
+}
+.ve-host .studio-entry:hover {
+  background: var(--hk-panel);
+}
+:root .ve-host > .ve-toolbar[data-inline-edit='true']:has(.ve-message:empty) {
+  display: none;
+}
+:root .ve-host[data-studio-editing] > .ve-toolbar,
+.ve-host .studio-rail {
+  background: var(--studio-bg);
+  color: var(--hk-text);
+  border: 1px solid var(--studio-edge);
+  font: 14px/1.5 var(--font-ui);
+  border-radius: var(--radius-card, 16px);
+  zoom: var(--studio-zoom, 1);
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+:root .ve-host[data-studio-editing] > .ve-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1/-1;
+  grid-row: 1;
+  position: relative;
+  padding: 9px 12px;
+  margin: 0;
+  gap: 8px;
+  z-index: 60;
+}
+.ve-host .studio-rail {
+  grid-column: 2;
+  grid-row: 2 / -1;
+  width: 308px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 0 12px;
+}
+.studio-rail > .studio-segment,
+.studio-rail > .studio-restore {
+  margin-inline: 16px;
+}
+.studio-content {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--studio-edge) transparent;
+  padding: 0 17px 8px;
+  overscroll-behavior: contain;
+}
+.studio-content fieldset {
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+.studio-content fieldset:disabled {
+  opacity: 0.58;
+}
+.studio-help,
+.studio-name small {
+  font-size: 13px;
+  color: var(--hk-muted);
+  line-height: 1.65;
+}
+.studio-help {
+  margin: 0 0 12px;
+}
+.studio-name,
+.studio-actions,
+.studio-commit,
+.studio-segment,
+.studio-dial > div,
+.studio-dial label,
+.studio-presets,
+.studio-switch,
+.studio-move {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.studio-name {
+  padding-inline: 4px;
+}
+.studio-name b {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.studio-name svg {
+  color: var(--studio-tint);
+}
+.studio-name small {
+  padding-left: 7px;
+  border-left: 1px solid var(--studio-edge);
+}
+.studio-segment {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--studio-field);
+}
+:root .ve-host[data-studio-editing] :is(.studio-rail, .ve-toolbar) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  font: 500 14px/1.4 var(--font-ui);
+  white-space: nowrap;
+  border: 0;
+  padding: 5px 10px;
+  cursor: pointer;
+  border-radius: 8px;
+  color: var(--hk-text);
+  background: transparent;
+}
+:root .ve-host[data-studio-editing] :is(.studio-rail, .ve-toolbar) button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+:root .ve-host[data-studio-editing] :is(.studio-rail, .ve-toolbar) button:enabled:hover {
+  background: var(--studio-field);
+}
+:root .ve-host[data-studio-editing] .studio-segment button {
+  flex: 1;
+  color: var(--hk-muted);
+}
+:root .ve-host[data-studio-editing] :is(.studio-rail, .ve-toolbar) button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--studio-tint) 14%, transparent);
+  color: var(--studio-tint);
+  font-weight: 600;
+}
+:root .ve-host[data-studio-editing] .studio-commit .studio-save:enabled {
+  background: var(--studio-tint);
+  color: var(--hk-base);
+  font-weight: 650;
+  padding-inline: 13px;
+}
+.studio-rail section {
+  border-top: 1px solid var(--studio-edge);
+  margin-top: 15px;
+  padding-top: 14px;
+}
+.studio-rail section h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 11px;
+}
+:root .ve-host[data-studio-editing] .studio-rail .studio-presets button {
+  background: var(--studio-field);
+  flex: 1;
+  min-height: 36px;
+}
+.studio-dial {
+  margin-block: 9px 11px;
+}
+.studio-dial > div {
+  justify-content: space-between;
+}
+.studio-dial label {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 7px;
+  gap: 4px;
+  background: var(--studio-field);
+  height: 28px;
+}
+.studio-dial label small {
+  color: var(--hk-muted);
+  font-size: 12px;
+}
+:root .studio-rail .studio-dial input[type='number'] {
+  outline-offset: 1px;
+  min-width: 0;
+  min-height: 0;
+  max-width: 56px;
+  width: 52px;
+  flex: none;
+  height: 25px;
+  background: none;
+  padding: 0;
+  border: none;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--hk-text);
+}
+.studio-dial input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.studio-dial[data-custom='false'] button {
+  visibility: hidden;
+}
+:root .ve-host[data-studio-editing] .studio-rail .studio-dial button {
+  min-height: 22px;
+  padding: 4px;
+  color: var(--hk-muted);
+}
+:root .studio-rail .studio-dial input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 3px 0 0;
+  appearance: none;
+  cursor: pointer;
+  min-height: 0;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.studio-dial input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9px;
+  background: linear-gradient(to right, var(--studio-tint) var(--fill), var(--studio-edge) var(--fill));
+}
+.studio-dial input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--hk-text);
+  margin-top: -5px;
+  box-shadow: 0 1px 4px #0005;
+}
+.studio-switch {
+  margin-block: 4px 10px;
+}
+.studio-switch input {
+  accent-color: var(--studio-tint);
+  width: 16px;
+  height: 16px;
+}
+.studio-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--hk-muted);
+}
+.studio-rail .studio-select select {
+  background: var(--hk-field);
+  border: 1px solid var(--studio-edge);
+  color: var(--hk-text);
+  padding: 7px;
+  border-radius: 8px;
+  max-width: 72%;
+  font-size: 14px;
+  flex: 1;
+}
+.studio-select select option {
+  background: var(--studio-bg);
+}
+.studio-scope {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.studio-rail .studio-scope select {
+  color: var(--studio-tint);
+  border-color: color-mix(in srgb, var(--studio-tint) 30%, transparent);
+  background: color-mix(in srgb, var(--studio-tint) 8%, transparent);
+}
+.studio-rail .studio-scope select option {color:var(--hk-text)}
+.studio-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--hk-muted);
+  margin: 4px 0 12px;
+}
+.studio-density {
+  margin-bottom: 10px;
+}
+.studio-move {
+  margin-top: 12px;
+}
+.studio-move span {
+  margin-right: auto;
+}
+:root .ve-host[data-studio-editing] .studio-rail .studio-restore {
+  background: var(--studio-field);
+  color: var(--hk-muted);
+}
+:root .ve-host[data-studio-editing] .studio-rail .studio-link {
+  color: var(--studio-tint);
+}
+.ve-host[data-studio-editing] .ve-message:empty {
+  display: none;
+}
+.ve-host[data-studio-editing] .ve-message:not(:empty) {
+  order: 10;
+  flex-basis: 100%;
+  padding-inline: 6px;
+  font-size: 13px;
+  color: var(--hk-gold);
+}
+:root .ve-host[data-studio-editing] :is(.studio-rail, .ve-toolbar) :is(button, input, select):focus-visible {
+  outline: 2px solid var(--studio-tint);
+  outline-offset: 2px;
+}
+.studio-precision .ve-fields {
+  display: block;
+}
+.studio-precision .ve-field {
+  margin-bottom: 8px;
+}
+.studio-precision .ve-select {
+  font-size: 14px;
+}
+.studio-precision .ve-field input {
+  background: var(--hk-field);
+  color: var(--hk-text);
+  border-color: var(--studio-edge);
+}
+.studio-precision .ve-settings-section {
+  border-color: var(--studio-edge);
+}
+/* Use the same opaque surface in the wallet during and after editing. */
+:root .af-workspace .af-columns > .cfl-library {
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-edge);
+  border-radius: var(--radius-card, 16px);
+  padding: 12px;
+}
+:root .ve-host[data-studio-editing] > .ve-toolbar:has(.ve-message:not(:empty)) {
+  flex-wrap: wrap;
+}
+@media (max-width: 950px) {
+  .studio-name small,
+  .studio-segment svg,
+  .studio-commit svg {
+    display: none;
+  }
+  .ve-host .studio-rail {
+    width: 280px;
+  }
+}
+
+/* Preserve native controls on short Windows desktops. Leave room to drag the
+   first slider without scrolling the rail away from the preview. */
+@media (max-height: 640px) {
+  :root .ve-host[data-studio-editing='true'] {
+    row-gap: 7px;
+  }
+  :root .ve-host[data-studio-editing] > .ve-toolbar {
+    padding-block: 4px;
+  }
+  .ve-host .studio-rail {
+    padding-block: 8px;
+    gap: 6px;
+  }
+  .studio-rail .studio-help {
+    margin-block: 0 6px;
+    line-height: 1.4;
+  }
+  .studio-rail section {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .studio-rail section h3 {
+    margin-bottom: 5px;
+  }
+  .studio-rail .studio-dial {
+    margin-block: 5px 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  .studio-dial input[type='range'] {
+    appearance: auto !important;
+  }
+  .ve-host button[aria-pressed='true'] {
+    outline: 1px solid Highlight;
+  }
+}
+
+/* Keep the underlying page's scrollbar allocation when the inspector opens. */
+#hk-main-content:has(.ve-host:is([data-page='ub.cost'], [data-page='ub.simulation'], [data-page^='work.'], [data-page='assistantActivity'])) {
+  scrollbar-gutter: stable;
+}
+:root .ve-host[data-studio-editing] .ve-studio-preview:is([data-page='ub.cost'], [data-page='ub.simulation'], [data-page^='work.'], [data-page='assistantActivity']) {
+  scrollbar-width: none;
+}
+.ve-studio-preview[data-preview-window='1056'] .ub-page {
+  padding: 18px;
+}
+.ve-studio-preview[data-preview-window='1440'] .ub-page {
+  padding: 4px 8px;
+}
+
+.ve-stage {
+  display: contents;
+}
+.ve-host[data-studio-editing] > .ve-stage {
+  grid-column: 1;
+  grid-row: 2;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--hk-text) 35%, transparent) transparent;
+}
+.ve-host .ve-stage:focus-visible {
+  outline: 0;
+}
+.ve-host .studio-scale {
+  grid-column: 1;
+  grid-row: 3;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 12px;
+  justify-self: center;
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-edge);
+  zoom: var(--studio-zoom, 1);
+  max-width: 100%;
+  min-width: 0;
+}
+.studio-scale button,
+.studio-scale span {
+  padding: 5px 10px;
+  font: 500 13px/1.35 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--hk-muted);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  white-space: nowrap;
+}
+.studio-scale button {
+  cursor: pointer;
+}
+.studio-scale button:hover {
+  background: var(--studio-field);
+}
+.studio-scale button[aria-pressed='true'] {
+  background: var(--studio-field);
+  color: var(--hk-text);
+}
+.studio-scale button:focus-visible,
+.ve-stage:focus-visible ~ .studio-scale {
+  outline: 2px solid var(--studio-tint);
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .studio-scale span {
+    display: none;
+  }
+}
+/* Keep the preview and the controls usable together below laptop widths.
+   The host, unlike the browser viewport, already excludes any pinned sidebar. */
+.ve-host[data-studio-editing] {container:layout-editor / inline-size}
+@container layout-editor (max-width: 795px) {
+  :root .ve-host[data-studio-editing] > .ve-toolbar {padding:6px;gap:5px}
+  .studio-name small, .studio-segment svg, .studio-commit svg, .studio-scale span {display:none}
+  .ve-host .studio-rail {width:264px}
+  .ve-host .studio-scale :is(button,span) {padding-inline:6px}
+}
+@container layout-editor (max-width: 595px) {
+  /* A docked inspector must not squeeze the content below the finance header to zero. */
+  .ve-studio-preview > .finance-shell {
+    min-height: max(570px,calc(var(--stage-height) - 12px)) !important;
+  }
+  .ve-host[data-studio-editing] > .ve-stage,
+  .ve-host[data-studio-editing] > .studio-scale {grid-column:1/-1}
+  .ve-host[data-studio-editing] > .studio-rail {
+    grid-column:1/-1;
+    grid-row:4;
+    width:100%;
+    height:clamp(180px,calc(var(--stage-height) * .39),360px);
+    padding-block:6px;
+    gap:5px;
+  }
+  .ve-host[data-studio-editing] .studio-name {display:none}
+  .ve-host[data-studio-editing] .studio-scale {padding-block:0}
+  .ve-host[data-studio-editing] .studio-content {padding-block-end:10px}
+  .ve-host[data-studio-editing] .studio-dial {margin-block:7px}
+}
+@media (max-width: 620px) {
+  :root .ve-host[data-studio-editing='true'] {gap:5px;grid-template-columns:minmax(0,1fr)}
+}
+@media (forced-colors: active) {
+  .studio-scale button[aria-pressed='true'] {
+    outline: 1px solid Highlight;
+  }
+}
+
+.ve-studio-preview .ledger-date-group[data-studio-day='offscreen'],
+.ve-studio-preview .ledger-date-group[data-studio-day='space'] > tr {
+  display:none !important;
+}
+.ve-studio-preview .ledger-date-group[data-studio-day='space']::before {
+  content:'';
+  display:table-row;
+  height:var(--studio-day-height);
+}

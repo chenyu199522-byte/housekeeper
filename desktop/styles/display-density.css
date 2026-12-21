@@ -1,0 +1,77 @@
+/*! Modified by YU for Housekeeper. Based on KatanOS by Kevin Ricchiuto (Apache-2.0). */
+/* The page's own selection wins, even when it explicitly requests auto.
+   Keep system DPI and saved typography independent of the spacing preset. */
+:is(.hk-app,.ve-surface)[data-density] {
+  --hk-display-gap:14px;
+  --hk-display-space:16px;
+  --hk-display-body:15px;
+}
+:is(.hk-app,.ve-surface)[data-density=comfortable] {
+  --hk-display-gap:19px;
+  --hk-display-space:21px;
+  --hk-display-body:16px;
+}
+:is(.hk-app,.ve-surface)[data-density=compact] {
+  --hk-display-gap:10px;
+  --hk-display-space:12px;
+  --hk-display-body:14px;
+}
+#hk-main-content {
+  min-inline-size:0;
+  scroll-padding-block:12px;
+}
+#hk-main-content :where(button,input,select,textarea,summary,[tabindex="0"]) {
+  scroll-margin-block:6px;
+}
+
+/* One scale per live pane. The editor can preview a different viewport from
+   the shell. Auto margins shrink before the reading size, never via zoom. */
+[data-workspace] {
+  --hk-columns:1;
+  --hk-title-size:24px;
+  --hk-heading-size:18px;
+  --hk-amount-size:24px;
+  --hk-body-size:var(--hk-display-body,15px);
+  --hk-caption-size:13px;
+  --hk-reading-gap:var(--hk-display-gap,14px);
+  --hk-reading-pad:var(--hk-display-space,16px);
+}
+[data-workspace-columns="2"] { --hk-columns:2; --hk-title-size:26px;--hk-heading-size:19px;--hk-amount-size:29px }
+[data-workspace-columns="3"] { --hk-columns:3; --hk-title-size:28px;--hk-heading-size:20px;--hk-amount-size:34px }
+[data-workspace-short][data-density=auto] { --hk-reading-gap:12px;--hk-reading-pad:13px }
+[data-workspace=wide][data-density=auto]:not([data-workspace-short]) { --hk-reading-gap:18px;--hk-reading-pad:20px }
+:where([data-workspace]:not([data-density=custom],[data-ve-custom-main])) .hk-workspace-grid {
+  display:grid;grid-template-columns:repeat(var(--hk-columns),minmax(0,1fr));
+  gap:var(--hk-reading-gap);
+}
+.hk-workspace-grid > * { min-inline-size:0;overflow-wrap:anywhere }
+.hk-workspace-grid > [data-span=full] {grid-column:1/-1}
+.hk-workspace-grid :where(h2,h3) {font-size:var(--hk-heading-size)}
+.hk-workspace-grid :where([data-amount]) {font-size:var(--hk-amount-size);font-variant-numeric:tabular-nums}
+.hk-workspace-grid :where(p,li) {font-size:var(--hk-body-size)}
+.hk-workspace-grid :where(small) {font-size:var(--hk-caption-size)}
+
+/* Specific page, module and manually positioned settings keep precedence. */
+.ve-surface[data-workspace]:not([data-density=custom],[data-ve-custom-main]) :where(
+  .collection-heading h1,.hk-act-header h1,.ub-page-title h1,.wi-head h1,
+  .journal-page h1,.finance-header-intro,.agenda-page h1,.todo-header h1
+){font-size:var(--hk-title-size);line-height:1.25;overflow-wrap:anywhere}
+.ve-surface[data-workspace]:not([data-density=custom],[data-ve-custom-main]) :where(
+  .text-sm:not(button):not(input):not(select),.ub-field>span,.wd-panel p,.hk-act-body p
+){font-size:var(--hk-body-size)}
+.ve-surface[data-workspace]:not([data-density=custom],[data-ve-custom-main]) :where(
+  .text-xs,.text-\[11px\],.text-\[10px\]
+){font-size:var(--hk-caption-size)}
+.ve-surface[data-workspace]:not([data-density=custom],[data-ve-custom-main]) :where(
+  .hk-act-empty h2,.fo-panel-title,.wd-panel>h2,.ar-grid h2
+){font-size:var(--hk-heading-size)}
+/* Regular template sheets follow the same one / two / three column grid.
+   Compact collections (books, calendar days) retain their native tracks. */
+.hk-app .ve-surface[data-workspace][data-page="work.library"]:not([data-density=custom],[data-ve-custom-main]) .wi-grid{
+  grid-template-columns:repeat(var(--hk-columns),minmax(0,1fr));gap:var(--hk-reading-gap)
+}
+.hk-app .ve-surface[data-workspace-columns="1"]:not([data-density=custom],[data-ve-custom-main]) .wi-grid .wi-driver{grid-column:auto}
+#hk-main-content[data-workspace]{overscroll-behavior-y:contain;scrollbar-width:thin}
+[data-workspace]:not([data-ve-custom-main],[data-density=custom]) :where(.hk-workspace-grid,.hk-workspace-grid>*):not([data-ve-box]){
+  height:auto;max-block-size:none;overflow:visible
+}

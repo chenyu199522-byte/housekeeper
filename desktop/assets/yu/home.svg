@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="1024" height="1024" role="img" aria-label="Housekeeper">
+  <defs>
+    <linearGradient id="tile" x1=".05" y1="0" x2=".95" y2="1">
+      <stop stop-color="#37bca9"/><stop offset=".53" stop-color="#118783"/><stop offset="1" stop-color="#155a73"/>
+    </linearGradient>
+    <linearGradient id="lip" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".48"/><stop offset="1" stop-color="#95efe2" stop-opacity=".09"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="92" height="92" rx="24" fill="url(#tile)" stroke="url(#lip)" stroke-width="2"/>
+  <path d="M19 44 44 22Q48 18.5 52 22L77 44M26 39V65Q26 72 33 72H63Q70 72 70 65V39" fill="none" stroke="#f3fffc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38.5 51.5 46 59 59 44" stroke="#ffdf96" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

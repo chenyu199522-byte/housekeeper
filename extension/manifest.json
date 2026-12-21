@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Card Offers",
+  "version": "1.2.5",
+  "minimum_chrome_version": "116",
+  "description": "读取 Chase、Amex、Bank of America、Citi、Wells Fargo 和 U.S. Bank 美区优惠列表，核对后领取所选优惠，按卡片导出到个人管家。",
+  "action": {
+    "default_title": "Card Offers · 在侧栏打开我的优惠"
+  },
+  "background": { "service_worker": "background.mjs", "type": "module" },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "optional_host_permissions": ["https://*/*"],
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "sidePanel"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

@@ -1,0 +1,271 @@
+/* Keep the existing daily/history metric appearance. */
+.ub-page.ub-finance-style:not(.ub-archive-page) .ub-metric {
+  background: #468cd40b;
+  border-color: #67a7ed22;
+  padding: 13px 14px;
+  gap: 8px;
+  justify-content: center;
+  min-height: 124px;
+}
+.ub-page.ub-finance-style:not(.ub-archive-page) .ub-tone-green {
+  background: #24bda510;
+  border-color: #39cfb323;
+}
+.ub-page.ub-finance-style:not(.ub-archive-page) .ub-tone-red {
+  background: #cb69840a;
+  border-color: #d0809121;
+}
+.ub-page.ub-finance-style:not(.ub-archive-page) .ub-tone-purple {
+  background: #9176d70e;
+  border-color: #9278d628;
+}
+.ub-page.ub-finance-style:not(.ub-archive-page) .ub-metric strong {
+  font-size: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1251px) and (max-width: 2099px) {
+  .ub-page.ub-finance-style:not(.ub-archive-page) .ub-metric {
+    min-height: 126px;
+    padding: 12px;
+    gap: 5px;
+  }
+}
+
+/* Native finance/UB palette; the responsive dashboard geometry stays unchanged. */
+.ub.ub-page.ub-archive-page {
+  --ua-page-inset: 21px;
+  background: transparent;
+  color: #e7edf7;
+  color-scheme: dark;
+  container-type: inline-size;
+}
+.ub-archive-page small,
+.ub-archive-page .muted {
+  color: #97a7bc;
+}
+.ub-archive-page .ub-toolbar {
+  flex-wrap: wrap;
+}
+.ua-navigation .ub-toolbar {
+  gap: 8px;
+}
+.ua-navigation .ub-toolbar input,
+.ua-navigation .ub-toolbar select {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.ua-navigation .ub-toolbar small {
+  font-size: 10px;
+}
+.ve-host[data-page="ub.archive"] .ve-surface {
+  background: transparent;
+  color: #e7edf7;
+  border-radius: 16px;
+  container-type: inline-size;
+}
+.ua-month header {
+  gap: 6px;
+}
+.ua-month .ub-actions {
+  gap: 4px;
+}
+.ua-month .ub-button {
+  padding: 6px 9px;
+  min-height: 31px;
+}
+.ub-archive-page .ua-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  flex: 1;
+  align-content: start;
+}
+.ua-calendar .weekday {
+  padding: 7px 0;
+  text-align: center;
+  color: #97a7bc;
+  font-size: 12px;
+}
+.ub-archive-page .ua-calendar .ub-day,
+.ua-calendar .ub-calendar-space {
+  aspect-ratio: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.ub-archive-page .ua-calendar .ub-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px 6px;
+  border: 1px solid #526f9140;
+  border-radius: 8px;
+  background: #1a2c43;
+  color: #b8c4d5;
+  overflow: hidden;
+  text-align: left;
+}
+.ub-archive-page .ua-calendar .ub-day strong {
+  font-size: clamp(11px, 0.82vw, 16px);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ub-archive-page .ua-calendar .ub-day.target {
+  background: #174a3f;
+  border-color: #34887578;
+  color: #5bd7b9;
+}
+.ub-archive-page .ua-calendar .ub-day.loss,
+.ub-archive-page .ua-calendar .ub-day.poor {
+  background: #572d32;
+  border-color: #b55f5380;
+  color: #f08c9f;
+}
+.ub-archive-page .ua-calendar .ub-day.rest {
+  background: #293a50;
+  border-color: #526f9140;
+  color: #97a7bc;
+}
+.ub-archive-page .ua-calendar .ub-day.average {
+  background: #468cd40b;
+  border-color: #67a7ed32;
+  color: #87bfee;
+}
+.ua-calendar-legend .average {
+  background: #87bfee;
+}
+.ua-crown {
+  color: #dac088;
+  flex-shrink: 0;
+}
+.ub-archive-page .ua-calendar .ub-day.selected {
+  outline: 2px solid #8d85f5;
+  outline-offset: 0;
+  border-color: #8d85f5;
+}
+.ua-calendar .ub-calendar-date {
+  display: block;
+  align-self: stretch;
+  text-align: left;
+  font-size: 12px;
+  line-height: 16px;
+}
+.ua-calendar .ub-calendar-date > svg,
+.ua-calendar .ub-calendar-date > small {position:absolute;top:5px;right:4px;}
+.ua-calendar .ua-unrecorded {color:#97a7bc;}
+.ua-calendar .ub-calendar-date small {
+  font-size: 10px;
+  color: #afabfc;
+}
+.ua-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 13px;
+  margin-top: 14px;
+  color: #97a7bc;
+  font-size: 11px;
+}
+.ua-calendar-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ua-calendar-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.ua-calendar-legend .gain {
+  background: #5bd7b9;
+}
+.ua-calendar-legend .loss {
+  background: #ef92a5;
+}
+.ua-calendar-legend .rest {
+  background: #97a7bc;
+}
+.ub-page .ua-calendar-count {
+  border-top: 1px solid #829bc21c;
+  margin-top: 12px;
+  padding-top: 10px;
+  text-align: center;
+  color: #97a7bc;
+  font-size: 12px;
+}
+.ua-calendar-note {
+  display: block;
+  text-align: center;
+  margin-top: 7px;
+  line-height: 1.5;
+  font-size: 10px !important;
+}
+
+.ua-dashboard {display:grid;grid-template-columns:minmax(285px,.85fr) minmax(0,3fr);gap:14px;align-items:stretch;min-width:0;}
+.ua-card {border-radius:14px;padding:16px;min-width:0;}
+.ua-card header {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.ub-page .ua-card h2 {font-size:16px;font-weight:650;display:flex;align-items:center;gap:8px;}
+.ua-month {display:flex;flex-direction:column;}
+.ua-month {container-type:inline-size;}
+.ua-month .ua-calendar {flex:none;}
+.ub-archive-page .ua-calendar .ub-day {aspect-ratio:auto;width:100%;height:62px;min-height:62px;padding:5px 4px;}
+/* Calendar amounts scale with the narrower calendar, independently of overview totals. */
+.ve-host[data-page="ub.archive"] .ve-surface .ua-calendar .ub-day strong {font-size:clamp(10px,3.4cqi,16px)!important;line-height:1.2!important;}
+.ua-calendar-legend {margin-top:auto;padding-top:18px;gap:10px;}
+.ua-overview {display:flex;flex-direction:column;gap:0;}
+.ua-overview select {max-width:220px;}
+.ua-detail-date {color:#afabfc;font-size:12px;}
+.ua-overview-scroll {min-width:0;overflow-x:auto;flex:1;scrollbar-width:thin;}
+.ua-aligned-table {--ua-columns:44px minmax(78px,.9fr) minmax(110px,1.15fr) minmax(110px,1fr) minmax(190px,1.7fr) minmax(96px,1fr) minmax(250px,2.25fr);min-width:1060px;}
+.ua-operation-row {--ua-columns:44px minmax(max-content,.9fr) minmax(max-content,1.15fr) minmax(max-content,1fr) minmax(max-content,1.7fr) minmax(max-content,1fr) minmax(max-content,2.25fr);}
+.ua-operation-cell:nth-of-type(1) {min-width:78px;}
+.ua-operation-cell:nth-of-type(2),.ua-operation-cell:nth-of-type(3) {min-width:110px;}
+.ua-operation-cell:nth-of-type(4) {min-width:190px;}
+.ua-operation-cell:nth-of-type(5) {min-width:96px;}
+.ua-operation-row .ua-period-total {min-width:250px;}
+.ua-column-head,.ua-operation-row {display:grid;grid-template-columns:var(--ua-columns);column-gap:8px;align-items:center;}
+.ua-column-head {margin-bottom:12px;padding:10px 12px;color:#b8c4d5;border-bottom:1px solid #829bc228;}
+.ua-column-head>span:first-child {grid-column:1/7;text-align:center;}
+.ua-column-head>span:last-child {grid-column:7;text-align:center;}
+.ua-column-head small {display:block;font-size:10px;line-height:1.5;margin-top:3px;}
+.ua-operation-rows {display:grid;gap:12px;}
+.ua-operation-row {min-height:112px;padding:16px 12px;background:#829bc20a;border:1px solid #829bc21c;border-radius:10px;}
+.ua-operation-row h3 {font-size:16px;font-weight:650;text-align:center;color:#e7edf7;}
+.ua-operation-cell {min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px;}
+.ua-cell-label,.ua-total-label {font-size:12px;color:#97a7bc;line-height:1.4;white-space:nowrap;}
+.ua-cell-value {font-size:var(--ve-font-value,20px);font-weight:650;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.ua-cell-value small,.ua-period-total small {font-size:12px;font-weight:400;color:#b8c4d5;white-space:nowrap;}
+.ua-reading {display:block;font-size:var(--ve-font-value,20px);line-height:inherit;}
+.ua-reading small {font-size:10px;}
+.ua-row-green {color:#5bd7b9;}
+.ua-row-red {color:#ef92a5;}
+.ua-row-purple {color:#e7edf7;}
+.ua-row-blue {color:#87bfee;}
+.ua-row-purple .ua-period-total strong {color:#b7a1e4;font-size:var(--ve-font-value,20px);}
+.ua-period-total {align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;border-left:1px solid #829bc228;padding-left:10px;min-width:0;}
+.ua-period-total strong {font-size:var(--ve-font-value,21px);font-weight:650;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.ua-total-line {display:flex;align-items:baseline;justify-content:center;gap:7px;white-space:nowrap;}
+.ua-other-cost {font-size:11px;margin-top:10px;text-align:center;}
+@container (max-width:1350px) {
+ .ua-dashboard {grid-template-columns:minmax(0,1fr);}
+ .ua-month {width:min(100%,440px);justify-self:center;}
+ .ua-month .ua-calendar-legend {margin-top:12px;}
+}
+@media (max-height:1100px) {
+ .ub.ub-page.ub-archive-page {--ua-page-inset:17px;}
+ .ua-card {padding:12px;}
+ .ua-dashboard {gap:10px;}
+ .ua-operation-row {min-height:102px;padding:12px;}
+}
+.ve-host[data-page="ub.archive"] .ve-surface[data-ve-custom-main] {--ve-main-gap:14px;}
+.ve-surface[data-ve-custom-main] .ub-archive-page > .ub-page-title {margin:var(--ua-page-inset) var(--ua-page-inset) 0;}
+.ve-surface[data-ve-custom-main] .ub-archive-page > .ua-navigation {margin:0 var(--ua-page-inset);}
+
+.ua-row-green .ua-period-total {gap:2px;}
+.ua-income-totals {display:flex;flex-direction:column;align-items:stretch;gap:0;}
+.ua-income-totals > strong {text-align:left;}
+.ve-host[data-page="ub.archive"] .ve-surface .ua-income-totals > strong {line-height:1.2!important;}
+.ua-income-totals > small {text-align:center;line-height:18px;color:inherit;}
+.ua-income-totals > small::before {content:"";display:inline-block;width:10px;margin-right:6px;border-top:1px solid currentColor;vertical-align:middle;opacity:.5;}

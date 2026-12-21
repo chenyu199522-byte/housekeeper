@@ -1,0 +1,7 @@
+.ub-vehicle-payback {display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;min-width:0;}
+.ub-vehicle-payback > span {display:flex;align-items:center;gap:8px;font-weight:600;}
+.ub-vehicle-payback select {max-width:260px;}
+.ub-vehicle-payback > strong {font-size:26px;color:var(--hk-positive);font-variant-numeric:tabular-nums;}
+.ub-vehicle-payback small {color:var(--hk-muted);}
+.ub-payback-track {height:4px;border-radius:4px;background:var(--hk-field);width:100%;overflow:hidden;}
+.ub-payback-track i {display:block;height:100%;background:var(--hk-positive);}

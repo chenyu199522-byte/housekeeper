@@ -1,0 +1,75 @@
+html,body,#root{height:100%}
+/* Keep control feedback independent from drag handles, charts, dates and wallet artwork. */
+:root body :is(.ub-button,.br-button,.cf-workspace-tools button,.hk-settings-save,.studio-entry,.hk-sample-bar button,.hk-nav-item,.hk-settings-rail nav button,.hk-settings-section-button) {
+  touch-action:manipulation;
+  transition:background-color .13s ease,border-color .13s ease,color .13s ease,box-shadow .13s ease;
+}
+:root body :is(.ub-button,.br-button,.cf-workspace-tools button,.hk-settings-save,.studio-entry,.hk-sample-bar button) {
+  line-height:1.35; border-radius:10px; min-block-size:32px;
+  font-variant-numeric:tabular-nums;
+}
+:root body :is(.ub-button,.br-button,.cf-workspace-tools button,.studio-entry,.hk-sample-bar button):enabled:hover {
+  border-color:color-mix(in srgb,var(--hk-accent-ink) 45%,var(--hk-line));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 7%,transparent);
+}
+:root body :is(.ub-button,.br-button,.cf-workspace-tools button,.hk-settings-save,.studio-entry,.hk-sample-bar button):enabled:active{
+  box-shadow:inset 0 1px 5px #0002;
+}
+:root body :is(.hk-modal-presence,.ub-modal,.br-modal,.br-detail) :is(input:not([type=radio],[type=checkbox],[type=color],[type=range]),select,textarea):focus-visible{
+  outline:2px solid var(--hk-accent-ink);outline-offset:2px;
+}
+:root body :is(.ub-modal,.br-modal,.br-detail,.hk-settings-window,.hk-command-palette) {
+  border:1px solid color-mix(in srgb,var(--hk-line) 78%,var(--hk-text) 22%);
+  box-shadow:0 20px 64px -14px #0007,0 3px 10px #0002,inset 0 1px #ffffff09;
+  scrollbar-width:thin;overscroll-behavior:contain;
+}
+:root body :is(.ub-modal,.br-modal,.br-detail) {max-inline-size:min(100%,calc(100dvw - 24px));max-block-size:min(100%,calc(100dvh - 28px))}
+:root body :is(.ub-modal,.br-modal,.br-detail) :is(h2,h3,header) {min-width:0;overflow-wrap:anywhere}
+:root body :is(.ub-modal,.br-modal,.br-detail) :is(label,fieldset,form) {min-inline-size:0}
+:root body :is(.ub-modal,.br-modal,.br-detail) :is(input:not([type=radio],[type=checkbox]),textarea,select) {max-inline-size:100%;font-variant-numeric:tabular-nums}
+:root body :is(.hk-settings-window,.ub-modal,.br-modal,.br-detail) button[aria-label^="关闭"] {
+  display:inline-grid;place-items:center;min-width:30px;min-height:30px;flex-shrink:0;
+  border-radius:10px;background-color:var(--hk-field);border:1px solid var(--hk-line);color:var(--hk-muted);
+}
+:root body :is(.hk-settings-window,.ub-modal,.br-modal,.br-detail) button[aria-label^="关闭"]:hover{color:var(--hk-text);background-color:var(--hk-raised)}
+:root body .hk-settings-window .hk-settings-rail {
+  background:linear-gradient(165deg,color-mix(in srgb,var(--hk-accent-ink) 5%,transparent),transparent 42%),color-mix(in srgb,var(--hk-panel) 70%,transparent);
+}
+:root body .hk-settings-window .hk-settings-rail nav button[aria-current=page] {
+  color:var(--hk-accent-ink);background:color-mix(in srgb,var(--hk-accent-ink) 12%,var(--hk-panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hk-accent-ink) 19%,transparent);
+  font-weight:650;
+}
+.hk-settings-window .hk-settings-rail nav button:hover:not([aria-current=page]) {background-color:var(--hk-field)}
+.hk-settings-window .hk-settings-save:enabled {box-shadow:0 3px 10px color-mix(in srgb,var(--hk-accent-ink) 14%,transparent)}
+.hk-settings-body,.hk-settings-rail nav {scrollbar-gutter:stable}
+:root body .hk-density-picker h3 {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.hk-density-picker h3 small {margin-inline-start:auto;font-size:12px;color:var(--hk-muted);font-weight:500;font-variant-numeric:tabular-nums}
+:root body .hk-density-options label {align-content:center;flex-wrap:wrap;row-gap:7px;padding:12px;transition:border-color .13s,background-color .13s}
+.hk-density-options label > small {flex:1 0 100%;font-size:12px;font-weight:400;color:var(--hk-muted)}
+@media (max-height:680px),(max-width:900px){
+  :root body .ub-overlay {padding:8px}
+  :root body :is(.ub-modal,.br-modal,.br-detail){max-height:min(100%,calc(100dvh - 18px));padding:clamp(12px,2.4vw,18px);border-radius:16px}
+  :root body .hk-settings-window .hk-settings-body>div.p-6 {padding:14px 18px 24px}
+  :root body .hk-settings-window>button[aria-label="关闭设置"] {top:8px;right:10px;padding:5px}
+  :root body .hk-settings-window .hk-settings-body :is(h1,h2) {font-size:20px;padding-inline-end:32px;line-height:1.3}
+  :root body .hk-density-options label {padding:8px;gap:5px}
+  :root body .hk-app .hk-content-shell {padding-inline:12px;padding-bottom:10px}
+  :root body .ve-host:not(.ve-is-editing) > .ve-toolbar:has(.studio-entry) {margin-block:0 6px;min-height:30px}
+  :root body .ve-toolbar .studio-entry {min-height:30px;padding-block:4px}
+  :root body .hk-app .cf-workspace-tools button {padding:5px 8px}
+}
+@media(max-width:767px) and (max-height:620px){
+  :root body .hk-settings-window nav.hk-settings-compact-nav{
+    display:flex;overflow:auto;flex-wrap:nowrap;align-items:center;padding:6px 48px 6px 8px;scroll-padding-inline:8px 48px;
+    min-height:48px;scrollbar-width:thin;gap:3px;margin-right:40px;
+  }
+  :root body .hk-settings-compact-nav .hk-settings-section-button{display:flex;align-items:center;gap:5px;white-space:nowrap;padding:8px;font-size:12px}
+  :root body .hk-settings-window .hk-settings-body>div.p-6{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  :root body :is(.hk-app,.hk-modal-presence,dialog) :is(button,.hk-reveal,.hk-reveal-content,.hk-chevron,.hk-density-options label){transition:none!important}
+  :root body :is(.hk-app,.hk-modal-presence,dialog) .scroll-smooth{scroll-behavior:auto!important}
+}
+@media(forced-colors:active){
+  :root body button:is([aria-pressed=true],[aria-current=page]),.hk-density-options label:has(:checked){outline:2px solid Highlight;outline-offset:-2px}
+}

@@ -1,0 +1,93 @@
+.reminder-home { color: var(--hk-text); min-width: 0; padding: 4px 2px 24px; }
+.reminder-home-header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:8px 0 26px; }
+.reminder-heading { display:flex; align-items:center; gap:15px; }
+.reminder-heading-icon { display:grid; place-items:center; flex-shrink:0; width:54px; height:54px; border-radius:17px; color:var(--hk-accent-ink); background:var(--hk-field); border:1px solid var(--hk-line); }
+.reminder-home h3 { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:24px; font-weight:650; letter-spacing:-.025em; }
+.reminder-home h3 > span { font-size:12px; font-weight:500; letter-spacing:0; padding:4px 9px; border-radius:8px; background:var(--hk-field); color:var(--hk-muted); }
+.reminder-home-header p,.reminder-footnote { color:var(--hk-muted); font-size:12px; margin-top:8px; line-height:1.6; }
+.reminder-home .ub-button { border:1px solid var(--hk-line); border-radius:12px; padding:9px 14px; background:var(--hk-field); color:inherit; cursor:pointer; }
+.reminder-home .ub-button.reminder-add { background:rgb(var(--color-primary)); color:var(--hk-on-accent); border-color:transparent; box-shadow:inset 0 1px 0 #ffffff22; }
+.reminder-home [data-tone='blue'] { --reminder-accent:75 147 242; }
+.reminder-home [data-tone='violet'] { --reminder-accent:163 115 232; }
+.reminder-home [data-tone='amber'] { --reminder-accent:219 162 76; }
+.reminder-home [data-tone='rose'] { --reminder-accent:214 112 154; }
+.reminder-home [data-tone='teal'] { --reminder-accent:54 176 164; }
+.reminder-filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.reminder-filters button { display:inline-flex; align-items:center; gap:7px; font-size:12px; padding:8px 12px; border:1px solid var(--hk-line); border-radius:11px; background:var(--hk-panel); color:var(--hk-muted); }
+.reminder-filters i { width:6px; height:6px; border-radius:50%; background:rgb(var(--reminder-accent)); }
+.reminder-filters button[aria-pressed="true"] { background:var(--hk-field); border-color:var(--hk-accent-ink); color:var(--hk-accent-ink); }
+.reminder-home { container:reminders/inline-size; --due-gap:var(--hk-display-gap,14px); --due-pad:var(--hk-display-space,16px); --due-font:var(--hk-display-body,15px); --due-note:max(12px,calc(var(--due-font) - 2px)); }
+.reminder-home-header { flex-wrap:wrap; margin-bottom:var(--due-gap); }
+.reminder-filters button span { color:var(--hk-muted); font-variant-numeric:tabular-nums; }
+.reminder-home button:focus-visible { outline:2px solid var(--hk-accent-ink); outline-offset:-2px; }
+.reminder-empty { display:grid; justify-items:center; gap:12px; padding:48px 12px; color:var(--hk-muted); }
+.due-layout { display:grid; align-items:start; grid-template-columns:minmax(0,1fr) clamp(300px,27%,420px); gap:var(--due-gap); font-size:var(--due-font); line-height:1.45; font-variant-numeric:tabular-nums; --due-cols:7em minmax(0,1fr) 6em 6em; }
+.due-list,.due-aside { min-width:0; padding:calc(var(--due-pad) * .45); border:1px solid var(--hk-line); border-radius:16px; background:var(--hk-panel); }
+.due-list { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; align-content:start; }
+.due-line { display:grid; position:relative; grid-template-columns:minmax(0,1fr) 38px; align-items:stretch; border-radius:10px; border:1px solid transparent; }
+.due-labels,.due-row { display:grid; grid-template-columns:var(--due-cols); align-items:center; gap:var(--due-gap); text-align:left; color:inherit; padding:calc(var(--due-pad) * .78) 0 calc(var(--due-pad) * .78) var(--due-pad); min-width:0; width:100%; border-radius:9px; }
+.due-labels { padding-block:4px; border:1px solid transparent; padding-right:38px; }
+.due-labels span,.due-labels button,.due-relative,.due-kind,.due-layout small,.due-aside :is(p,dt) { font-size:var(--due-note); color:var(--hk-muted); }
+.due-labels button,.due-open,.due-aside .ub-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; border-radius:8px; }
+.due-labels button { justify-self:start; }
+.due-open { color:var(--hk-muted); }
+.due-open:hover,.due-labels button:hover { color:var(--hk-accent-ink); background:var(--hk-field); }
+.due-line + .due-line { border-top-color:var(--hk-line); border-top-left-radius:0; border-top-right-radius:0; }
+.due-line:hover { background:var(--hk-field); border-radius:10px; }
+.due-line[data-active=true] { background:color-mix(in srgb,var(--hk-accent-ink) 9%,transparent); border-color:color-mix(in srgb,var(--hk-accent-ink) 40%,transparent); border-radius:10px; }
+.due-line[data-active=true] + .due-line:not([data-active=true]) { border-top-color:transparent; }
+.due-title { display:flex; align-items:center; min-width:0; gap:10px; overflow-wrap:anywhere; }
+.due-layout :is(strong,b) { font-weight:600; }
+.due-date,.due-title > span:last-child { display:grid; gap:2px; min-width:0; }
+.due-date { overflow-wrap:anywhere; }
+.due-title small { display:flex; flex-wrap:wrap; gap:2px 10px; }
+.due-title .reminder-amount strong { color:var(--hk-text); }
+.reminder-icon { display:grid; place-items:center; flex-shrink:0; width:36px; height:36px; border-radius:11px; background:rgb(var(--reminder-accent) / 14%); }
+.reminder-icon,.due-kind { color:color-mix(in srgb,rgb(var(--reminder-accent)) 38%,var(--hk-text)); }
+.due-relative[data-status="late"] { color:var(--hk-negative); }
+.due-relative[data-status="today"] { color:var(--hk-accent-ink); font-weight:650; }
+.due-aside { padding:var(--due-pad); display:grid; gap:var(--due-gap); overflow-wrap:anywhere; }
+@media(min-height:650px) { .due-aside { position:sticky; top:0; } }
+.due-month { display:flex; align-items:center; gap:8px; }
+.due-month > span { color:var(--hk-accent-ink); margin-left:auto; font-size:var(--due-note); }
+.due-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+.due-week button { display:grid; gap:2px; padding:8px 0; border-radius:9px; color:var(--hk-text); background:var(--hk-field); }
+.due-week button span { font-size:var(--due-note); }
+.due-week button:disabled { color:var(--hk-muted); background:transparent; }
+.due-week button[aria-pressed=true] { background:rgb(var(--color-primary)); color:var(--hk-on-accent); }
+.due-week button:enabled:hover { outline:1px solid var(--hk-accent-ink); }
+.due-aside dl { display:grid; gap:8px; border-top:1px solid var(--hk-line); padding-top:var(--due-gap); }
+.due-aside dl > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.due-aside dt { flex-shrink:0; }
+.due-aside dd { text-align:right; }
+.due-aside p { line-height:1.55; }
+.reminder-footnote { margin-top:14px; }
+@container reminders (max-width:1080px) {
+  .due-layout { --due-cols:6.3em minmax(0,1fr) 5.5em 5.5em; }
+  .due-row,.due-labels { gap:8px; padding-left:9px; }
+}
+@container reminders (max-width:960px) {
+  .due-layout { grid-template-columns:minmax(0,1fr); gap:4px; }
+  .due-list { display:contents; }
+  .due-aside { position:static; grid-row:var(--selected-row); grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; }
+  .due-aside > * { grid-column:2; }
+  .due-aside .due-month { grid-column:1; grid-row:1; }
+  .due-aside .due-week { grid-column:1; grid-row:2; }
+  .due-aside .ub-button { grid-column:1; grid-row:3; }
+}
+@container reminders (max-width:660px) {
+  .due-aside { grid-template-columns:minmax(0,1fr); }
+  .due-aside > *,.due-aside .ub-button { grid-column:1; grid-row:auto; }
+  .due-labels { display:flex; }
+  .due-labels span { display:none; }
+  .due-row { grid-template-columns:6em minmax(0,1fr); gap:5px 10px; }
+  .due-row .reminder-icon { display:none; }
+  .due-line { grid-template-columns:minmax(0,1fr) 32px; }
+  .reminder-heading-icon { width:38px; height:38px; border-radius:12px; }
+}
+@container reminders (max-width:400px) {
+  .due-row { grid-template-columns:minmax(0,1fr); }
+  .due-date { display:flex; gap:8px; align-items:center; }
+  .reminder-home-header { gap:8px; }
+  .reminder-filters button { padding:6px 8px; }
+}

@@ -1,0 +1,149 @@
+.finance-overview .fo-subscription-caption {
+  flex-wrap: wrap;
+}
+.finance-overview .fo-subscription-caption .subscription-month-caption {
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.finance-overview .fo-subscription-sort {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.finance-overview .fo-dashboard .fo-cycle-section .fo-recurring {
+  container: subscription-list / inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  align-content:start;
+}
+.finance-overview .fo-dashboard .fo-recurring > .subscription-card {
+  display: grid;
+  grid-template-columns: auto 35px minmax(0, 1fr) fit-content(48%);
+  grid-template-rows: auto;
+  grid-template-areas: "date icon copy value";
+  min-height: 70px;
+  align-items: center;
+  gap: 5px 9px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--hk-text, #edf0f7) 25%, transparent);
+  border-radius: 13px;
+  background: transparent;
+  box-shadow:none;
+}
+.finance-overview .fo-recurring .subscription-card .subscription-calendar {
+  grid-area: date;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 40px;
+  padding-inline-end: 8px;
+  border-inline-end: 1px solid var(--material-line, #526073);
+  color: var(--material-muted, #b8c6d8);
+  font-size: 10px;
+  font-weight: 550;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.finance-overview .subscription-calendar b {
+  color: var(--agenda-day, #a4dfc8);
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.1;
+}
+.finance-overview .fo-dashboard .fo-recurring > .subscription-card .subscription-icon {
+  grid-area: icon;
+  width: 35px;
+  height: 29px;
+  border:0;
+  color: var(--finance-card-accent, rgb(var(--subscription-accent)));
+  background:transparent;
+  box-shadow:none;
+}
+.subscription-card .subscription-icon :is(img, svg) {
+  object-fit:contain;
+  width: 23px;
+  height: 23px;
+}
+:root[data-material='light'] .finance-overview {
+  --agenda-day:#21644e;
+}
+:root[data-material='light'] .finance-overview .fo-dashboard .subscription-card .subscription-icon {
+  color:color-mix(in srgb,var(--finance-card-accent,rgb(var(--subscription-accent))) 52%,#101f29);
+  background:transparent;
+  border:0;
+}
+:root[data-material='light'] .finance-overview .fo-dashboard .fo-recurring > .subscription-card {
+  background:transparent;
+  box-shadow:none;
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  :root .finance-overview .fo-dashboard .fo-planning-panel .fo-recurring > .subscription-card {
+    background:var(--material-solid,var(--hk-base));
+  }
+}
+.finance-overview .fo-recurring .subscription-card .subscription-copy,
+.finance-overview .fo-recurring .subscription-card .subscription-value {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+.subscription-copy { grid-area: copy; }
+.subscription-value { grid-area: value; align-items: flex-end; }
+.finance-overview .fo-dashboard .fo-recurring > .subscription-card .subscription-name {
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.finance-overview .fo-dashboard .fo-recurring > .subscription-card .subscription-frequency {
+  color: var(--material-muted, #c2cbd7);
+  font-size: 12px;
+}
+.finance-overview .fo-dashboard .fo-recurring > .subscription-card .subscription-amount {
+  max-width: 100%;
+  color: var(--material-positive, #65ebcc);
+  font-size: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.finance-overview .fo-dashboard .fo-recurring > .subscription-card .subscription-amount.negative {
+  color: var(--material-negative, #ff98aa);
+}
+@container subscription-list (max-width: 305px) {
+  .finance-overview .fo-dashboard .fo-recurring > .subscription-card {
+    grid-template-columns: auto 28px minmax(0, 1fr) fit-content(45%);
+    gap: 4px 6px;
+    padding-inline: 8px;
+  }
+  .finance-overview .fo-dashboard .fo-recurring > .subscription-card .subscription-icon {
+    width: 28px;
+    height: 25px;
+  }
+}
+@container subscription-list (max-width: 245px) {
+  .finance-overview .fo-dashboard .fo-recurring > .subscription-card {
+    grid-template-columns: auto 28px minmax(0, 1fr);
+    grid-template-areas: "date icon copy" "date icon value";
+  }
+  .finance-overview .fo-dashboard .fo-recurring > .subscription-card :is(.subscription-frequency, .subscription-due) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin-inline-end: 0;
+    max-width: 100%;
+  }
+  .subscription-value { align-items: flex-start; }
+}
+@container subscription-list (max-width: 180px) {
+  .finance-overview .fo-dashboard .fo-recurring > .subscription-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "date copy" "value value";
+    row-gap: 6px;
+  }
+  .finance-overview .fo-dashboard .fo-recurring > .subscription-card .subscription-icon {
+    display: none;
+  }
+  .subscription-value { align-items: flex-end; }
+}

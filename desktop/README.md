@@ -1,0 +1,53 @@
+# 个人管家 Housekeeper 1.0.0
+
+由 YU 独立维护，基于 Kevin Ricchiuto（Katania91）的 [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) 修改。与原项目及所列金融机构无隶属或背书关系。
+
+YU 原创部分按[使用守则与许可](LICENSE)提供源码，限非商业用途，署名及其他限制见守则。应用内可在「设置 → 关于与赞助 → 使用守则与许可」展开中英双语全文。KatanOS 和第三方作品继续适用各自许可。
+
+「设置 → 个性化 → 应用名称与图标」可更换本机显示名称和图标。点「应用更改」保存，点「重置名称与图标」恢复。安装标识、数据路径和原有署名保持不变。
+
+侧栏「赞助开发」和「设置 → 关于与赞助」提供 [YU 的 Ko-fi 主页](https://ko-fi.com/chenyu2027) 和本地二维码。新资料在窗口获得焦点并可见时累计使用两小时后，自动显示一次自愿赞助提示。已有资料和体验模式不自动提示。仅在本机保存进度，打开赞助窗口不会自动访问 Ko-fi。
+
+YU’s original contributions are available under the [noncommercial use rules and license](LICENSE). See Settings → About & support → Usage rules & license. Upstream and third-party licenses remain in effect.
+
+## Housekeeper 1.0 Stable
+
+Housekeeper is a bilingual Windows app for managing cards, income, spending, work and daily plans. The first public version starts at 1.0.0. Older 2.x entries in the change log describe private development builds. Switch between English and Simplified Chinese from the sidebar. Open Preview for an isolated sample profile. Personalization changes the local name and icon. The optional Ko-fi reminder appears once after two hours of foreground use on new profiles.
+
+For Windows x64, use Node.js 24, npm and .NET Framework 4.x. Run the commands below from this directory. Use `npm run build:installer` for the bilingual installer. Keep all notices. Read the [distribution checklist](docs/RELEASE-CHECKLIST-YU.md) before redistributing binaries.
+
+## Windows 用户
+
+本仓库提供源码。自行构建 Windows x64 便携包后，保留整个目录。先双击「体验模式.cmd」查看独立示例。日常使用启动 Housekeeper.exe，资料以当前 Windows 用户为单位保存。使用和备份说明见 [开始使用](distribution/开始使用.txt)。无需提供作者的账号或服务凭据。
+
+## 专属优惠与最佳用卡
+
+从「财务 → 资产 → 我的卡夹」打开一张信用卡，在「专属优惠」手动添加，或预览并导入独立 Card Offers 扩展导出的单卡文件。请核对卡片、有效期、渠道及排除条款。扩展独立运行，管家无需安装扩展。登记领取状态没有向银行发送请求。
+
+「最佳用卡」按相同商家名称比较在用信用卡，考虑已领取状态、日期、消费方式、单笔门槛和返现上限。每张卡只比较一项最优匹配，未计算常规积分、其他叠加或自由文本里的限制。「已使用」可以等待到账，只有实际确认的优惠金额按到账自然年计入年费对比。常规福利按填报使用日汇总。这里不创建收支记录，同一笔优惠请勿再当作常规福利录入。
+
+## 窗口适配
+
+按窗口内的可用空间排版。信息较多时允许纵向滚动，窄窗可改用上下分区，保留字号、间距与解释。编辑时确保输入框、取消、保存及最后一项始终可达。测试短窗口、中等窗口、宽屏、键盘和长列表，避免通过缩小整页适应高度。
+
+## 从本目录构建
+
+推荐 Windows x64、Node.js 24 与 npm。需安装 .NET Framework 4.x（包括系统 C# 编译器和 System.Speech）。资源编辑工具使用 electron-builder 的 winCodeSign 缓存或设置环境变量 KATANOS_RCEDIT 指向 [rcedit-x64.exe](https://github.com/electron/rcedit/releases)。在 PowerShell 运行以下命令。首次安装需要从 npm 及 Electron 官方渠道取得依赖。
+
+```powershell
+npm ci
+npm run typecheck
+npm test
+npm run check:licenses
+npm run build:portable
+```
+
+构建双语安装包可执行 `npm run build:installer`。便携版输出目录为 release-portable-1.0.0/win-unpacked，重复打包请提供新的空位置，例如 `node scripts/build-portable.cjs ./release-next`。本地构建不会自动准备 FFmpeg 对应源码。分发 Windows 二进制前请先完成[分发核查](docs/RELEASE-CHECKLIST-YU.md)，并保留整个目录和许可文件。生成的程序没有数字签名。开发调试可运行 `npm run electron:dev`，建议先将 KATANOS_DATA_DIR 指向单独的空目录（绝对路径）。本快照仅附合成样例的基础回归测试，不含维护方机器上的集成测试、维护工具、环境变量或历史数据。
+
+## 独立素材包
+
+「设置 → 个性化 → 素材包」可导入、切换和移除本机素材。默认包随应用提供，用户素材只保存在程序目录外。制作方式、稳定标识和更新规则见 [素材包规范](docs/artwork/README.md)。打包自动运行兼容性检查，并检查输出包未捆绑外部素材。
+
+## 许可与贡献
+
+参见 [KatanOS 的 Apache 2.0 许可](LICENSE-KatanOS)、[原始声明](NOTICE)、[原作者](AUTHORS)、[修改说明](HOUSEKEEPER-CHANGES.txt)、[第三方声明](THIRD_PARTY_NOTICES.md)及[分发核查清单](docs/RELEASE-CHECKLIST-YU.md)。保留适用的署名、许可与声明，在修改过的上游文件标明改动。第三方内容遵循各自条款。产品名称用于识别。请勿将私人资料、密钥或无权使用的品牌素材提交到公开代码库。

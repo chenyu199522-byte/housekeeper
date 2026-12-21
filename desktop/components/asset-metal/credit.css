@@ -1,0 +1,123 @@
+/* Brushed alloy, with the original card artwork preserved. */
+.hk-assets article.ah-credit {
+ --cm-side:clamp(13px,4.5cqi,19px);
+ position:relative;isolation:isolate;
+ background:
+ repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,rgba(0,0,0,.015) 1px 2px,transparent 2px 4px),
+ linear-gradient(118deg,#ffffff0e 0%,transparent 22%,#ffffff08 39%,#ffffff16 48%,transparent 66%),
+ radial-gradient(ellipse at 60% 0%,color-mix(in srgb,var(--cm-hi) 31%,transparent),transparent 67%),
+ linear-gradient(110deg,color-mix(in srgb,var(--cm-mid) 39%,#0d1320),var(--cm-low) 70%,color-mix(in srgb,var(--cm-low) 60%,#060a17));
+ border-color:color-mix(in srgb,var(--cm-hi) 49%,#161f2f);
+ box-shadow:inset 0 1px 0 #ffffff26,inset 1px 0 #ffffff0a,0 3px 8px #02071524;
+ font-variant-numeric:tabular-nums
+}
+.hk-assets article.ah-credit.ah-float:after{opacity:.072}
+.hk-assets article.ah-credit.ah-art{
+ background:
+ repeating-linear-gradient(0deg,#ffffff04 0 1px,#00000008 1px 2px,transparent 2px 4px),
+ linear-gradient(112deg,#ffffff0a 0%,transparent 34%,#ffffff13 57%,transparent 76%),
+ linear-gradient(102deg,color-mix(in srgb,var(--cm-mid) 48%,#0d1320),var(--cm-low) 78%,color-mix(in srgb,var(--cm-low) 56%,#070a14))
+}
+.hk-assets .ah-credit button.ah-upper{background:transparent}
+.hk-assets .ah-credit.ah-art .ah-upper{width:100%;height:auto;align-items:stretch;padding:0;gap:0}
+.hk-assets .ah-credit.ah-art .ah-face :is(.rv-face,.wallet-art,img,canvas){
+ position:absolute;inset:0;max-width:none;max-height:none;width:100%;height:100%;border-radius:0;
+ object-fit:cover;box-shadow:none;margin:0;transform:none
+}
+.hk-assets .ah-credit .ah-face{isolation:isolate;container:ah-artwork/inline-size}
+/* A generic credit face uses its own scale, including inside a small thumbnail. */
+.hk-assets .ah-credit.ah-float .ah-face .mt-face .mt-name{font-size:7.1cqi;line-height:1.3;width:72%;display:block}
+.hk-assets .ah-credit.ah-float .ah-face .mt-face .face-label{display:block;overflow:hidden;text-overflow:ellipsis}
+.hk-assets .ah-credit.ah-float .ah-face .mt-bottom>span{font-size:5.4cqi;letter-spacing:.09em}
+.hk-assets .ah-credit .ah-face .mt-bottom{justify-content:flex-end}
+.hk-assets .ah-credit.ah-art .ah-face :is(.mt-name,.mt-nfc,.mt-credit-chip){display:none}
+.hk-assets .ah-credit.ah-float:has(>.card-last4) .ah-face .mt-face :is(.mt-name,.mt-nfc){top:20%}
+.hk-assets .ah-credit.ah-art .ah-face .mt-bottom>span{font-size:clamp(9px,3cqi,12px)}
+.hk-assets .ah-credit.ah-art .ah-name:has(.mt-face)>small{max-width:60%}
+.hk-assets .ah-credit .ah-face:before,.hk-assets .ah-credit .ah-face:after{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:linear-gradient(121deg,var(--cm-mid),var(--cm-hi) 28%,var(--cm-mid) 56%,var(--cm-low));
+ mix-blend-mode:color;opacity:var(--cm-tint)
+}
+.hk-assets .ah-credit .ah-face:after{z-index:3;mix-blend-mode:normal;opacity:calc(var(--cm-shade) * var(--cm-tint))}
+.hk-assets .ah-credit.ah-art .ah-pair{
+ display:grid;grid-template-columns:1fr 1fr;align-items:start;width:auto;gap:8px;margin:10px var(--cm-side) 9px
+}
+.hk-assets .ah-credit.ah-art .ah-pair>span{display:flex;flex-direction:column;align-items:flex-start;gap:2px;color:#d4ddeb;line-height:17px;font-size:12px}
+.hk-assets .ah-credit.ah-art .ah-pair>span:last-child{align-items:flex-end}
+.hk-assets .ah-credit.ah-art .ah-pair :is(strong,b){font-size:19px;font-weight:650;line-height:25px;letter-spacing:-.02em}
+.hk-assets .ah-credit.ah-art .ah-bill{margin:0 var(--cm-side);width:auto;min-height:36px;color:#d3ddeb}
+.hk-assets .ah-credit.ah-art .ah-perk{padding-inline:var(--cm-side);min-height:42px}
+.hk-assets .ah-credit .ah-perk{background:#090f1c42}
+.hk-assets .ah-credit .ah-perk:hover{background:#090f1c6b}
+.hk-assets .ah-credit .ah-bill svg,.hk-assets .ah-credit .ah-perk svg{flex-shrink:0}
+.hk-assets .ah-credit .ah-red{color:#ff858f}
+.hk-assets .ah-credit .ah-yellow{color:#ffd371}
+
+.hk-assets .ah-credit{
+ --upper:179px;--footer:50px;
+ display:grid;grid-template-rows:var(--upper) var(--footer);grid-template-columns:minmax(0,1fr)
+}
+.hk-assets .ah-credit .ah-upper{height:var(--upper);min-width:0}
+.hk-assets .ah-credit .ah-perk{height:var(--footer);min-width:0}
+.hk-assets .ah-credit.ah-art .ah-upper{display:grid;grid-template-rows:93px 50px 36px;grid-template-columns:minmax(0,1fr);padding:0}
+.hk-assets .ah-credit.ah-art .ah-name{
+ position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;isolation:isolate;
+ padding:0 var(--cm-side) 10px;gap:1px;margin:0;overflow:hidden;background:#101827;color:white
+}
+.hk-assets .ah-credit.ah-art .ah-name .ah-face{
+ position:absolute;inset:0;aspect-ratio:auto;width:100%;height:100%;z-index:-2;mask-image:none;border-radius:0
+}
+.hk-assets .ah-credit.ah-art .ah-name:after{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(0deg,#070c16a6,transparent 83%),linear-gradient(76deg,#070f19c4,transparent 80%)
+}
+.hk-assets .ah-credit.ah-art .ah-name :is(img,canvas){object-fit:cover;object-position:50% 46%}
+.hk-assets .ah-credit.ah-art .ah-name>b{margin:0;font-size:16px;text-shadow:0 1px 3px #0008;line-height:22px}
+.hk-assets .ah-credit.ah-art .ah-name>small{margin:0;font-size:12px;color:#e3eaf2;line-height:17px;max-width:100%;text-shadow:0 1px 2px #000}
+.hk-assets .ah-credit.ah-art .ah-pair{margin:0 var(--cm-side);align-items:center}
+.hk-assets .ah-credit.ah-art .ah-pair>span{gap:0}
+.hk-assets .ah-credit.ah-art .ah-pair :is(b,strong){font-size:18px;line-height:22px}
+.hk-assets .ah-credit .ah-name>b,.hk-assets .mt-face .mt-name{
+ display:flex;align-items:center;gap:7px;min-width:0;max-width:100%;overflow:visible
+}
+.hk-assets .mt-name .face-label,.hk-assets .ah-name .face-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Anchor to the outer card, never to the title, photo, or amount. Credit frames have a 1px border. */
+.hk-assets .ah-credit>.sync-dot{--frame-border:1px}
+.hk-assets .sync-dot{
+ position:absolute;z-index:4;display:block;pointer-events:none;
+ top:calc(10px - var(--frame-border,0px));right:calc(10px - var(--frame-border,0px));transform:translate(50%,-50%);
+ width:7px;height:7px;border-radius:50%;background-color:#55f1a5;
+ box-shadow:0 0 0 1.5px #092825e6,0 0 0 2.25px #f5ffff52
+}
+.hk-assets .ah-float .ah-face .cm-original,.hk-assets .ah-dossier .cm-original{object-fit:cover;aspect-ratio:1.586}
+.hk-assets .ah-dossier .cm-original{width:124px;border-radius:8px}
+.hk-assets .ah-float .ah-name{padding-right:calc(clamp(90px,34cqi,150px) + 9px)}
+@container ahcredit (max-width:355px){
+ .hk-assets .ah-float .ah-name{padding-right:calc(29cqi + 6px)}
+ .hk-assets .ah-float .ah-name small{font-size:11.5px}
+}
+/* On printed artwork keep the issuer mark and network logo visible. The dark mask protects the text.
+   On ordinary backgrounds the two corners are separated instead. */
+.hk-assets .mt-face[data-custom=true]:before{
+ background:linear-gradient(180deg,#060d1bde 0%,#050c18ad 22%,#04091811 48%,#060c16b0 73%,#040915ed 100%)
+}
+.hk-assets .mt-face[data-custom=true] .mt-name,
+.hk-assets .mt-face[data-custom=true] .mt-bottom{text-shadow:0 1px 3px #010810b8}
+.hk-assets .mt-face[data-custom=true][data-placement=stack]:before{
+ background:radial-gradient(ellipse 67% 50% at 0 98%,#050b16 26%,#050b16 61%,#050b16bf 75%,transparent 100%),
+ linear-gradient(0deg,#02061535,transparent 42%)
+}
+.hk-assets .mt-face[data-placement=stack] .mt-name{
+ top:auto;bottom:24.8%;font-size:clamp(13px,5.75cqi,19px);line-height:1.25;left:6%;width:58%;
+ font-weight:600;color:#f6f8fb
+}
+.hk-assets .mt-face[data-placement=stack] .mt-bottom{bottom:7%;left:6%;right:4%}
+.hk-assets .mt-face[data-placement=stack] .mt-bottom strong{font-size:min(9.1cqi,calc(var(--mt-val)*.87),30px);font-weight:680}
+.hk-assets .mt-face[data-placement=stack] .mt-bottom>span{display:none}
+.hk-assets .mt-face[data-placement=stack] .mt-photo{object-position:center}
+.hk-assets .mt-thumb .mt-face[data-placement=stack] .mt-name{font-size:6cqi}
+.hk-assets .mt-thumb .sync-dot{width:5px;height:5px}
+.hk-assets .pv-cell .cm-paint{top:calc(50% - 15px)}
+.hk-assets .pv-cell:has(.pv-pinned) .cm-paint{right:calc(5% + 35px)}
+.hk-assets .ah-credit .cm-paint{right:25px}

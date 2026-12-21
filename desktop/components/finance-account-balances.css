@@ -1,0 +1,288 @@
+/* The modal is a portal. Only the backdrop picks up the wallpaper. */
+.ub-overlay:has(> .ub-modal > .account-balances) {
+  padding: clamp(8px, 2vw, 26px);
+  padding-block: max(7dvh, (100dvh - 752px) / 2) 16px;
+  align-items: flex-start;
+  background: rgb(0 0 0 / 31%);
+  backdrop-filter: blur(1.75px);
+}
+:root .ub-overlay > .ub-modal:has(> .account-balances) {
+  --balance-surface: color-mix(in srgb, var(--hk-base) 36%, black);
+  --balance-cell: color-mix(in srgb, var(--balance-surface) 95%, var(--hk-text));
+  --balance-line: color-mix(in srgb, var(--hk-line) 56%, transparent);
+  --balance-quiet: color-mix(in srgb, var(--hk-muted) 88%, var(--balance-surface));
+  width: min(804px, 100%);
+  max-height: min(86dvh, 788px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(16px, 2vw, 24px);
+  color: var(--hk-text);
+  background: var(--balance-surface);
+  border-color: var(--hk-line);
+  border-radius: var(--radius-window);
+  font-family: var(--font-ui);
+}
+:root[data-material=light] .ub-overlay > .ub-modal:has(> .account-balances) {
+  --balance-surface: var(--hk-panel);
+  --balance-cell: var(--hk-base);
+  --balance-quiet: var(--hk-muted);
+}
+:root[data-theme=graphite] .ub-overlay > .ub-modal:has(> .account-balances) {
+  --balance-surface: var(--hk-base);
+  --balance-cell: var(--hk-panel);
+}
+.ub-modal:has(> .account-balances) > header {
+  flex: none;
+  margin: 0 0 14px;
+}
+.ub-modal:has(> .account-balances) > header h2 {
+  font-size: clamp(22px, 2vw, 25px);
+  font-weight: 650;
+  line-height: 1.25;
+}
+.ub-modal:has(> .account-balances) > header > button {
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  background: var(--balance-cell);
+  border-color: var(--balance-line);
+  color: var(--hk-muted);
+}
+.account-balances {
+  container: account-balances / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.account-controls {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.account-controls p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--balance-quiet);
+  font-size: var(--hk-caption-size);
+}
+.account-balance-tabs.af-period { gap: 3px; }
+.account-balance-tabs.af-period button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  padding: 5px 12px;
+}
+.account-balance-tabs button:hover:not([aria-pressed=true]) { color:var(--hk-text); background:var(--balance-line); }
+.account-balance-tabs button[aria-pressed=true] { font-weight: 600; }
+.account-balance-tabs span { font-size: 12px; opacity: .86; }
+.account-balance-list {
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-block-start: 40px;
+  overscroll-behavior: contain;
+  margin-right: -12px;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--hk-muted) 28%, transparent) transparent;
+}
+.account-balance-list::-webkit-scrollbar { width: 5px; }
+.account-balance-list::-webkit-scrollbar-track { background: transparent; }
+.account-balance-list::-webkit-scrollbar-thumb { background: var(--hk-line); border-radius: 4px; }
+.account-balance-group {
+  --columns: 2;
+  --identity: 44%;
+  --spacing: 12px;
+  --row-inset: 14px;
+}
+.account-balance-group[data-kind=credit] { --columns: 4; --identity: 32%; }
+.account-balance-group + .account-balance-group { margin-top: 10px; }
+.account-group-header, .account-balance-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, var(--identity)) minmax(0,1fr) 24px;
+  column-gap: var(--spacing);
+  padding-inline: var(--row-inset);
+}
+.account-group-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--balance-surface);
+  color: var(--balance-quiet);
+  padding: 11px calc(var(--row-inset) + 1px) 8px;
+  font-size: var(--hk-caption-size);
+}
+.account-group-header h3 { color: var(--hk-muted); font-size: 14px; font-weight: 550; }
+.account-group-header > div, .account-amounts {
+  display: grid;
+  grid-template-columns: repeat(var(--columns),minmax(0,1fr));
+  column-gap: var(--spacing);
+  text-align: right;
+}
+.account-balance-group .account-balance-row, .account-registered-debt > div {
+  background: var(--balance-cell);
+  border: 1px solid var(--balance-line);
+  border-radius: var(--radius-control);
+  padding-block: 11px;
+  overflow-wrap: anywhere;
+}
+.account-balance-row + .account-balance-row, .account-registered-debt > div + div { margin-top: 7px; }
+.account-balance-row header { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.account-balance-row .cfl-thumbnail { width: 56px; }
+.account-balance-row header h3 {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 650;
+  margin: 0 0 3px;
+}
+.account-sync-status {
+  display: grid;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hk-text);
+}
+.account-sync-status small { color: var(--hk-muted); font-weight: 450; font-size: 12px; }
+.account-sync-status[data-sync=disconnected] { color: var(--hk-muted); }
+.account-balance-row .account-sync-status { display: block; text-wrap: balance; color: var(--balance-quiet); font-size: 12px; }
+.account-balance-row .account-sync-status::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 6px 2px 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.account-sync-status[data-sync=success]::before { background: var(--hk-positive); }
+.account-sync-status:is([data-sync=waiting],[data-sync=incomplete])::before { background: var(--hk-gold); }
+.account-sync-status[data-sync=failed], .account-balance-row [data-sync=failed], .cfl-row [data-sync=failed] { color: var(--hk-negative); }
+.account-balances :is(dl,dd) { margin: 0; }
+.account-amounts { align-items: baseline; }
+.account-amounts > div > dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.account-balances dd {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: right;
+  letter-spacing: -.012em;
+}
+.account-amounts > div:first-child > dd { font-size: 16px; }
+.account-balances dd[data-missing=true], .account-amounts > div:first-child > dd[data-missing=true] {
+  color: var(--balance-quiet);
+  font-size: 14px;
+  font-weight: 450;
+}
+.account-amounts small { display: block; font-size: 12px; color: var(--hk-muted); }
+.account-bill-sources { grid-column: span 2; }
+.account-bill-sources > dd > div + div { margin-top: 6px; }
+.account-bill-sources span, .account-bill-sources dt { font-size: 12px; color:var(--hk-muted); font-weight:400; }
+.account-bill-sources dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--spacing); }
+.account-bill-sources dl dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.account-expand {
+  width: 28px;
+  height: 28px;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--hk-muted);
+  border-radius: var(--radius-small);
+}
+.account-expand:is(:hover,[aria-expanded=true]),.ub-modal:has(> .account-balances) > header > button:hover {
+  background: var(--hk-field);
+  color: var(--hk-text);
+}
+.account-expand[aria-expanded=true] svg { transform: rotate(180deg); }
+.account-more:not([hidden]) {
+  grid-column: 1/-1;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--balance-line);
+  color: var(--hk-muted);
+  font-size: 13px;
+}
+.account-more:not([hidden]), .account-more dl, .account-more dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: baseline;
+}
+.account-more:not([hidden]) { justify-content: space-between; }
+.account-more dl > div { column-gap: 6px; }
+.account-more dt { color: var(--hk-muted); font-weight: 400; }
+.account-more dd { font-size: 13px; color: var(--hk-text); font-weight: 500; }
+.account-more > span { color: var(--balance-quiet); font-size: 12px; }
+.account-registered-debt > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: var(--row-inset);
+  font-size: 15px;
+}
+.account-balances :is(button,.account-balance-list):focus-visible {
+  outline: 2px solid var(--hk-positive);
+  outline-offset: -2px;
+}
+/* Align the two debit values with the first and third credit columns. */
+@container account-balances (width >= 690px) {
+  .account-balance-group:not([data-kind=credit]) { --identity: 32%; --columns: 4; }
+  .account-balance-group:not([data-kind=credit]) :is(.account-amounts,.account-group-header > div) > :nth-child(2) { grid-column: 2 / 4; }
+}
+@container account-balances (width < 690px) {
+  .account-balance-group { --row-inset: 12px; --spacing: 8px; }
+  .account-balance-group[data-kind=credit] .account-group-header > div { display: none; }
+  .account-balance-group[data-kind=credit] .account-balance-row { grid-template-columns: minmax(0,1fr) 28px; }
+  .account-balance-group[data-kind=credit] .account-amounts { grid-column: 1/-1; margin-top: 10px; }
+  .account-balance-group[data-kind=credit] .account-expand { grid-row: 1; grid-column: 2; }
+  .account-balance-group[data-kind=credit] .account-amounts > div > dt {
+    position: static; width: auto; height: auto; clip-path: none; color:var(--hk-muted); font-size:12px; margin-bottom: 3px;
+  }
+  .account-balance-tabs.af-period button { padding-inline: 8px; }
+}
+@container account-balances (width < 490px) {
+  .account-controls p { font-size: 12px; }
+  .account-balance-group[data-kind=credit] { --columns: 2; }
+  .account-bill-sources dl dt { position: static; width: auto; height: auto; clip-path: none; }
+  .account-bill-sources > dt { display: none; }
+  .account-group-header > div { display: none; }
+  .account-balance-group .account-balance-row { grid-template-columns: minmax(0,1fr) 28px; }
+  .account-balance-group .account-amounts { grid-column: 1/-1; margin-top: 10px; row-gap: 8px; }
+  .account-balance-group .account-expand { grid-row: 1; grid-column: 2; }
+  .account-balance-group .account-amounts > div > dt {
+    position: static; width: auto; height: auto; clip-path: none; color:var(--hk-muted); font-size:12px; margin-bottom: 3px;
+  }
+}
+@media (max-height: 700px) {
+  .ub-overlay:has(> .ub-modal > .account-balances) { padding-block: 16px; }
+  .ub-modal:has(> .account-balances) > header { margin-bottom: 8px; }
+  :root .ub-overlay > .ub-modal:has(> .account-balances) { max-height: calc(100dvh - 32px); padding-block: 14px; }
+}
+@media (forced-colors: active) {
+  .account-balance-tabs button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .account-balances :is(button,.account-balance-list):focus-visible { outline-color: Highlight; }
+}
+
+.account-sync-times {display:flex;flex-wrap:wrap;gap:4px 16px;overflow-wrap:anywhere}
+.account-sync-times small {font-size:13px}

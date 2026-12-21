@@ -1,0 +1,53 @@
+/* Extra countdown fields use the existing board dialog and theme. */
+.bc-event-form {max-height:90dvh;overflow:hidden;padding:0;}
+.bc-event-form > form {display:flex;flex-direction:column;gap:0;max-height:calc(90dvh - 2px);}
+.bc-event-form h2 {padding:17px 20px 12px;font-size:19px;font-weight:650;line-height:1.35;}
+.bc-event-form .bc-fields-scroll {min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:8px;}
+.bc-event-form .bc-fields {min-width:0;margin:0;padding:2px 20px 12px;border:0;display:grid;gap:12px;}
+.bc-event-form .bc-event-when {display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:10px;}
+.bc-event-form .bc-event-when label {min-width:0;}
+.bc-event-form footer {padding:12px 20px 15px;border-top:1px solid var(--hk-line);}
+.bc-event-form footer button {min-height:32px;min-width:52px;font-weight:600;}
+.bc-event-form footer button[type=submit] {background:var(--hk-accent-ink);color:var(--hk-base);}
+.bc-event-form footer button:disabled {opacity:.55;cursor:default;}
+.bc-event-form footer .bc-delete {background:transparent;}
+.bc-event-form .bc-repeat-group {display:grid;gap:6px;font-size:14px;}
+.bc-event-form :is(input,select) {min-width:0;}
+.bc-event-form .bc-date-label,.bc-event-form .bc-inline {display:flex;align-items:center;gap:6px;}
+.bc-event-form .bc-date-label {justify-content:space-between;font-size:14px;}
+.bc-event-form .bc-inline > :is(input,select) {flex:1;}
+.bc-event-form .bc-inline > span {white-space:nowrap;}
+.bc-event-form .bc-segments {display:flex;flex-wrap:wrap;gap:4px;}
+.bc-event-form .bc-segments button {min-width:30px;min-height:30px;border:1px solid var(--hk-line);border-radius:6px;padding:3px 6px;font-size:13px;}
+.bc-event-form .bc-pin {min-height:24px;cursor:pointer;}
+.bc-event-form input[type=checkbox] {accent-color:rgb(var(--color-primary));}
+.bc-event-form .bc-segments button[aria-pressed=true] {background:var(--hk-field);color:var(--hk-accent-ink);border-color:currentColor;}
+.bc-event-form .bc-alert-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.bc-choice,.bc-picker-heading,.bc-options button {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.bc-choice {font-size:14px;}
+.bc-choice > button,.bc-picker-heading button,.bc-picker form button {color:var(--hk-accent-ink);padding:5px 9px;border-radius:7px;background:var(--hk-field);}
+.bc-choice > button {max-width:70%;overflow-wrap:anywhere;}
+.bc-choice > button::after {content:'›';margin-left:7px;}
+.bc-picker {width:min(305px,90vw);max-height:80dvh;overflow:auto;padding:16px;}
+.bc-picker-heading {margin-bottom:8px;}
+.bc-picker-heading h3 {margin:0 auto 0 0;font-size:17px;font-weight:650;}
+.bc-picker form {padding:8px 0;}
+.bc-options button {width:100%;padding:8px 10px;min-height:36px;text-align:left;border-radius:6px;overflow-wrap:anywhere;}
+.bc-options button:is(:hover,[aria-pressed=true]) {background:var(--hk-field);}
+.bc-options button[aria-pressed=true] {color:var(--hk-accent-ink);font-weight:600;}
+@media(hover:hover) {
+  .board-countdowns .bc-add:hover {background:color-mix(in srgb,var(--bc-ink) 20%,transparent);}
+  .bc-dialog button:not(:disabled):hover {filter:brightness(1.1);}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .board-countdowns .bc-add,.bc-dialog button {transition:background-color 100ms ease-out,opacity 100ms ease-out,transform 80ms ease-out;}
+  .board-countdowns .bc-add:active,.bc-dialog button:not(:disabled):active {transform:translateY(1px);}
+}
+@media(max-width:340px) {
+  .bc-event-form .bc-event-when {grid-template-columns:minmax(0,1fr);}
+  .bc-choice {flex-wrap:wrap;}
+}
+@media(forced-colors:active) {
+  .bc-dialog button[aria-pressed=true],.bc-event-form footer button[type=submit] {border:2px solid Highlight;}
+  .board-countdowns .bc-add {border:1px solid ButtonText;}
+}

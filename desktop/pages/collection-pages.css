@@ -1,0 +1,220 @@
+.collection-page {
+  min-width: 0;
+  gap: clamp(.7rem, 1.4vw, 1.1rem);
+}
+.collection-heading, .shelf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+}
+.collection-heading h1 {
+  font-size: clamp(1.4rem, 2.1vw, 1.85rem);
+  gap: .55rem;
+}
+.collection-heading h1 svg { width: 1.5rem; height: 1.5rem; }
+.collection-heading > button { white-space: nowrap; }
+.collection-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  flex: none;
+  max-width: 100%;
+  gap: .2rem;
+  padding: .2rem;
+  border: 1px solid var(--hk-line);
+  border-radius: .8rem;
+  background: var(--hk-glass-panel);
+}
+.collection-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  gap: .35rem;
+  padding: .4rem .65rem;
+  border: 1px solid transparent;
+  border-radius: .55rem;
+  white-space: nowrap;
+  line-height: 1.2;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--hk-muted);
+}
+.collection-tabs button:hover {
+  color: var(--hk-text);
+  background: color-mix(in srgb, var(--hk-muted) 13%, transparent);
+}
+.collection-tabs button[aria-pressed="true"] {
+  color: var(--hk-text);
+  background: color-mix(in srgb, var(--hk-gold) 16%, var(--hk-glass-panel));
+  border-color: color-mix(in srgb, var(--hk-gold) 42%, transparent);
+}
+.collection-tabs button:focus-visible { outline: 2px solid var(--hk-gold); outline-offset: -2px; }
+.collection-count {
+  font-size: .72rem;
+  font-variant-numeric: tabular-nums;
+  padding: .1rem .3rem;
+  border-radius: .32rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.collection-empty {
+  text-align: center;
+  color: var(--hk-muted);
+  border: 1px dashed var(--hk-line);
+  border-radius: 1rem;
+  background: var(--hk-glass-panel);
+}
+.shelf-toolbar {
+  padding: .6rem .75rem;
+  border-block: 1px solid var(--hk-line);
+}
+.shelf-navigation {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:.65rem 1rem;
+}
+.shelf-navigation .hk-local-search { max-width:27rem; }
+.shelf-toolbar button[data-shelf-filter=true] {
+  outline:2px solid var(--hk-accent,var(--hk-accent-ink)); outline-offset:1px;
+}
+.shelf-book-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(7.3rem,7.25vw,11rem)),1fr));
+  gap:clamp(1rem,1.5vw,2rem);
+  padding:1rem;
+}
+.shelf-book-grid > button { min-width:0; }
+.shelf-book-grid > button:focus-visible { outline:2px solid var(--hk-accent,var(--hk-accent-ink)); outline-offset:4px; }
+.collection-page .collection-tabs button[aria-pressed=true] {
+  color:var(--hk-ink,var(--hk-text));
+  background:color-mix(in srgb,var(--hk-accent,var(--hk-accent-ink)) 14%,var(--hk-panel));
+  border-color:color-mix(in srgb,var(--hk-accent,var(--hk-accent-ink)) 40%,transparent);
+}
+.collection-page .collection-tabs button { min-height:2rem; }
+.collection-page .collection-tabs button:focus-visible { outline-color:var(--hk-accent,var(--hk-accent-ink)); }
+.collection-page .collection-empty {
+  gap:.35rem; background:color-mix(in srgb,var(--hk-panel) 84%,transparent);
+}
+.collection-page .collection-empty button { color:var(--hk-accent-ink); min-height:2rem; }
+.shelf-stats { gap: .5rem 1rem; }
+.shelf-stats > div { gap: .3rem; }
+.shelf-stats > div > span:first-of-type { color: var(--hk-muted); }
+.shelf-edition {
+  --edition-paper: #224940;
+  --edition-ink: #f6edcf;
+  position: absolute;
+  inset: 0;
+  padding: 16% 10% 13% 15%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  text-align: left;
+  color: var(--edition-ink);
+  background:
+    linear-gradient(90deg, #0003, transparent 5%, #fff2 6%, transparent 8%),
+    linear-gradient(145deg, transparent, #0002), var(--edition-paper);
+}
+.shelf-edition[data-ink="1"] { --edition-paper: #593445; --edition-ink: #fce6d3; }
+.shelf-edition[data-ink="2"] { --edition-paper: #354962; --edition-ink: #f8ead1; }
+.shelf-edition[data-ink="3"] { --edition-paper: #dac69d; --edition-ink: #382e26; }
+.shelf-edition-title, .shelf-edition-author {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.shelf-edition-title {
+  -webkit-line-clamp: 4;
+  border-top: 1px solid currentColor;
+  padding-top: .4rem;
+  font: 650 clamp(.98rem, 1.25vw, 1.3rem)/1.4 "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
+}
+.shelf-edition-author { -webkit-line-clamp: 2; font-size: .75rem; line-height: 1.35; }
+.shelf-ledge {
+  height: .3rem;
+  border-radius: 1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hk-gold) 42%, transparent), var(--hk-line));
+}
+.archive-page .collection-tabs { max-height: 7.5rem; overflow-y: auto; }
+.archive-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .5rem;
+}
+.archive-filters > div { min-width: 0; }
+.archive-filters input { min-width: 0; }
+
+@media (max-width: 620px) {
+  .shelf-navigation .hk-local-search { flex-basis:100%; max-width:none; }
+  .shelf-book-grid { padding:.75rem; gap:1rem; }
+  .collection-heading > div:last-child { gap: .4rem; }
+  .collection-heading > div:last-child button { padding: .4rem .65rem; }
+  .archive-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .archive-filters > div { grid-column: 1 / -1; }
+  .archive-filters select { width: 100%; }
+  .collection-tabs button { padding-inline: .55rem; }
+  .shelf-toolbar { gap: .45rem; }
+}
+@media(max-height:780px) {
+  .collection-page { gap:.65rem; }
+  .collection-page .shelf-toolbar { padding:.3rem .55rem; }
+}
+@media (max-height: 620px) and (max-width: 800px) {
+  .collection-page { height: auto; min-height: 100%; }
+  .collection-page > .custom-scrollbar { flex: none; overflow: visible; }
+}
+/* In a short desktop window a fixed toolbar can clip even one book cover. */
+@media (max-height: 620px) and (min-width: 801px) {
+  .shelf-page { overflow-y: auto; }
+  .shelf-page > * { flex-shrink: 0; }
+  .shelf-page > .shelf-results { flex: none; overflow: visible; }
+}
+@media (forced-colors: active) {
+  .collection-tabs button[aria-pressed="true"] { border-color: Highlight; }
+  .shelf-edition { border: 1px solid CanvasText; }
+}
+
+/* Grid widths are minimums; the editor can still set its own column limit. */
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .collection-page {
+  gap: var(--hk-display-gap, 14px);
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .collection-page .collection-tabs button {
+  min-height: max(34px, calc(var(--hk-display-space,16px) + 20px));
+  font-size: max(13px, calc(var(--hk-display-body,15px) - 1px));
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .shelf-page .shelf-book-grid {
+  --grid-card-min: clamp(8rem, calc(7.5vw + var(--hk-display-space, 16px)), 11rem);
+  --grid-gutter: calc(var(--hk-display-gap,14px) + 6px);
+  gap: var(--card-gap,var(--grid-gutter));
+  padding: var(--hk-display-space, 16px);
+}
+.ve-surface[data-density=comfortable]:where(:not([data-ve-custom-main])) .shelf-page .shelf-book-grid { --grid-card-min: clamp(10rem,9vw,12.5rem); }
+.ve-surface[data-density=compact]:where(:not([data-ve-custom-main])) .shelf-page .shelf-book-grid { --grid-card-min: clamp(7.5rem,7vw,9.5rem); }
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .shelf-edition-title {
+  font-size: clamp(1rem, calc(1.25vw + var(--hk-display-body,15px) - 15px), 1.32rem);
+}
+
+/* On short screens, filters and results share one scroll surface. */
+@media (max-height: 680px) and (min-width: 801px) {
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .collection-page { overflow-y:auto; }
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .collection-page > * { flex-shrink:0; }
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .collection-page > :is(.shelf-results, .archive-results) {
+    flex:none; overflow:visible;
+  }
+}
+
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .collection-page {container:collection / inline-size}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .collection-page .collection-heading > div {max-width:100%;flex-wrap:wrap}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .collection-page .collection-tabs button {white-space:normal;overflow-wrap:anywhere}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .collection-page .archive-filters > select {max-width:100%;min-width:0;text-overflow:ellipsis}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .collection-page .shelf-book-grid {align-content:start}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .collection-page .shelf-stats {row-gap:8px;flex-wrap:wrap}
+@container collection (max-width:660px) {
+  .collection-page .shelf-navigation .hk-local-search {max-width:none;flex-basis:100%}
+  .collection-page .archive-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .collection-page .archive-filters > div {grid-column:1/-1}
+  .collection-page .archive-filters select {width:100%}
+}

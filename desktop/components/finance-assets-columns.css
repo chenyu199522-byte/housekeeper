@@ -1,0 +1,226 @@
+/* The asset panel retains its saved outer identity; card types are independent internal lists. */
+.fo-assets-panel {
+  container-name:finance-assets;
+  --fo-wallet-width:248px;
+  --fo-wallet-gap:36px;
+  --fo-wallet-gutter:14px;
+}
+.fo-assets-panel > .fo-assets-body {display:flex;flex-direction:column;gap:16px;flex:1;min-height:0;overflow:hidden;padding-bottom:14px;}
+.fo-assets-columns {
+  /* Keep each scrollbar alongside the artwork. Both groups keep the same
+     card width even when just one of their lists needs to scroll. */
+  display:grid; grid-template-columns:repeat(2,minmax(0,calc(var(--fo-wallet-width) + var(--fo-wallet-gutter))));
+  justify-content:center; column-gap:calc(var(--fo-wallet-gap) - var(--fo-wallet-gutter));
+  padding-inline-start:var(--fo-wallet-gutter); flex:1; min-height:0;
+}
+.fo-assets-panel .fo-asset-summary {
+  grid-template-columns:repeat(2,minmax(0,var(--fo-wallet-width)));
+  justify-content:center; column-gap:var(--fo-wallet-gap);
+}
+.fo-assets-panel .fo-asset-total small {font-size:12px;line-height:1.4;color:var(--material-muted,#97a7bc);}
+.fo-assets-panel .fo-asset-column {display:flex;flex-direction:column;min-width:0;min-height:0;container-type:inline-size;}
+.fo-assets-panel .fo-asset-column + .fo-asset-column {position:relative;}
+.fo-assets-columns > .fo-asset-column + .fo-asset-column::before {
+  content:""; position:absolute; inset-block:0; inset-inline-start:calc(var(--fo-wallet-gap) / -2);
+  width:1px; background:var(--material-line,#829bc22b); pointer-events:none;
+}
+.fo-assets-panel .fo-asset-column-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;margin:0 0 12px;min-height:26px;max-width:var(--fo-wallet-width);}
+.fo-assets-panel .fo-asset-column-heading h4 {display:flex;align-items:center;gap:7px;margin:0;font-size:15px;line-height:1.5;font-weight:650;color:var(--material-text,#e8edf5);}
+.fo-assets-panel .fo-asset-column-heading > span {font-size:12px;color:var(--material-muted,#97a7bc);white-space:nowrap;}
+.fo-assets-panel .fo-asset-column-list {display:grid;grid-template-columns:minmax(0,var(--fo-wallet-width));grid-auto-rows:max-content;align-content:start;gap:13px;flex:1;min-height:0;overflow:auto;padding:0 0 8px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#829bc24d transparent;}
+.fo-assets-panel .fo-asset-column-empty {font-size:13px;line-height:1.6;color:var(--material-muted,#97a7bc);padding:12px 2px;margin:0;}
+.fo-assets-panel .fo-asset-column .fo-bank-card,.fo-assets-panel .fo-asset-column .fo-account-folder {min-width:0;}
+.fo-assets-panel .fo-asset-column .fo-folder-reveal {grid-template-columns:minmax(0,1fr);gap:0;}
+.fo-assets-panel .fo-asset-unknown {border-top:1px solid var(--material-line,#829bc22b);padding-top:12px;max-height:36%;min-height:130px;flex:0 1 auto;}
+.fo-assets-panel .fo-asset-unknown .fo-asset-column-list {grid-template-columns:repeat(2,minmax(0,1fr));}
+.fo-assets-panel .fo-asset-unknown .fo-account-folder {grid-column:1/-1;}
+
+@container finance-assets (width < 532px) {
+  .fo-assets-panel > .fo-assets-body {overflow:auto;scrollbar-gutter:stable;scrollbar-width:thin;}
+  .fo-assets-columns {grid-template-columns:minmax(0,1fr);flex:none;gap:20px;padding-inline-start:0;}
+  .fo-assets-panel .fo-asset-column + .fo-asset-column {border-left:0;border-top:1px solid var(--material-line,#829bc22b);padding-left:0;padding-top:18px;}
+  .fo-assets-columns > .fo-asset-column + .fo-asset-column::before {display:none;}
+  .fo-assets-panel .fo-asset-column-list {overflow:visible;flex:none;scrollbar-gutter:auto;}
+  .fo-assets-panel .fo-asset-unknown {flex:none;max-height:none;}
+  .fo-assets-panel .fo-asset-unknown .fo-asset-column-list {grid-template-columns:minmax(0,1fr);}
+}
+
+/* Bank card faces use the same physical proportions in both account groups.
+   The disclosure grows below the face without moving its name or amount. */
+.fo-assets-panel .fo-wallet-card,
+.fo-assets-panel .fo-account-folder > .fo-folder-toggle {
+  width: min(100%, var(--fo-wallet-width));
+  margin: 0;
+}
+:root .finance-shell .finance-overview .fo-assets-panel .fo-bank-card.fo-wallet-card {
+  display: block;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  --wallet-start: color-mix(in srgb, var(--finance-card-color) 75%, #151318);
+  --wallet-end: color-mix(in srgb, var(--finance-card-middle) 63%, #151318);
+}
+.ve-host[data-finance-card-palette="soft"] .fo-wallet-face {
+  --wallet-start: color-mix(in srgb, var(--finance-card-color) 28%, var(--hk-base,#20252c));
+  --wallet-end: var(--hk-base,#20252c);
+}
+:root[data-material="light"] .fo-assets-panel .fo-wallet-face {
+  --wallet-start: color-mix(in srgb, var(--finance-card-color) 18%, var(--material-solid));
+  --wallet-end: var(--material-solid);
+}
+.fo-assets-panel .fo-wallet-card .fo-wallet-face {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  aspect-ratio: 85.6 / 53.98;
+  min-height: 0;
+  width: 100%;
+  padding: 10px 12px;
+  gap: 3px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--finance-card-accent) 42%, transparent);
+  border-radius: 11px;
+  background:
+    linear-gradient(121deg, transparent 31%, #ffffff12 58%, transparent 58.5%),
+    linear-gradient(115deg, var(--wallet-start), var(--wallet-end) 85%);
+  box-shadow: inset 0 1px 0 #ffffff26;
+}
+.fo-assets-panel .fo-wallet-card .fo-wallet-face[data-wallet-art^="issuer-"] {
+  background:linear-gradient(125deg, color-mix(in srgb, var(--finance-card-color) 33%, #15212e), #0f1620);
+  --wallet-edge:color-mix(in srgb,var(--finance-card-accent) 42%,#202a39);
+}
+.fo-assets-panel .fo-wallet-face[data-wallet-art^="issuer-"] > .fo-wallet-picture {
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:right center;
+}
+.fo-assets-panel .fo-wallet-face[data-wallet-art^="issuer-"]::after {
+  inset:0; width:auto; height:auto; border:0; border-radius:0; box-shadow:none; transform:none;
+  background:radial-gradient(ellipse 100% 55% at top left,#091323e8 8%,transparent 85%),
+    radial-gradient(ellipse 83% 39% at bottom right,#091323ee 14%,transparent 95%);
+}
+.fo-assets-panel .fo-wallet-face[data-wordmark]::after {
+  background:radial-gradient(ellipse 83% 39% at bottom right,#091323ee 14%,transparent 95%);
+}
+.fo-assets-panel .fo-wallet-face[data-wordmark] > .fo-face-label {
+  margin-top:auto;
+  max-width:100%;
+  text-shadow:0 1px 3px #06131e;
+}
+.fo-wallet-face::before, .fo-wallet-face::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.fo-wallet-face::before {
+  inset: 0;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--finance-card-accent) 20%, transparent), transparent 64%);
+}
+.fo-wallet-face::after {
+  width: 61%;
+  height: 159%;
+  right: -19%;
+  top: -70%;
+  transform: rotate(34deg);
+  border: 1px solid #ffffff32;
+  border-radius: 35%;
+  box-shadow: 0 0 0 6px #ffffff0a, 0 0 0 7px #ffffff1e, 0 0 0 13px #ffffff08;
+}
+
+/* Artwork is local. The account name and balance remain live text. */
+.fo-assets-panel .fo-wallet-face[data-wallet-art] {
+  background:#171b23;
+  border-color:var(--wallet-edge);
+}
+.fo-wallet-face[data-wallet-art]::before {content:none;}
+.fo-wallet-face > .fo-wallet-picture {
+  position:absolute; inset:0; z-index:-2;
+  width:100%; height:100%; object-fit:cover; pointer-events:none;
+}
+.fo-wallet-face[data-wallet-art="lion-red"] { --wallet-edge:#a45b65; }
+.fo-wallet-face[data-wallet-art="lion-purple"] { --wallet-edge:#8772a4; }
+.fo-wallet-face[data-wallet-art="lion-black"] { --wallet-edge:#626876; }
+.fo-wallet-face[data-wallet-art="lion-blue"] { --wallet-edge:#638fc2; --wallet-negative:#ffa9b9; }
+.fo-assets-panel .fo-wallet-face[data-wallet-art="lion-gold"] {
+  --wallet-edge:#c6a25e; --wallet-ink:#382700;
+  --wallet-positive:#004435; --wallet-negative:#761b37;
+  --wallet-corner:rgb(254 231 176 / 96%);
+  background:#d6b372;
+}
+.fo-wallet-face[data-wallet-art="lion-silver"] {
+  --wallet-edge:#9ba6b0; --wallet-ink:#1b2532;
+  --wallet-positive:#00473c; --wallet-negative:#671c35;
+  --wallet-corner:rgb(245 248 251 / 95%);
+}
+.fo-assets-panel .fo-wallet-face[data-wallet-art="lion-silver"] { background:#d2d7dd; }
+.fo-wallet-face[data-wallet-art^="lion-"]::after {
+  content:""; inset:0; width:auto; height:auto; border:0; border-radius:0; box-shadow:none; transform:none;
+  background:
+    radial-gradient(ellipse 87% 58% at top left,var(--wallet-corner,rgb(9 12 20 / 94%)) 26%,transparent 91%),
+    radial-gradient(ellipse 95% 65% at bottom right,var(--wallet-corner,rgb(9 12 20 / 94%)) 29%,transparent 94%);
+}
+.ve-host[data-finance-card-palette="soft"] .fo-wallet-picture,
+.ve-host[data-finance-card-palette="soft"] .fo-wallet-face[data-wallet-art]::after {
+  filter:saturate(.62);
+}
+:root .finance-overview .fo-assets-panel .fo-wallet-face[data-wallet-art] :is(.fo-account-name,.fo-account-limit strong) {
+  color:var(--wallet-ink,#f9fafb);
+}
+:root .finance-overview .fo-assets-panel .fo-wallet-face[data-wallet-art] .fo-account-limit .positive {
+  color:var(--wallet-positive,#80f0d4);
+}
+:root .finance-overview .fo-assets-panel .fo-wallet-face[data-wallet-art] .fo-account-limit .negative {
+  color:var(--wallet-negative,#ffcfde);
+}
+.fo-assets-panel .fo-wallet-face .fo-account-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.fo-assets-panel .fo-wallet-face .fo-account-limit {
+  align-self: flex-end;
+  max-width: 100%;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  text-align: end;
+}
+.fo-assets-panel .fo-wallet-face .fo-account-limit strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-size: 17px;
+  --ve-font-scale: 1;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover:hover) {
+  .fo-assets-panel .fo-wallet-card button.fo-wallet-face:hover { box-shadow: inset 0 0 0 1px var(--finance-card-accent); }
+}
+.fo-assets-panel .fo-wallet-face:is([aria-expanded="true"], :focus-visible) {
+  outline: 2px solid var(--finance-card-accent);
+  outline-offset: -2px;
+}
+.fo-assets-panel .fo-wallet-card .fo-account-reveal > .hk-reveal-clip {
+  display: block;
+  min-width: 0;
+}

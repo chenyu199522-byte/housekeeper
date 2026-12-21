@@ -1,0 +1,61 @@
+.bank-classification {
+  --rule-line: rgba(157, 179, 205, .24);
+  color: var(--text-primary, #edf3fa);
+  min-width: 0;
+}
+.bank-classification fieldset {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.bank-classification header, .bank-cls-toolbar, .bank-cls-actions {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bank-classification header, .bank-cls-toolbar {justify-content: space-between;}
+.bank-classification header {padding-bottom: 12px; border-bottom: 1px solid var(--rule-line); margin-bottom: 14px;}
+.bank-classification h3, .bank-classification h4 {margin: 0;}
+.bank-classification header span, .bank-classification small, .bank-cls-source span {
+  color: var(--text-secondary, #bac9d8);
+}
+.bank-classification p {margin: 5px 0; line-height: 1.5; overflow-wrap: anywhere;}
+.bank-cls-editor, .bank-cls-plan {
+  border-radius: 12px;
+  background: rgba(120, 148, 179, .11);
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.bank-cls-editor {grid-template-columns: repeat(2, minmax(0, 1fr));}
+.bank-cls-editor .bank-cls-actions {grid-column: 1/-1; justify-content: flex-end;}
+.bank-cls-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule-line);
+}
+.bank-cls-row strong, .bank-cls-row span, .bank-cls-row small {display: block; overflow-wrap: anywhere;}
+.bank-cls-row small {margin-top: 3px;}
+.bank-cls-source {display: grid; gap: 6px; align-items: start; justify-items: start;}
+.bank-cls-source input {max-width: 100%;}
+.bank-cls-counts {display: flex; flex-wrap: wrap; gap: 4px 18px; font-variant-numeric: tabular-nums;}
+.bank-cls-plan summary {cursor: pointer; padding: 4px 0;}
+.bank-cls-plan .ub-button {justify-self: start;}
+.bank-batch-toggle {display:inline-flex;align-items:center;min-height:32px;padding:3px 9px;color:inherit;background:transparent;border:1px solid #73829a;border-radius:7px;cursor:pointer}
+.bank-batch-toggle:focus-visible {outline:2px solid #90d8ef;outline-offset:2px}
+.bank-batch-detail {list-style:none;padding:0;margin:10px 0;max-height:20rem;overflow:auto}
+.bank-batch-detail li {display:flex;justify-content:space-between;gap:16px;padding:8px 2px;border-top:1px solid #526078}
+.bank-batch-detail span {min-width:0;overflow-wrap:anywhere}
+.bank-batch-detail b {white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (max-width: 650px) {
+  .bank-cls-editor {grid-template-columns: minmax(0, 1fr);}
+  .bank-cls-row {gap: 6px;}
+}

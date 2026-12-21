@@ -1,0 +1,162 @@
+.nf{container:flow / inline-size;min-width:0;font-variant-numeric:tabular-nums}
+.nf-tools,.nf-tools h2,.nf-tools small,.nf-head,.nf-head h3,.nf-origin,.nf-cat{display:flex;align-items:center;gap:9px}
+.nf-tools{min-height:38px;gap:14px;flex-wrap:wrap}
+.nf-tools h2{font-size:17px;margin-right:5px}
+.nf-tools h2 svg{color:var(--mint);width:18px;height:18px}
+.nf-tools small{margin-left:auto}
+.nf-tools small svg{width:14px;height:14px}
+.nf-tools select{height:32px;font-size:12.5px;padding:3px 8px;max-width:190px}
+.nf-map{position:relative;isolation:isolate;padding:20px 0 18px;--net:17%;--total:13%}
+.nf-map.only{--net:2%;--total:17%}
+.nf-wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:-1}
+.nf-wires path{stroke:currentColor;stroke-width:1.25px;fill:none;opacity:.56;transition:opacity .18s,stroke-width .18s;stroke-linecap:round}
+.nf-wires path.nf-l1{opacity:.72;stroke-width:1.45px}
+.nf-wires path.nf-l2{opacity:.92;stroke-width:2px}
+.nf-wires path.highlight{opacity:1;stroke-width:2.15px}
+.nf-wires path.dim{opacity:.21}
+.nf-group{display:grid;grid-template-columns:minmax(0,1fr) 11% var(--total) calc(var(--net) + 6%);align-items:center}
+.only .nf-group{grid-template-columns:minmax(0,1fr) 15% var(--total) var(--net)}
+.nf-group+.nf-group{margin-top:26px}
+.nf-head{grid-column:1/3;margin-bottom:10px;min-height:29px;gap:12px}
+.nf-head i{flex:1;background:var(--hk-line);height:1px}
+.nf-head h3{font-size:17px;color:var(--text)}
+.nf-head h3 svg{height:18px;width:18px;stroke-width:2.4}
+.nf-head button{color:#bdccdf;margin-right:9%;font-size:13px}
+.nf-head button:hover{color:var(--mint)}
+.nf-list{grid-column:1;min-width:0}
+.nf-group.nf-in{--ink:var(--mint)}.nf-group.nf-out{--ink:var(--red)}
+.nf-head h3 svg{color:var(--ink)}
+.nf-node{display:grid;grid-template-columns:minmax(0,35%) minmax(0,52%);justify-content:space-between;align-items:center;padding:4px 0 4px 3px}
+.nf .nf-origin{width:fit-content;min-width:0;max-width:100%;color:var(--aw-text,var(--text));gap:9px;font-size:clamp(13.5px,1.05cqi,16px);font-weight:620;text-align:left;line-height:1.35;letter-spacing:-.018em;padding:4px 0;user-select:none}
+.nf-picture{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;flex:none;width:clamp(50px,7.5cqi,70px);max-width:100%;aspect-ratio:1.586;overflow:hidden;border-radius:6.3% / 10%;box-shadow:0 1px 3px #0002,0 0 0 1px var(--aw-line)}
+.nf-picture>.aw-picture,.nf-picture>img{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+.nf-picture.nf-platform{background:color-mix(in srgb,var(--ink) 10%,var(--aw-panel));color:var(--ink);font-size:clamp(16px,2cqi,21px);font-weight:680}
+.nf-platform>img{width:82%;height:82%}
+.nf-platform>span{display:grid;place-items:center;width:100%;height:100%;color:#f3f8ff;background:linear-gradient(135deg,var(--finance-card-color),var(--finance-card-middle));font-size:clamp(13px,1.5cqi,17px);letter-spacing:-.025em;line-height:1}
+.nf-caption{min-width:0;max-width:100%;display:flex;align-items:center;gap:3px}
+.nf-caption>span,.nf-cat.nf-transaction>span{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.nf-caption>svg,.nf-cat svg{width:14px;height:14px;flex:none;color:var(--hk-muted)}
+.nf-detail{display:flex;align-items:center;justify-content:space-between;gap:17px;min-height:clamp(39px,3.3cqi,48px)}
+.nf-node:has(.nf-detail+.nf-detail) .nf-detail{min-height:39px}
+.nf .nf-cat{gap:7px;color:var(--aw-text);font-weight:560;font-size:14px;text-align:left}
+.nf-cat svg{color:color-mix(in srgb,var(--ink) 64%,#d8e5fd);width:16px;height:16px}
+.nf-cat small{color:var(--aw-sub);font-size:12px;font-weight:450;white-space:nowrap}
+.nf .nf-cat.nf-transaction{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;line-height:1.3;padding-block:3px}
+.nf-cat.nf-transaction small{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+button.nf-origin:hover,button.nf-cat:hover,.nf-node.over button.nf-origin{color:var(--ink)}
+.nf-node.over .nf-picture{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 75%,transparent)}
+.nf-amt{font-weight:625;font-size:clamp(13px,1.05cqi,16px);text-align:right;white-space:nowrap;letter-spacing:-.018em}
+button.nf-amt:hover{color:white}
+.nf-sum,.nf-net{display:grid;gap:3px;justify-self:start;max-width:100%}
+.nf-sum{grid-column:3}
+.nf-sum span,.nf-net span{font-size:clamp(13px,1.05cqi,16px);color:var(--aw-sub)}
+.nf-sum b{font-size:clamp(17px,1.48cqi,25px);letter-spacing:-.035em;overflow-wrap:anywhere}
+.nf-net{position:absolute;top:50%;transform:translateY(-30%);left:calc(100% - var(--net));max-width:var(--net)}
+.nf-net b{font-size:clamp(20px,1.95cqi,32px);letter-spacing:-.035em;overflow-wrap:anywhere}
+.nf-empty{padding:25px 0;color:var(--hk-muted)}
+@container flow (max-width:1180px){
+ .nf-tools{gap:10px}.nf-tools small{font-size:12px}
+ .nf-group{grid-template-columns:minmax(0,1fr) 9% 14% 22%}
+ .nf-node{grid-template-columns:minmax(0,35%) minmax(0,56%)}
+ .nf .nf-origin,.nf .nf-cat{gap:6px;font-size:13px}
+ .nf-cat small{font-size:11.5px}.nf-cat svg{width:14px;height:14px}
+ .nf-group+.nf-group{margin-top:13px}
+}
+@container flow (max-width:950px){
+ .nf-head h3{font-size:15px}.nf-head{margin-bottom:5px}
+ .nf-tools small{display:none}.nf-period{margin-left:auto}
+ .nf-node{grid-template-columns:minmax(0,35%) minmax(0,57%);padding-block:3px}
+ .nf-detail{min-height:42px}
+ .nf .nf-origin{font-size:12.5px;gap:6px}
+ .nf .nf-cat{display:grid;grid-template-columns:minmax(0,1fr);gap:0;justify-items:center;text-align:center;font-size:12.5px}
+ .nf-cat svg{display:none}.nf-amt{font-size:12.5px}
+ .nf-sum b{font-size:15px}.nf-net b{font-size:18px}
+}
+@container flow (min-width:681px) and (max-width:950px){
+ .nf .nf-caption>span{-webkit-line-clamp:3}
+ .nf .nf-origin{gap:5px}
+ .nf .nf-caption{gap:1px}
+ .nf .nf-caption>svg{width:11px}
+}
+@container flow (max-width:680px){
+ .nf-map,.nf-map.only{--nf-stacked:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+ .nf-tools{gap:8px}.nf-tools h2{margin-right:auto;font-size:16px}
+ .nf-period{width:100%}.nf-tools select{width:100%;max-width:none}
+ .nf-period button{flex:1}
+ .nf-map .nf-group{display:contents}
+ .nf-head,.nf-list{grid-column:1/-1}
+ .nf-head button{margin-right:0}
+ .nf-group.nf-in .nf-sum{grid-column:1;grid-row:5}
+ .nf-group.nf-out .nf-sum{grid-column:2;grid-row:5}
+ .nf-sum{justify-self:center;align-self:start;text-align:center}
+ .nf-net{position:static;grid-column:1/-1;grid-row:6;justify-self:center;max-width:100%;transform:none;margin-top:25px;text-align:center}
+ .nf-net b,.nf-sum b{font-size:18px}
+ .nf-detail,.nf-node:has(.nf-detail+.nf-detail) .nf-detail{min-height:42px}
+ .nf-map.only .nf-sum{grid-column:1/-1;grid-row:3}
+ .nf-amt{font-size:12px}.nf .nf-origin,.nf .nf-cat{font-size:12px}
+ .nf-head{margin:4px 0 0}
+ .nf-cat{max-width:52%}.nf-caption>svg{width:11px}.nf-amt{white-space:normal;overflow-wrap:anywhere}
+ .nf .nf-origin{gap:5px}
+}
+@container flow (max-width:425px){
+ .nf .nf-origin{width:100%;align-items:flex-start;flex-direction:column;gap:3px}
+ .nf-caption{gap:1px}
+ .nf-detail{gap:10px}
+}
+@media(min-width:1211px) and (max-height:1160px){
+ .nf-map{padding-block:12px}
+ .nf-group+.nf-group{margin-top:16px}
+ .nf-head{margin-bottom:5px}
+ .nf-node{padding-block:1px}
+ .nf-detail,.nf-node:has(.nf-detail+.nf-detail) .nf-detail{min-height:clamp(31px,3.45vh,39px)}
+ .nf .nf-origin{padding-block:3px}
+}
+@media(min-width:1211px) and (max-height:940px){
+ .nf-map{padding-block:8px}
+ .nf-group+.nf-group{margin-top:11px}
+ .nf-head{margin-bottom:3px}
+ .nf-node{padding-block:0}
+}
+@media(min-width:1211px) and (max-height:1160px){
+ @container flow (max-width:950px){
+   .nf .nf-cat{display:flex;gap:4px;flex-wrap:wrap;font-size:12.5px}.nf-cat small{font-size:11px}
+   .nf-detail{gap:12px}.nf .nf-origin{padding-block:1px}
+ }
+}
+
+/* The reward is a real stop on the branch. Its width follows the text.
+   If space runs out, wrap with the category and keep amounts in their column. */
+.nf .nf-detail:has(.nf-topic){gap:clamp(23px,4.2cqi,84px)}
+.nf-topic{display:flex;align-items:center;justify-content:space-between;flex:1 1 0;min-width:0;gap:1px 25px;flex-wrap:wrap;padding-block:2px}
+.nf .nf-topic .nf-cat,.nf .nf-topic .nf-line-reward{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.nf .nf-line-reward{font:inherit;font-size:clamp(12px,.95cqi,14px);font-weight:600;line-height:1.35;color:#a7caff;letter-spacing:0;text-align:left;white-space:normal;padding:2px 0}
+.nf .nf-line-reward[data-reward=charging]{color:#80e1c7}
+.nf .nf-line-reward .nf-platform{display:inline-block;max-width:100%;overflow-wrap:anywhere;color:var(--aw-gold,#ffd37b)}
+.nf .nf-line-reward:not([data-reward=platform]) .nf-platform{margin-inline-start:7px;max-width:calc(100% - 7px)}
+.nf .nf-line-reward small + .nf-platform{color:var(--aw-mint,#8de6d1)}
+.nf .nf-line-reward small{display:inline-block;white-space:nowrap;margin-left:5px;color:var(--gold,#f4c674);font-size:max(11px,.87em);font-weight:550}
+.nf .nf-line-reward:has(small){text-wrap:balance}
+.nf .nf-topic:has(.nf-line-reward small){column-gap:12px}
+.nf .nf-detail:has(.nf-line-reward small){gap:clamp(12px,2cqi,46px)}
+.nf button.nf-line-reward:hover{color:#fff}
+.nf .nf-line-reward:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:3px}
+@container flow (max-width:1000px){
+ .nf .nf-detail:has(.nf-topic){gap:19px}
+ .nf-topic{column-gap:18px}
+ .nf .nf-topic .nf-cat{display:flex;align-items:center;text-align:left;flex-wrap:wrap;gap:1px 4px}
+ .nf .nf-topic .nf-cat.nf-transaction{display:grid;text-align:left;justify-items:start}
+ .nf .nf-line-reward{font-size:11.5px;padding-block:1px}
+}
+@container flow (max-width:430px){
+ .nf .nf-detail:has(.nf-topic){gap:10px}
+ .nf .nf-detail:has(.nf-topic) .nf-amt{max-width:48%;overflow-wrap:anywhere}
+}
+
+.nf-head .nf-guide{font-size:12px;line-height:1.45;text-align:right;color:var(--aw-sub)}
+.nf-head:has(.nf-guide) h3,.nf-head:has(.nf-guide)>small:not(.nf-guide){flex:none}
+.nf span.nf-origin,.nf span.nf-cat,.nf span.nf-line-reward,.nf span.nf-amt{cursor:default}
+.nf span.nf-amt:hover{color:inherit}
+@container flow (max-width:420px){
+ .nf-head:has(.nf-guide){flex-wrap:wrap;gap:4px 9px}
+ .nf-head .nf-guide{flex-basis:100%;text-align:left}
+}

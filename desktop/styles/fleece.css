@@ -1,0 +1,16 @@
+/* Common surfaces follow the one-time and long-term activity views. */
+:root {
+ --fl-panel:#151d2b;--fl-soft:#101827;--fl-line:#2c3a50;--fl-raised:#202c40;--fl-text:#f2f5fc;--fl-sub:#b2c1d8;
+ --fl-mint:#7de1c3;--fl-blue:#9dbfff;--fl-gold:#ffd07b;--fl-rose:#ffa0b4;--fl-picked:#193334;--fl-edge:#35655f;
+ --fl-radius:clamp(14px,1vw,23px);--fl-gap:clamp(12px,1vw,24px);--fl-pad:clamp(14px,1.17vw,30px);
+ --fl-sm:13px;--fl-body:14px;--fl-lg:17px;
+}
+:root:is([data-material=light],[data-theme=light]){
+ --fl-panel:#f9fbff;--fl-line:#d1dce9;--fl-text:#192941;--fl-sub:#52637b;--fl-mint:#066953;--fl-gold:#915200;--fl-blue:#175caa;
+ --fl-soft:#edf2f9;--fl-raised:#e4ecf6;--fl-picked:#e4f5ee;--fl-edge:#9bcbb9;--fl-rose:#aa2e4a
+}
+/* Keep the new navigation accents. Page surfaces and typography belong to the material and density themes. */
+:root body .hk-sidebar svg{stroke-width:1.8}
+:root body .hk-sidebar .hk-nav-item>svg{flex:none}
+:root body .hk-sidebar .hk-nav-item[title^="预览模式"] svg{color:var(--fl-gold)}
+:root body .hk-sidebar .hk-nav-item[title^="管家助手"] svg{color:var(--fl-blue)}

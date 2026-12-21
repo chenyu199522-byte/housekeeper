@@ -1,0 +1,256 @@
+/* Only the grid consumes this height. A resize shouldn't invalidate every ledger cell. */
+@property --fo-available-height {
+  syntax: "*";
+  inherits: false;
+}
+/* Keep subscriptions and spending ahead of the wider transaction ledger. */
+.finance-overview .fo-dashboard {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(230px,1fr)) minmax(0,3.55fr);
+  grid-template-rows:minmax(660px,1fr);
+  height:var(--fo-available-height,calc(100dvh - 260px));
+  min-height:660px;
+  gap:16px;
+}
+.finance-overview .fo-dashboard > .finance-transactions-panel {grid-column:3;grid-row:1;min-width:0;min-height:0;height:100%;padding:14px;overflow:auto;}
+.finance-overview .fo-dashboard > .fo-planning-panel {grid-column:1;grid-row:1;}
+.finance-overview .fo-dashboard > .fo-expense-panel {grid-column:2;grid-row:1;}
+/* The default dashboard follows the available client height before the app's DPI transform. */
+.ve-host[data-page="finance.overview"]:has(> :where(.ve-stage) > .ve-surface:not([data-ve-custom-main],.ve-is-editing)),
+.ve-host[data-page="finance.overview"] > :where(.ve-stage) > .ve-surface:not([data-ve-custom-main],.ve-is-editing) {height:100%}
+@container (min-width:961px) {
+  .ve-surface:not([data-ve-custom-main],.ve-is-editing) > .finance-shell[data-finance-view="overview"] {height:100%}
+  .ve-surface:not([data-ve-custom-main],.ve-is-editing) .finance-overview {flex:1; min-height:500px}
+  .ve-surface:not([data-ve-custom-main],.ve-is-editing) .finance-overview .fo-dashboard {
+    flex:1; height:auto; min-height:0; grid-template-rows:minmax(0,1fr);
+  }
+}
+/* The overview's period, primary action and summary stay in the same visual
+   order on every theme. The body of the dashboard retains its own layout. */
+.finance-shell > .finance-header--compact {
+  gap:0; padding:16px 20px 0; min-width:0;
+}
+.finance-header--compact :is(.finance-header-top,.finance-header-actions,.finance-header-bottom,.finance-button-row,.finance-header-summary,.finance-header-intro) {
+  display:flex; align-items:center; flex-wrap:wrap;
+}
+.finance-header--compact :is(.finance-header-top,.finance-header-bottom) {justify-content:space-between; gap:6px 16px;}
+.finance-header--compact .finance-header-intro {gap:8px; color:var(--hk-text); font-size:17px; font-weight:700;}
+.finance-header--compact .finance-header-intro svg {color:var(--hk-positive);}
+/* Keep the action row as tall as quick entry when assets only show the date. */
+.finance-header--compact .finance-header-actions {display:grid; min-height:32px; grid-template-columns:repeat(4,max-content); gap:6px 14px; max-width:100%;}
+.finance-header--compact .finance-header-actions > * {grid-row:1;}
+.finance-header--compact .finance-header-actions > [data-header-text="filters"] {grid-column:2;}
+.finance-header--compact .finance-header-actions > [data-header-text="more"] {grid-column:3;}
+.finance-header--compact .finance-header-actions > button:not(.finance-quick-entry),
+.finance-header--compact .finance-month-controls button {
+  border:0; background:transparent; color:var(--hk-text); font-size:13px; font-weight:500; box-shadow:none; padding:4px 3px;
+}
+.finance-header--compact .finance-month-controls {gap:0; border:1px solid var(--hk-line); border-radius:7px;}
+.finance-header--compact .finance-month-controls button {display:inline-flex; align-items:center; justify-content:center; min-height:27px; min-width:25px; font-variant-numeric:tabular-nums;}
+.finance-header--compact .finance-month-controls .finance-selected-range {color:inherit;}
+.finance-header--compact .finance-header-actions > .finance-quick-entry {min-height:32px; padding:4px 12px; background:#08766b; border:1px solid transparent; font-size:13px; color:white;}
+.finance-header--compact .finance-header-summary {align-items:baseline; gap:6px 28px; margin:9px 0 3px;}
+.finance-header-summary dt,.finance-header--compact .finance-header-bottom > small {color:color-mix(in srgb,var(--hk-muted) 68%,var(--hk-text)); font-size:12px;}
+.finance-header-summary dd {color:var(--hk-text); font-weight:600; font-size:19px; line-height:1.35; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;}
+.finance-header-summary dd[data-balance] {font-size:24px; color:var(--hk-positive);}
+.finance-header-summary dd[data-balance="negative"] {color:var(--hk-negative);}
+:root[data-material='light'] .finance-header-summary dd[data-balance="positive"] {color:color-mix(in srgb,var(--hk-positive) 76%,var(--hk-text));}
+:root[data-material='light'] .finance-header-summary dd[data-balance="negative"] {color:color-mix(in srgb,var(--hk-negative) 76%,var(--hk-text));}
+.finance-header--compact .finance-header-bottom {border-top:1px solid var(--hk-line); padding:2px 0 3px;}
+.finance-header--compact .finance-button-row {gap:4px;}
+:root .finance-header .finance-button-row .fo-nav-button {
+  position:relative; isolation:isolate; display:inline-flex; align-items:center; justify-content:center;
+  gap:.45em; border:1px solid transparent; border-radius:8px; box-shadow:none;
+  background:transparent; color:color-mix(in srgb,var(--hk-muted) 60%,var(--hk-text)); line-height:1.3;
+}
+:root .finance-header--compact .finance-button-row .fo-nav-button {
+  min-height:32px; padding:4px 9px; font-size:13px; font-weight:550;
+}
+.fo-nav-button > svg {flex:none; width:1.05em; height:1.05em;}
+:root .finance-header .finance-button-row .fo-nav-button[data-finance-button="bankRewards"] > svg {
+  display:block; color:var(--hk-gold,#ffc65a);
+}
+:root .finance-header .finance-button-row .fo-nav-button[data-finance-button="bankRewards"][aria-current="page"] {
+  color:var(--hk-gold,#ffc65a);
+  border-color:color-mix(in srgb,currentColor 36%,transparent);
+  background:color-mix(in srgb,var(--hk-gold,#ffc65a) 16%,var(--hk-base));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,currentColor 16%,transparent);
+}
+:root .finance-header .finance-button-row .fo-nav-button[aria-current="page"] {
+  color:color-mix(in srgb,var(--hk-positive) 58%,var(--hk-text));
+  border-color:color-mix(in srgb,var(--hk-positive) 35%,transparent);
+  background:linear-gradient(125deg,
+    color-mix(in srgb,var(--hk-positive) 19%,var(--hk-base)),
+    color-mix(in srgb,var(--hk-positive) 6%,var(--hk-base)));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--hk-positive) 15%,transparent);
+}
+.fo-nav-button[aria-current="page"]::after {
+  content:""; position:absolute; pointer-events:none; bottom:1px; inset-inline:calc(50% - 8px);
+  height:2px; border-radius:2px; background:currentColor;
+}
+.finance-header .fo-nav-button::before {
+  content:""; position:absolute; z-index:-1; pointer-events:none; inset:0; border-radius:inherit;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--hk-blue) 18%,transparent),transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--hk-text) 16%,transparent);
+  opacity:0; transition:opacity 120ms ease-out;
+}
+@media (hover:hover) and (pointer:fine) {
+  :root .finance-header .finance-button-row .fo-nav-button:hover {
+    color:var(--hk-text); border-color:color-mix(in srgb,var(--hk-blue) 44%,transparent);
+    background-color:color-mix(in srgb,var(--hk-base) 70%,transparent);
+  }
+  .finance-header .fo-nav-button:hover::before {opacity:1;}
+  .finance-header--compact .finance-header-actions button:not(:disabled,.finance-quick-entry):hover {
+    background-color:var(--hk-field); box-shadow:inset 0 0 0 1px var(--hk-line);
+  }
+  .finance-header--compact .finance-header-actions .finance-quick-entry:hover {
+    background-color:#08675e; color:#fff; transform:none;
+    box-shadow:inset 0 1px 0 #ffffff38,0 2px 8px #061d1d2b;
+  }
+}
+:root .finance-header .finance-button-row .fo-nav-button:active {
+  box-shadow:inset 0 1px 3px #081a211f;
+  border-color:currentColor;
+}
+:root .finance-header .finance-button-row .fo-nav-button:focus-visible {
+  outline:2px solid var(--hk-blue); outline-offset:-2px;
+}
+@media (prefers-reduced-motion:reduce) {
+  .finance-header .fo-nav-button::before {transition:none;}
+}
+.finance-header--compact button:focus-visible {outline:2px solid var(--hk-accent-ink);outline-offset:2px;}
+.finance-header-dialog {display:grid; gap:12px;}
+.finance-header-dialog label {display:grid; gap:6px;}
+.finance-header-dialog select {max-width:100%;}
+.finance-more-actions > button {display:flex;align-items:center;gap:8px;justify-content:flex-start;min-height:36px;padding:6px 12px;}
+.finance-header--compact > :is(.bg-amber-500\/10,.bg-white\/5) {margin:8px 0 12px;}
+@container (max-width:620px) {
+  .finance-shell > .finance-header--compact {padding:12px 12px 0;}
+  .finance-header--compact .finance-header-actions {display:flex; gap:5px 10px;}
+  .finance-header--compact .finance-month-controls {order:-1;}
+  .finance-header--compact .finance-header-actions .finance-quick-entry {order:99;}
+  .finance-header--compact .finance-header-summary {gap:6px 17px;}
+  :root .finance-header--compact .finance-button-row .fo-nav-button {padding-inline:6px;}
+  .finance-header--compact .finance-header-bottom > small {padding-bottom:4px;}
+}
+@container (max-width:460px) {
+  .finance-header--compact .fo-nav-button > svg {display:none;}
+  :root .finance-header--compact .finance-button-row .fo-nav-button {padding-inline:4px;}
+}
+
+@container (max-width:960px) {
+  .finance-overview .fo-dashboard {height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(460px,62dvh) minmax(530px,70dvh);}
+  .finance-overview .fo-dashboard > .finance-transactions-panel {grid-column:1/-1;grid-row:2;}
+  .finance-overview .fo-dashboard > .fo-planning-panel {grid-column:1;grid-row:1;}
+  .finance-overview .fo-dashboard > .fo-expense-panel {grid-column:2;grid-row:1;}
+}
+@container (max-width:580px) {
+  .finance-overview .fo-dashboard {display:flex;flex-direction:column;height:auto;min-height:0;}
+  .finance-overview .fo-dashboard > [data-layout-box] {min-height:0;max-height:none;flex:none;order:0;}
+  .finance-overview .fo-dashboard > .finance-transactions-panel {height:max(500px,72dvh);}
+  .finance-overview .fo-dashboard > .fo-planning-panel {height:540px;}
+  .finance-overview .fo-dashboard > .fo-expense-panel {height:460px;}
+}
+/* Same-row panels share their first content baseline without changing card sizes. */
+.fo-dashboard .fo-income-summary {min-height:var(--fo-caption-height,28px);}
+.fo-dashboard .fo-expense-panel > .fo-structure-list,
+.fo-dashboard .fo-planning-panel > .fo-planning-summary,
+.fo-dashboard .fo-assets-panel > .fo-assets-body {margin-top:var(--fo-first-row-offset,0px);}
+
+.fo-dashboard .fo-income-section > .fo-structure-list {padding-top:var(--fo-first-row-offset,0px);}
+
+.finance-overview .fo-expense-panel > .fo-structure-list {
+  display:grid; grid-template-columns:20px minmax(0,1fr) fit-content(38%) max-content;
+  align-content:start; gap:0 10px; font-variant-numeric:tabular-nums;
+}
+.finance-overview .fo-expense-panel :is(.fo-expense-columns,.fo-expense-card) {
+  display:grid; grid-column:1 / -1; grid-template-columns:subgrid;
+  align-items:center; column-gap:inherit; margin:0; padding-inline:0;
+}
+.fo-expense-columns {
+  color:var(--material-muted,#b7c4d1); font-size:12px; line-height:1.4;
+  padding-bottom:8px; border-bottom:1px solid var(--material-line,#829bc228);
+}
+.fo-expense-columns i {font-style:normal;text-align:right}
+.fo-expense-columns i:first-child {grid-column:2;text-align:left}
+:root .finance-overview .fo-expense-panel .fo-expense-card {
+  min-height:49px; padding-block:6px; background:transparent; box-shadow:none;
+  border:0; border-bottom:1px solid color-mix(in srgb,var(--hk-text) 13%,transparent); border-radius:0;
+}
+.finance-overview .fo-expense-panel .fo-expense-card:last-child {border-bottom-color:transparent}
+.fo-expense-symbol {
+  display:grid; place-items:center; grid-column:1; grid-row:1;
+  color:var(--finance-card-accent); pointer-events:none;
+}
+.fo-expense-symbol :is(svg,i,img) {width:20px;height:20px;object-fit:contain}
+:root[data-material='light'] .fo-expense-symbol {color:color-mix(in srgb,var(--finance-card-color) 82%,#17202d)}
+.finance-overview .fo-expense-panel .fo-structure-name {
+  isolation:isolate; position:relative; display:flex; align-items:center;
+  min-height:32px; padding-inline:6px 1px;
+  font-size:15px; font-weight:600; color:var(--material-text,#edf0f6);
+}
+.fo-category-fill {
+  position:absolute; z-index:-1; inset-block:0; inset-inline-start:0;
+  border-radius:3px 6px 6px 3px; background:color-mix(in srgb,var(--finance-card-accent) 18%,transparent);
+}
+.finance-overview .fo-expense-panel .fo-expense-card > strong {
+  min-width:0; text-align:right; font-size:16px; overflow-wrap:anywhere; white-space:normal;
+}
+.fo-expense-panel .fo-structure-share {text-align:right}
+:root .finance-overview .fo-expense-panel .fo-expense-card .fo-structure-share > small {font-size:13px;color:var(--hk-positive)}
+/* A narrow expense panel needs room for both the category label and the amount. */
+@container (max-width:235px) {
+  .ve-surface:not([data-ve-custom-main]) .fo-expense-columns i:nth-child(2) {grid-area:1 / 3}
+  .ve-surface:not([data-ve-custom-main]) .fo-expense-panel > .fo-structure-list {
+    grid-template-columns:20px minmax(0,1fr) fit-content(48%); column-gap:6px;
+  }
+  .ve-surface:not([data-ve-custom-main]) .fo-expense-panel .fo-expense-card {row-gap:0}
+  .ve-surface:not([data-ve-custom-main]) .fo-expense-panel :is(.fo-expense-symbol,.fo-structure-name,.fo-expense-columns i:first-child) {grid-row:1 / 3}
+  .ve-surface:not([data-ve-custom-main]) .fo-expense-panel :is(.fo-structure-share,.fo-expense-columns i:last-child) {grid-area:2 / 3}
+}
+.finance-overview .fo-income-plans .fo-management-card {
+  background:linear-gradient(108deg,color-mix(in srgb,var(--finance-card-accent) 13%,transparent),var(--material-cell,#ffffff08));
+}
+
+/* The desktop header uses the same navigation controls and typography keys as the compact layout. */
+.finance-edit-slot:empty,
+.ve-host > .ve-toolbar[data-inline-edit]:has(> .ve-message:empty) {display:none}
+.finance-edit-slot > button {
+  display:inline-flex; align-items:center; gap:6px; padding:4px; border:0;
+  font-size:13px; color:var(--hk-text); background:transparent; white-space:nowrap;
+}
+.finance-edit-slot > button:hover {color:var(--hk-accent-ink)}
+/* Anchor the title and view tabs independently of controls or summaries on the selected page. */
+.finance-shell > .finance-header--compact {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:start;gap:12px 24px;padding:12px 18px;
+}
+.finance-header--compact :is(.finance-header-top,.finance-header-bottom) {display:contents}
+.finance-header--compact .finance-header-intro {grid-area:1 / 1;min-height:32px}
+.finance-header--compact .finance-button-row {grid-area:1 / 2}
+.finance-header--compact > :is(.bg-amber-500\/10,.bg-white\/5) {grid-column:1 / -1}
+@container (min-width:1090px) {
+  .finance-header--compact .finance-header-intro {font-size:23px}
+  .finance-header--compact .finance-header-actions {
+    grid-area:1 / 3; display:flex; justify-content:flex-end; gap:12px;
+  }
+  .finance-header--compact .finance-header-actions > .finance-month-controls {order:1}
+  .finance-header--compact .finance-header-actions > .finance-quick-entry {order:2}
+  .finance-header--compact .finance-header-summary {
+    grid-area:2 / 1 / 3 / -1; border-top:1px solid var(--hk-line);
+    padding-top:12px;margin:0;gap:clamp(30px,4cqi,72px);
+  }
+  .finance-header--compact .finance-header-summary dd {font-size:24px}
+  .finance-header--compact .finance-header-bottom > small {grid-area:2 / 3;justify-self:end;align-self:end}
+}
+@container (max-width:1089.98px) {
+  .finance-shell > .finance-header--compact {grid-template-columns:auto minmax(0,1fr);gap:8px 16px}
+  .finance-header--compact .finance-header-actions {grid-row:2;grid-column:1/-1;justify-self:end}
+  .finance-header--compact .finance-header-summary {grid-column:1/-1;margin:0}
+  .finance-header--compact .finance-header-bottom>small {grid-column:1/-1}
+}
+@container (max-width:535px) {
+  .finance-shell > .finance-header--compact {grid-template-columns:minmax(0,1fr);padding:10px 12px}
+  .finance-header--compact .finance-button-row {grid-area:2 / 1}
+  .finance-header--compact .finance-header-actions {grid-row:3;justify-self:start}
+}

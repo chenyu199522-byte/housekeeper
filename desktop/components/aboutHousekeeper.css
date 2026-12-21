@@ -1,0 +1,50 @@
+.hk-about {
+  color:var(--hk-text); font-size:14px; line-height:1.55; min-width:0;
+  --about-ink:var(--hk-accent-ink,#ffa5c4);
+  --about-tint:color-mix(in srgb,var(--about-ink) 12%,var(--hk-field));
+  --about-card:color-mix(in srgb,var(--hk-base) 96%,var(--hk-text));
+}
+.hk-about button, .hk-about a { border-radius:10px; color:inherit; }
+.hk-about :is(button,a):focus-visible { outline:2px solid var(--about-ink);outline-offset:-2px }
+.hk-about :is(button,a):active { opacity:.76 }
+.hk-about h2 { font-size:25px; line-height:1.25; font-weight:720; letter-spacing:-.035em }
+.hk-about h3 { font-size:17px; font-weight:660; line-height:1.38 }
+.hk-about p, .hk-about small { color:var(--hk-muted); text-wrap:pretty }
+.hk-about small, .hk-about-row p { font-size:13px; margin-top:2px }
+.hk-about-row { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+.hk-about header { padding-right:32px }
+.hk-about header>span, .hk-author-mark {
+  display:grid; place-items:center; width:50px; height:50px; border-radius:15px;
+  color:var(--about-ink); background:var(--about-tint)
+}
+.hk-author-mark { border-radius:50%; width:44px; height:44px; font-size:16px; font-weight:720; letter-spacing:-.03em; color:var(--hk-text); background:var(--hk-raised) }
+.hk-about nav { display:grid; grid-template-columns:1fr 1fr; gap:3px; padding:4px; margin:22px 0 18px; border-radius:13px; background:var(--hk-base) }
+.hk-about nav button { display:flex; gap:7px; align-items:center; justify-content:center; font-weight:600; min-height:36px; color:var(--hk-muted) }
+.hk-about nav button:hover { color:var(--hk-text) }
+.hk-about nav button[aria-current] { color:var(--hk-text); background:var(--hk-raised);box-shadow:0 1px 4px #0002 }
+.hk-about nav button[aria-current] svg { color:var(--about-ink) }
+.hk-about-content {display:grid; gap:20px}
+.hk-about-card, .hk-about-docs {border:1px solid var(--hk-line); background:var(--about-card); border-radius:17px; overflow:hidden}
+.hk-about-card { padding:19px 21px; display:grid; gap:12px }
+.hk-about .hk-about-label { font-size:15px; margin:0 0 9px 4px }
+.hk-about-row a { display:flex; align-items:center; gap:4px; margin-left:auto; padding:7px 12px; font-size:13px; font-weight:600; background:var(--hk-field); color:var(--about-ink) }
+.hk-about-docs>div+div { border-top:1px solid var(--hk-line) }
+.hk-about-docs button { width:100%; display:flex; align-items:center; padding:14px 18px; gap:10px; text-align:left; border-radius:0 }
+.hk-about-docs button:hover, .hk-about-row a:hover { background:var(--hk-raised) }
+.hk-about-docs button small { margin:0 0 0 auto }
+.hk-about-docs button svg { color:var(--hk-muted);flex:none }
+.hk-about-docs button[aria-expanded="true"] svg:last-child { transform:rotate(180deg) }
+.hk-about-docs pre { font:400 13px/1.65 system-ui,sans-serif; white-space:pre-wrap; overflow-wrap:anywhere; padding:12px 18px 18px; user-select:text; background:var(--hk-base) }
+.hk-about-authors { grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:18px }
+.hk-about-authors .hk-about-row { flex-wrap:nowrap; gap:12px; overflow-wrap:anywhere }
+.hk-about-authors .hk-author-mark { flex:none; color:var(--about-ink); background:var(--about-tint) }
+@media(max-width:767px) {
+  .hk-about nav { margin:15px 0 }
+  .hk-about-content { gap:15px }
+  .hk-about-card { padding:15px }
+  .hk-about-docs button { padding:12px; gap:6px }
+}
+@media(forced-colors:active) {
+  .hk-about nav [aria-current] {outline:1px solid Highlight}
+  .hk-about :is(button,a):focus-visible { outline:2px solid Highlight }
+}

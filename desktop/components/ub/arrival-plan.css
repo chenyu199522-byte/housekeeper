@@ -1,0 +1,47 @@
+.hk-arrival-status,
+.hk-arrival-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--hk-text);
+}
+.hk-arrival-status {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hk-arrival-status > time { font-weight: 600; white-space: nowrap; }
+.hk-arrival-status[data-arrival-status="conflict"] > span:first-child { color: var(--hk-gold); }
+.hk-time-history-row .hk-arrival-status { margin-top: 12px; }
+.hk-arrival-status > time + span { color: var(--hk-muted); }
+.hk-time-card .hk-arrival-status { justify-content: space-between; }
+.hk-arrival-actions button {
+  flex: 1 0 auto;
+  min-height: 28px;
+  padding: 3px 6px;
+  border-radius: var(--radius-small);
+  font-size: inherit;
+  background: var(--hk-field);
+}
+.hk-arrival-actions .hk-time-secondary { background: transparent; }
+.hk-arrival-actions button:is(:hover, :active):enabled { background: var(--hk-raised); color: var(--hk-text); }
+.ub-modal:has(> .hk-arrival-editor) { width: min(420px, 96vw); }
+.hk-arrival-editor .ub-note { font-size: 13px; line-height: 1.55; }
+.hk-arrival-editor input { font-size: 16px; }
+.hk-arrival-editor .ub-actions { justify-content: flex-end; }
+
+/* At 100% DPI the shell stays unscaled even in a 480px-high window.
+   Keep at least one navigation row reachable above an expanded timer. */
+@media (max-height: 610px) and (resolution < 1.25dppx) {
+  .hk-sidebar:has(.hk-time-card[data-phase="working"], .hk-arrival-status) {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .hk-sidebar:has(.hk-time-card[data-phase="working"], .hk-arrival-status) > nav { min-height: 46px; }
+  .hk-sidebar:has(.hk-time-card[data-phase="working"], .hk-arrival-status) .hk-sidebar-brand { padding-block: 8px; }
+  .hk-sidebar-footer:has(.hk-time-card[data-phase="working"], .hk-arrival-status) { padding-block: 6px; }
+  .hk-sidebar-footer:has(.hk-time-card[data-phase="working"], .hk-arrival-status) > .hk-shell-control { padding-block: 5px; }
+}

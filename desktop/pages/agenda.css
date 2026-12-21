@@ -1,0 +1,228 @@
+.agenda-page {
+  --agenda-accent:var(--hk-accent,var(--hk-accent-ink));
+  --agenda-ink:var(--hk-ink,var(--hk-text));
+  --agenda-line:var(--hk-border,var(--hk-line));
+  --agenda-tint:color-mix(in srgb,var(--agenda-accent) 12%,var(--hk-panel));
+  --agenda-day-height:6.2rem;
+}
+.agenda-page .agenda-sidebar { gap:clamp(.7rem,1.7vh,1.15rem); }
+.agenda-page .agenda-mini { padding:1.1rem 1.25rem; }
+.agenda-mini > div:first-child { margin-bottom:.75rem; }
+.agenda-mini button { min-height:1.8rem; min-width:1.8rem; }
+.agenda-mini button[aria-pressed] { justify-self:center; }
+.agenda-mini button[aria-pressed=true],.agenda-mini button[aria-current=date] {
+  box-shadow:inset 0 0 0 1.5px var(--agenda-accent);
+}
+.agenda-mini button[aria-pressed=true]:not([aria-current]) {
+  background:var(--agenda-tint); color:var(--agenda-ink);
+}
+.agenda-filter { min-width:0; padding:1rem; }
+.agenda-filter .hk-local-search { flex:none; }
+.agenda-filter-title,.agenda-filter-title h3,.agenda-no-results {
+  display:flex; align-items:center; gap:.5rem; font-weight:600;
+}
+.agenda-filter-title { margin:.45rem .15rem .25rem; justify-content:space-between; color:var(--hk-muted); font-size:.8rem; }
+.agenda-filter-title button,.agenda-no-results button,.agenda-day-more {
+  color:var(--hk-accent-ink); min-height:1.8rem; padding:.15rem .45rem; border-radius:.5rem;
+}
+.agenda-filter-title button:disabled { color:var(--hk-muted); cursor:default; font-weight:400; }
+.agenda-filter-title button:hover:not(:disabled),.agenda-no-results button:hover,.agenda-day-more:hover { background:var(--agenda-tint); }
+.agenda-category-list { display:flex; flex-direction:column; gap:.3rem; padding-right:.25rem; }
+.agenda-category-list > button { flex:none; padding:.48rem .65rem; min-height:2.55rem; gap:.4rem; opacity:1; }
+.agenda-category-list > button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--hk-panel) 72%,transparent);
+  border-color:color-mix(in srgb,var(--agenda-line) 75%,transparent);
+}
+.agenda-category-list > button:hover { border-color:var(--agenda-accent); }
+.agenda-category-list > button > div { min-width:0; gap:.6rem; }
+.agenda-category-list > button > div > div { width:.3rem; height:1.4rem; flex:none; }
+.agenda-category-list > button > div > span { min-width:0; text-align:left; overflow-wrap:anywhere; }
+.agenda-category-list > button[aria-pressed=false] > div { filter:grayscale(.85); opacity:.72; }
+.agenda-category-count { display:inline-flex; align-items:center; gap:.55rem; font-size:.8rem; font-variant-numeric:tabular-nums; color:var(--hk-muted); }
+.agenda-category-count svg { color:var(--hk-accent-ink); }
+.agenda-category-list > button[aria-pressed=false] .agenda-category-count::after {
+  content:""; width:1rem; height:1rem; border:1px solid var(--hk-muted); border-radius:50%;
+}
+.agenda-calendar-workspace > div:first-child { padding:clamp(.7rem,1.4vw,1.4rem); gap:.6rem; }
+.agenda-calendar-workspace > div:first-child > div {
+  background:transparent; max-width:100%; gap:.4rem;
+}
+.agenda-calendar-workspace > div:first-child > div:last-child,
+.agenda-calendar-workspace > div:first-child > div:first-child > div {
+  background:var(--hk-panel); border:1px solid var(--agenda-line);
+}
+.agenda-calendar-workspace > div:first-child button { min-height:2.05rem; }
+.agenda-calendar-workspace > div:first-child h2 { font-size:clamp(1.25rem,1.6vw,1.8rem); margin-right:.4rem; }
+.agenda-month-grid > div[data-selected] {
+  min-width:0; min-height:0; border-color:var(--agenda-line);
+  background:color-mix(in srgb,var(--hk-panel) 28%,transparent);
+  transition:background-color 140ms ease;
+}
+.agenda-month-grid > div[data-selected]:hover { background:color-mix(in srgb,var(--hk-panel) 65%,transparent); }
+.agenda-month-grid > div[data-selected=true],.agenda-week-date[aria-pressed=true] {
+  box-shadow:inset 0 0 0 2px var(--agenda-accent);
+  background:var(--agenda-tint);
+}
+.agenda-month-grid > div[data-selected] > div:first-child { gap:.16rem; align-items:center; }
+.agenda-month-grid > div[data-selected] > div:first-child > button:first-child { flex:none; font-variant-numeric:tabular-nums; }
+.agenda-month-grid > div[data-selected]:not([aria-current]) > div:first-child > button:first-child { color:var(--agenda-ink); }
+.agenda-month-grid > div[aria-current=date] > div:first-child > button:first-child, .agenda-week-date[aria-current=date] {
+  background:var(--agenda-accent); color:var(--hk-on-accent,#fff); box-shadow:none;
+}
+.agenda-week-date[aria-current=date] > div { color:inherit; }
+.agenda-month-grid .agenda-add {
+  display:grid; place-items:center; width:1.8rem; height:1.8rem; margin-left:auto; border-radius:50%;
+  color:var(--hk-accent-ink); background:var(--hk-field); opacity:0;
+}
+.agenda-month-grid > div:is(:hover,:focus-within,[data-selected=true]) .agenda-add { opacity:1; }
+.agenda-month-grid .agenda-add:hover { background:var(--agenda-accent); color:var(--hk-on-accent,#fff); }
+.agenda-day-items { min-height:0; scrollbar-width:thin; }
+.agenda-day-items button { flex:none; font-size:.8rem; text-align:left; }
+.agenda-day-items button[draggable] { border-left-width:.22rem; }
+.agenda-no-results { padding:.35rem 1rem; justify-content:center; font-size:.86rem; background:var(--hk-panel); }
+.agenda-page button:focus-visible { outline:2px solid var(--agenda-accent); outline-offset:-2px; }
+@media(min-width:1024px) {
+  .agenda-page .agenda-sidebar { overflow-y:auto; }
+  .agenda-page .agenda-filter { min-height:13.5rem; }
+}
+@media(max-width:1400px) {
+  .agenda-page { gap:.9rem; --agenda-day-height:5.4rem; }
+  .agenda-sidebar .agenda-mini { padding:.9rem 1rem; }
+  .agenda-calendar-workspace > div:first-child > div:last-child { gap:.1rem; }
+  .agenda-calendar-workspace > div:first-child > div:last-child button { padding-inline:.6rem; }
+  .agenda-month-grid > div[data-selected] { padding:.35rem; }
+  .agenda-day-items button[draggable] { padding-inline:.3rem; }
+}
+@media(max-height:800px) and (min-width:1024px) {
+  .agenda-page .agenda-sidebar { gap:.65rem; }
+  .agenda-sidebar > div:first-child > button { padding-block:.65rem; }
+  .agenda-sidebar .agenda-mini { padding-block:.6rem; }
+  .agenda-mini > div:first-child { margin-bottom:.4rem; }
+  .agenda-mini button[aria-pressed] { width:1.8rem; height:1.8rem; }
+  .agenda-page .agenda-filter { padding:.65rem .85rem; }
+  .agenda-category-list > button { padding-block:.27rem; min-height:2.2rem; }
+  .agenda-page { --agenda-day-height:4.65rem; }
+}
+@media(max-width:1100px) {
+  .agenda-calendar-workspace > div:first-child h2 { font-size:1.16rem; }
+  .agenda-month-grid > div[data-selected] > div:first-child > span { font-size:.9rem; }
+}
+@media(max-width:1023px) {
+  .agenda-page .agenda-filter { order:0; flex:none; }
+  .agenda-category-list { flex-flow:row wrap; max-height:7rem; }
+  .agenda-category-list > button { width:auto; }
+  .agenda-calendar-workspace { min-height:33rem; }
+}
+@media(max-width:640px) {
+  .agenda-month > div { min-width:34rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .agenda-month-grid > div[data-selected] { transition:none; }
+}
+
+@media (max-width:1023px) {
+  .agenda-sidebar .agenda-create {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .agenda-sidebar .agenda-create > button {min-height:38px;padding:5px 8px}
+  .agenda-page .agenda-filter {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px 12px}
+  .agenda-filter-title {margin:0}
+  .agenda-category-list {grid-column:1/-1;max-height:5.5rem;gap:4px}
+  .agenda-category-list > button {gap:4px;padding:4px 8px;min-height:32px}
+}
+@media (min-width:1024px) and (max-height:690px) {
+  .agenda-page .agenda-sidebar {overflow-y:auto}
+  .agenda-sidebar :is(.agenda-create,.agenda-mini) {flex:none}
+  .agenda-sidebar .agenda-filter {min-height:200px;flex-shrink:0}
+}
+
+/* The week always has seven columns. Vary its row height, not how many days it displays. */
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-page {
+  gap:var(--studio-gap,var(--hk-display-gap,14px));
+}
+.ve-surface[data-density=comfortable]:where(:not([data-ve-custom-main])) .agenda-page { --agenda-day-height:7.2rem; }
+.ve-surface[data-density=compact]:where(:not([data-ve-custom-main])) .agenda-page { --agenda-day-height:5.25rem; }
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-page .agenda-list {
+  padding:var(--hk-display-space,16px);
+  scroll-padding-block:56px 14px;
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-list-row {
+  padding:var(--hk-display-space,16px);
+  gap:var(--hk-display-gap,14px);
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-list-row h4 {
+  font-size:calc(var(--hk-display-body,15px) + 2px);
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-list-row h4 + div {
+  font-size:var(--hk-display-body,15px);
+  flex-wrap:wrap;
+  row-gap:4px;
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-list-row > div:last-child {
+  max-width:34%; overflow-wrap:anywhere;
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-list-row > div:last-child span {
+  flex-wrap:wrap;
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-day-items button {
+  font-size:calc(var(--hk-display-body,15px) - 2px);
+}
+@media(max-width:1023px) {
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .agenda-page .agenda-category-list {
+    max-height:none;overflow:visible;
+  }
+}
+
+/* A busy date grows its week. Scroll the calendar, not individual dates. */
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main]))[data-page=agenda] {container:agenda / inline-size}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-page {
+  --agenda-row-stretch:auto;
+  overflow-y:auto;
+}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-day-items {flex:0 0 auto;overflow:visible}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-month-grid > div[data-selected] {min-height:min-content}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-month-grid > div[data-selected] > div:first-child {flex-wrap:wrap}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-sidebar .agenda-filter {flex:1 0 auto}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-page .agenda-category-list {flex:none;overflow:visible;max-height:none}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-category-list > button {max-width:100%}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .agenda-calendar-workspace .agenda-period > div:last-child {flex-wrap:wrap}
+@container agenda (max-width:955px) {
+  /* The main navigation can consume a third of a laptop's width. Keep all
+     seven day columns usable by moving the auxiliary picker below the grid. */
+  .agenda-page {flex-direction:column}
+  .agenda-page .agenda-sidebar {display:contents}
+  .agenda-page .agenda-sidebar .agenda-create {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .agenda-page .agenda-sidebar .agenda-create > button {min-height:38px;padding:6px 8px}
+  .agenda-page .agenda-sidebar .agenda-filter {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;order:0;
+    align-items:center;gap:8px;min-height:0;flex:none;padding:10px 12px;
+  }
+  .agenda-page .agenda-filter-title {margin:0}
+  .agenda-page .agenda-category-list {grid-column:1/-1;flex-flow:row wrap;gap:6px}
+  .agenda-page .agenda-category-list > button {width:auto;min-height:32px;padding:4px 8px}
+  .agenda-page .agenda-sidebar .agenda-mini {order:2;flex:none}
+  .agenda-page .agenda-calendar-workspace {order:1;flex:none;min-height:0;width:100%}
+  .agenda-page .agenda-view:has(> :is(.agenda-month,.agenda-list)) {flex:none}
+  .agenda-page .agenda-view > :is(.agenda-month,.agenda-list) {height:auto}
+  .agenda-page .agenda-view:not(:has(> :is(.agenda-month,.agenda-list))) {flex:none;height:max(350px,65vh)}
+}
+@container agenda (max-width:520px) {
+  .agenda-page .agenda-sidebar .agenda-filter {grid-template-columns:minmax(0,1fr)}
+  .agenda-page .agenda-period {flex-direction:column;align-items:stretch}
+  .agenda-page .agenda-period > div {justify-content:space-between}
+}
+
+/* Keep the original minute positions and drag handles. Extra text is always
+   available in the event detail, even when the time slot fits one line. */
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) [data-agenda-block] {padding-block:4px}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) [data-agenda-block]:focus-visible {z-index:12}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) [data-agenda-block=title] > :nth-child(n+2),
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) [data-agenda-block=time] > :nth-child(n+3),
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) [data-agenda-block=description] > :nth-child(n+4) {display:none}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) [data-agenda-block] > div:last-child {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+
+/* Month, week and day share the date slot even as the localised heading changes. */
+.agenda-calendar-workspace .agenda-period h2 {
+  inline-size:10.6em;max-inline-size:100%;
+  font-variant-numeric:tabular-nums;
+}
+.agenda-calendar-workspace .agenda-period h2:lang(zh) {inline-size:8.5em}

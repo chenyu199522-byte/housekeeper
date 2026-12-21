@@ -1,0 +1,340 @@
+/* One shape and typography system, independent of the selected color theme.
+   These roles change presentation only: saved sizes, spacing and coordinates,
+   journal formatting, brand colors and transparent UB dates remain intact. */
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --radius-micro: 6px;
+  --radius-small: 8px;
+  --radius-compact: 10px;
+  --radius-control: 12px;
+  --radius-inner: 16px;
+  --radius-card: 18px;
+  --radius-group: 20px;
+  --radius-panel: 22px;
+  --radius-window: 24px;
+}
+
+/* Native system lettering stays identical when changing themes. Explicit
+   document fonts and monospace code/clock faces retain their own families. */
+body {
+  font-family: var(--font-ui);
+  font-optical-sizing: auto;
+}
+:root :is(.font-sans, .font-display, .font-handwriting,
+  .br-root, .br-modal-backdrop, .br-detail-backdrop, .br-row-menu,
+  .finance-filter-menu) {
+  font-family: var(--font-ui);
+  font-optical-sizing: auto;
+}
+:root .font-display {
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+:root .font-handwriting { font-style: normal; }
+:root :is(h1, h2, h3):not(:where(.journal-editor *)) {
+  letter-spacing: -.018em;
+}
+:root button.font-bold:not(:where(.journal-editor *)) { font-weight: 600; }
+:root :is(.ua-cell-value, .ua-period-total strong, .fo-summary-value,
+  .fo-asset-total strong, .fo-structure-total strong, .br-money,
+  .subscription-amount, .finance-transaction-value) {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.015em;
+}
+:root [data-layout-box='finance'] .font-mono {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Structural surfaces. No background, opacity or blur is introduced here:
+   the original glass theme remains the only owner of material/color. */
+:root :is(.glass-panel, .ub-panel, .ua-card, .habit-calendar,
+  .br-table-frame, .br-section, .finance-transactions-column) {
+  border-radius: var(--radius-panel);
+}
+:root .finance-shell > .finance-header,
+:root .ua-driving-dashboard > .ua-card {
+  border-radius: var(--radius-panel);
+}
+:root :is(.hk-content-shell, #app-sidebar, .journal-paper) {
+  border-radius: var(--radius-window);
+}
+:root :is(dialog, .ub-modal, .br-modal, .br-detail, .hk-command-palette) {
+  border-radius: var(--radius-window);
+}
+:root :is(.hk-notification, .ve-inspector) { border-radius: var(--radius-group); }
+:root .hk-nav-item { border-radius: var(--radius-inner); }
+
+/* Content cards share a slightly tighter radius than their containing panel.
+   Named selectors keep progress tracks, avatars and status dots truly round. */
+:root :is(.fo-project, .ub-metric, .br-stat, .br-long-card,
+  .journal-entry-card, .journal-filters, .journal-toolbar-shell,
+  .bank-auto-card, .bank-auto-file, .ub-table-wrap) {
+  border-radius: var(--radius-card);
+}
+:root .habit-summary > div,
+:root .br-long-metrics > div { border-radius: var(--radius-card); }
+:root .br-long-card .br-long-metrics > div { border-radius: 0; }
+:root .finance-overview :is(.fo-bank-card, .fo-income-row),
+:root .fo-dashboard .fo-recurring > .subscription-card {
+  border-radius: var(--radius-card);
+}
+:root .finance-overview :is(.fo-expense-card, .fo-management-card,
+  .fo-management-empty, .fo-reminder-card),
+:root .finance-overview .fo-income-details > .fo-income-detail,
+:root .finance-overview .fo-account-folder > .fo-folder-toggle,
+:root :is(.finance-transaction-row, .finance-transactions-empty,
+  .ua-operation-row, .ub-error, .ub-success, .br-error, .br-notice) {
+  border-radius: var(--radius-inner);
+}
+:root .ub-archive-page > .ub-vehicle-payback { border-radius: var(--radius-card); }
+:root .br-table td:first-child {
+  border-radius: var(--radius-inner) 0 0 var(--radius-inner);
+}
+:root .br-table td:last-child {
+  border-radius: 0 var(--radius-inner) var(--radius-inner) 0;
+}
+
+/* A calendar is a grid of small rounded rectangles, never a second black
+   surface. The income bands, white date badges and gold crowns stay separate. */
+:root .ub-archive-page .ua-month .ua-calendar .ub-day {
+  border-radius: 14px;
+}
+:root .ub-archive-page .ua-calendar .ua-date-badge { border-radius: var(--radius-small); }
+:root .habit-month-grid button { border-radius: var(--radius-small); }
+@container (max-width: 520px) {
+  :root .ub-archive-page .ua-month .ua-calendar .ub-day {
+    border-radius: var(--radius-control);
+  }
+}
+
+/* Forms/menus use the same contour, including CSS-based Finance/UB controls.
+   Embedded grouped-filter fields deliberately retain their seam-free edges. */
+:root :is(.ub-button, .settings-select.settings-select, .settings-select-button.settings-select-button,
+  .finance-catalog-trigger, .finance-catalog-option,
+  .finance-filter-menu-search, .finance-transaction-search-wrap,
+  .hk-command-input),
+:root .finance-header button,
+:root .fo-controls > .ub-button,
+:root .ub-toolbar > .ub-button,
+:root .finance-transactions-toolbar > .ub > .ub-button,
+:root .finance-transactions-toolbar > .ub-button,
+:root .ve-toolbar button,
+:root .ve-inspector button,
+:root .ve-field :is(input, select) {
+  border-radius: var(--radius-control);
+}
+:root .ub :is(input, select, textarea):not([type='checkbox']):not([type='radio']),
+:root :is(.br-root, .br-modal, .br-detail) :is(input, select, textarea):not([type='checkbox']):not([type='radio']),
+:root :is(.br-root, .br-modal, .br-detail) .br-date {
+  border-radius: var(--radius-control);
+}
+:root :is(.br-root, .br-modal, .br-detail) button:not(.br-column-sort),
+:root .br-filters button,
+:root .br-search {
+  border-radius: var(--radius-control);
+}
+:root :is(.finance-filter-menu, .br-row-menu, .income-distribution-tooltip) {
+  border-radius: var(--radius-card);
+}
+:root .finance-filter-menu-options > button,
+:root .br-row-menu button,
+:root .hk-command-result,
+:root .finance-transaction-actions button {
+  border-radius: var(--radius-compact);
+}
+:root .finance-transactions-panel .finance-filter-fields {
+  border-radius: var(--radius-inner);
+}
+:root .finance-transactions-panel .finance-setting-field :is(select, .finance-catalog-trigger, .finance-filter-trigger) {
+  border-radius: var(--radius-small);
+}
+:root .finance-transactions-panel .finance-filter-fields > .ub-button { border-radius: 0; }
+:root .fo-subscription-sort { border-radius: var(--radius-compact); }
+:root .fo-subscription-sort > button { border-radius: var(--radius-small); }
+:root :is(.ub-badge, .finance-transaction-tag),
+:root .br-mini-tags em { border-radius: var(--radius-micro); }
+:root .br-badge { border-radius: var(--radius-compact); }
+
+/* Board notes retain their original clipped paper and folded corner.
+   Other controls continue to use the shared system styling. */
+:root [data-todo-id] button { border-radius: var(--radius-small); }
+
+/* A search landing keeps its original card shape and gains a clear, static
+   focus ring; no pulse or scrolling animation is needed to identify it. */
+:root [data-search-focus='true'] {
+  outline: 2px solid rgb(var(--color-primary) / .8);
+  outline-offset: 3px;
+  scroll-margin-block: 16px;
+}
+:root .hk-command-result:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+/* Search is rendered into a body portal, above any window or wallpaper. */
+:root .hk-command-palette.glass-panel {
+  max-height: 84vh;
+  background: var(--hk-raised);
+  border-color: var(--hk-line);
+  color: var(--hk-text);
+}
+.hk-command-header, .hk-command-footer, .hk-command-field {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.hk-command-header { padding: .875rem 1rem .375rem; }
+.hk-command-header .hk-command-scope {
+  min-height: 36px;
+  max-width: 30%;
+  font-size: .875rem;
+  color: var(--hk-text);
+  background-color: var(--hk-field);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--radius-control);
+  padding: 4px 8px;
+}
+.hk-command-scope:focus-visible { outline: 2px solid var(--hk-accent-ink); }
+@media (max-width: 520px) {
+  .hk-command-header { flex-wrap:wrap; gap:.5rem; }
+  .hk-command-header .hk-command-field { flex-basis:100%; }
+  .hk-command-header .hk-command-scope { max-width:75%; margin-right:auto; }
+}
+.hk-command-field {
+  flex: 1;
+  min-width: 0;
+  padding: .5rem .75rem;
+  border-radius: var(--radius-control);
+  background: var(--hk-field);
+  color: var(--hk-muted);
+}
+.hk-command-field:focus-within, .hk-command-close:focus-visible {
+  outline: 2px solid var(--hk-accent-ink);
+  outline-offset: 1px;
+}
+:root .hk-command-input {
+  color: var(--hk-text);
+  background: transparent;
+  outline: none;
+}
+.hk-command-close, .hk-command-footer kbd {
+  font: inherit;
+  border: 1px solid var(--hk-line);
+  border-radius: var(--radius-micro);
+  background: var(--hk-field);
+  color: var(--hk-text);
+}
+.hk-command-close {
+  min-height: 32px;
+  padding: .25rem .625rem;
+  font-size: .8125rem;
+  border-radius: var(--radius-small);
+}
+.hk-command-close:hover:not(:disabled) { border-color: var(--hk-muted); }
+.hk-command-close:active:not(:disabled) { background: var(--hk-panel); }
+.hk-command-close:disabled { color: var(--hk-muted); cursor: progress; }
+.hk-command-footer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--hk-line);
+  font-size: .8125rem;
+  color: var(--hk-muted);
+  padding: .75rem 1.25rem;
+}
+.hk-command-footer kbd { display: inline-block; padding: .0625rem .375rem; }
+.hk-command-palette [role='listbox'] { overscroll-behavior: contain; }
+.hk-command-palette [role='alert'] { overflow-wrap: anywhere; overflow-y: auto; }
+@media (max-height: 760px) {
+  .hk-command-result { padding-block: .5rem; }
+}
+@media (forced-colors: active) {
+  .hk-command-field:focus-within, .hk-command-close:focus-visible { outline-color: Highlight; }
+  .hk-command-result[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+:root .hk-command-meta { color: var(--hk-muted); }
+:root .hk-command-palette [role='alert'] { color: var(--hk-negative); }
+:root .hk-command-result[aria-selected='true'] {
+  background: rgb(var(--color-primary));
+  color: var(--hk-on-accent);
+}
+:root .hk-command-result[aria-selected='true'] .hk-command-meta { color: inherit; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .hk-command-palette .animate-spin { animation: none; }
+}
+
+/* The system adds no perpetual animation, nested blur or will-change layers.
+   Existing reduced-motion/transparency and high-contrast fallbacks still own
+   material rendering and input behavior. */
+
+.hk-command-heading {
+  padding: .75rem 1rem .25rem;
+  color: var(--hk-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+:root .hk-command-result:not([aria-selected='true']) { color: var(--hk-text); }
+:root .hk-command-palette .hk-command-input::placeholder { color: var(--hk-muted); }
+
+/* A skip target lets keyboard users enter any module without crossing the sidebar. */
+.hk-skip-content {
+  position: absolute;
+  z-index: 100;
+  top: 2.5rem;
+  left: 1rem;
+  padding: .5rem .9rem;
+  border-radius: var(--radius-small);
+  background: var(--hk-raised);
+  color: var(--hk-text);
+}
+.hk-skip-content:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+:root :is(.hk-app, .hk-modal-presence, dialog) :where(input, select, textarea, button, a[href], [contenteditable=true], [role=button]):focus-visible {
+  outline: 2px solid var(--hk-accent-ink);
+  outline-offset: -2px;
+}
+.hk-clear-filter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-top: .5rem;
+  padding: .2rem .65rem;
+  border-radius: var(--radius-small);
+  color: var(--hk-accent-ink);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.hk-clear-filter:hover { background: var(--hk-field); }
+.hk-swatch-check {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  color: #fff;
+  background: #20242a;
+  font: bold 12px/1 var(--font-ui);
+}
+.hk-modal-presence button:has(> svg:only-child):where(.absolute) {
+  min-width: 28px;
+  min-height: 28px;
+  display: inline-grid;
+  place-items: center;
+}
+:root .ub-field small, :root .br-condition-meter small {
+  font-size: .75rem;
+  line-height: 1.45;
+}
+:root :is(.ub-table, .br-table) tbody tr:focus-within {
+  outline: 1px solid var(--hk-accent-ink);
+  outline-offset: -1px;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-theme] :is(.hk-modal-presence, dialog) .glass-panel {
+    background: var(--hk-panel);
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  :root :is(.hk-app, .hk-modal-presence, dialog) :focus-visible { outline-color: Highlight; }
+  .hk-swatch-check { border: 1px solid ButtonText; }
+}

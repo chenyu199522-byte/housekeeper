@@ -1,0 +1,184 @@
+.hk-demo {
+  max-width: 1110px;
+  margin: auto;
+  color: var(--hk-text);
+  container: demo/inline-size;
+  padding: clamp(2px, 2vw, 24px) 0;
+}
+.hk-demo h1 {
+  font-size: 27px;
+  font-weight: 680;
+}
+.hk-demo h2 {
+  font-size: 19px;
+  font-weight: 630;
+}
+.hk-demo article,
+.hk-demo .demo-routes button {
+  border: 1px solid var(--hk-line);
+  background: color-mix(in srgb, var(--hk-panel) 43%, #070b13);
+
+  border-radius: 20px;
+}
+:root[data-material='light'] .hk-demo :is(article, .demo-routes button) {
+  background: var(--hk-panel);
+}
+.hk-demo article {
+  margin: 25px 0 32px;
+  padding: clamp(14px, 3cqi, 30px);
+}
+.hk-demo header,
+.hk-demo footer,
+.hk-demo button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hk-demo header > svg,
+.hk-demo .demo-choices button > svg:first-child {
+  color: var(--hk-accent-ink);
+}
+.hk-demo header small {
+  margin-left: auto;
+}
+.hk-demo :is(p, small, footer span) {
+  color: var(--hk-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.hk-demo p {
+  margin-top: 8px;
+}
+.hk-demo small {
+  display: block;
+  font-size: 13px;
+}
+.hk-demo :is(.demo-choices, .demo-routes) {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hk-demo .demo-routes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.hk-demo button {
+  border-radius: 13px;
+  background: var(--hk-field);
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--hk-line);
+  padding: 18px 16px;
+}
+.hk-demo button:hover,
+.hk-demo .demo-routes button:hover {
+  background: var(--hk-raised);
+  border-color: var(--hk-accent-ink);
+}
+.hk-demo button svg {
+  flex-shrink: 0;
+  width: 19px;
+}
+.hk-demo button svg:last-child {
+  margin-left: auto;
+  width: 15px;
+  color: var(--hk-muted);
+}
+.hk-demo button strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 16px;
+  font-weight: 620;
+}
+.hk-demo .demo-routes button {
+  padding-block: 25px;
+}
+.hk-demo footer {
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.hk-demo footer button {
+  padding: 10px 14px;
+  color: var(--hk-accent-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.hk-demo footer [role='alert'] {
+  color: #ffa5ae;
+}
+@container demo (max-width:970px) {
+  .hk-demo .demo-routes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container demo (max-width:610px) {
+  .hk-demo :is(.demo-choices, .demo-routes) {
+    grid-template-columns: 1fr;
+  }
+  .hk-demo button,
+  .hk-demo .demo-routes button {
+    padding: 14px;
+  }
+}
+
+.hk-demo {min-width:0;width:100%;overflow-wrap:anywhere}
+.hk-demo header {flex-wrap:wrap}
+.hk-demo :is(.demo-choices,.demo-routes) button > span {min-width:0}
+.hk-app[data-density]:where(:not([data-density=custom])) .hk-demo :is(.demo-choices,.demo-routes) {
+  gap:var(--hk-display-gap,14px);
+  margin-top:var(--hk-display-space,16px);
+}
+.hk-app[data-density]:where(:not([data-density=custom])) .hk-demo :is(.demo-choices,.demo-routes) button {
+  padding:var(--hk-display-space,16px);
+}
+.hk-app[data-density]:where(:not([data-density=custom])) .hk-demo button strong {
+  font-size:calc(var(--hk-display-body,15px) + 1px);
+}
+@container demo (max-width:740px) {
+  .hk-demo article {margin:16px 0 20px}
+  .hk-demo header small {margin-inline-start:0}
+}
+
+.hk-demo .hk-showcase {
+ display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+ padding:clamp(14px,2vw,26px);border:1px solid var(--hk-line);border-radius:18px;
+ background:linear-gradient(116deg,color-mix(in srgb,var(--hk-panel) 89%,transparent),color-mix(in srgb,var(--hk-accent-ink) 12%,transparent));
+}
+.hk-demo .hk-showcase small{color:var(--hk-accent-ink);font-weight:650;margin-bottom:4px}
+.hk-demo .hk-showcase dl {display:flex;gap:16px}
+.hk-demo .hk-showcase dl>div{border-inline-start:1px solid var(--hk-line);padding-inline:18px}
+.hk-demo .hk-showcase dt{font-size:13px;color:var(--hk-muted)}
+.hk-demo .hk-showcase dd{font-size:23px;font-weight:700;font-variant-numeric:tabular-nums}
+.hk-demo .hk-showcase h1{font-size:clamp(20px,3cqw,26px);line-height:1.4}
+@container demo (max-width:800px){.hk-demo .hk-showcase dl{display:none}}
+
+.hk-demo .hk-showcase{margin-block-end:16px}
+.hk-demo .demo-featured{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.hk-demo .demo-featured button{
+  --tint:var(--fl-mint);display:grid;align-content:start;align-items:center;gap:4px 8px;
+  grid-template-columns:1fr auto;padding:16px;position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(118deg,color-mix(in srgb,var(--tint) 10%,var(--fl-panel)),color-mix(in srgb,var(--fl-panel) 84%,transparent));
+  border:1px solid color-mix(in srgb,var(--tint) 24%,var(--fl-line));color:var(--fl-text);
+  transition:border-color .16s,box-shadow .16s;
+}
+.hk-demo .demo-featured button:nth-child(2){--tint:var(--fl-gold)}
+.hk-demo .demo-featured button:nth-child(3){--tint:var(--fl-blue)}
+.hk-demo .demo-featured button:nth-child(4){--tint:var(--fl-rose)}
+.hk-demo .demo-featured button:hover{border-color:var(--tint);box-shadow:0 5px 17px #0002}
+.hk-demo .demo-featured button::after{
+  content:"";position:absolute;z-index:-1;inset:0 0 auto auto;width:min(142px,100%);height:117px;
+  opacity:.13;background:repeating-radial-gradient(circle at calc(100% - 36px) 11px,transparent 0 7px,var(--tint) 7px 8px);
+  mask-image:linear-gradient(27deg,transparent,#000);pointer-events:none;
+}
+.hk-demo .demo-featured svg{color:var(--tint);margin-bottom:10px}
+.hk-demo .demo-featured svg:first-child{width:30px;height:30px;padding:5px;border-radius:8px;background:color-mix(in srgb,var(--tint) 11%,transparent)}
+.hk-demo .demo-featured svg:last-child{grid-area:1/2;width:17px}
+.hk-demo .demo-featured :is(strong,small){grid-column:1/-1;margin:0}
+.hk-demo .demo-featured small{color:var(--fl-sub)}
+@container demo (max-width:925px){.hk-demo .demo-featured{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container demo (max-width:520px){
+  .hk-demo .demo-featured{gap:8px}
+  .hk-demo .demo-featured button {padding:12px}
+  .hk-demo .demo-featured svg{margin-bottom:0}
+}
+@container demo (max-width:350px){.hk-demo .demo-featured{grid-template-columns:1fr}}

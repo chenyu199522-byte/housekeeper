@@ -1,0 +1,93 @@
+/* Keep the picture and right-aligned numbers in the same place when the credit card opens. */
+.fo-assets-panel .fo-wallet-card .fo-wallet-face[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--wallet-edge, var(--finance-card-accent)) 72%, var(--material-line, #8190a73b));
+  outline: none;
+}
+.fo-assets-panel .fo-wallet-card button.fo-wallet-face:focus-visible {
+  outline: 2px solid var(--material-blue, #abd9ff);
+  outline-offset: -3px;
+}
+.fo-assets-panel .fo-wallet-card .fo-credit-face-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 4px;
+  justify-items: end;
+}
+.fo-assets-panel .fo-wallet-card .fo-credit-face-values strong {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+.fo-assets-panel .fo-wallet-card .fo-account-reveal > .hk-reveal-clip > .hk-reveal-content {
+  display: block;
+  container: wallet-credit-details / inline-size;
+  margin: 0 clamp(8px, 6%, 15px);
+  padding: 7px 10px 8px;
+  color: var(--material-text, #edf1f8);
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--finance-card-accent) 6%, transparent), transparent 75%),
+    color-mix(in srgb, var(--material-solid, #18202c) 87%, transparent);
+  border: 1px solid color-mix(in srgb, var(--finance-card-accent) 20%, var(--material-line, #8190a73b));
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+}
+.fo-wallet-credit-details {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.fo-wallet-credit-details > div {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.fo-wallet-credit-details .fo-wallet-due {
+  justify-items: end;
+  text-align: end;
+}
+.fo-wallet-credit-details dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--material-muted, #b6c1cd);
+  font-size: 11px;
+}
+.fo-wallet-credit-details dd {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fo-wallet-date { display: block; }
+.fo-wallet-date small {
+  display: block;
+  color: var(--material-muted, #b6c1cd);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+@container wallet-credit-details (width < 180px) {
+  .fo-wallet-credit-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fo-wallet-credit-details > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1px 6px;
+  }
+  .fo-wallet-credit-details dd {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+}
+
+.fo-assets-panel .fo-asset-column-list { overflow-anchor: none; }
+.fo-assets-panel .fo-wallet-card .fo-credit-face-values > span { min-width: 0; max-width: 100%; }

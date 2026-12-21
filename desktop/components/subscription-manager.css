@@ -1,0 +1,154 @@
+.subscription-manager {container-type:inline-size;container-name:subscription-manager;}
+.finance-overview .fo-planning-panel > header {flex-wrap:wrap;gap:6px 10px}
+.finance-overview .fo-planning-panel .fo-manage-subscriptions,
+.finance-overview .fo-planning-panel .fo-add-subscription {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:30px;border-radius:8px;line-height:1.3;white-space:nowrap;
+}
+.finance-overview .fo-planning-panel .fo-manage-subscriptions {font:inherit;color:inherit}
+.finance-overview .fo-manage-subscriptions svg:last-child {color:var(--hk-muted);margin-left:-3px}
+.finance-overview .fo-planning-panel .fo-add-subscription {
+  padding:4px 10px;border:1px solid #71dfbf50;
+  background:linear-gradient(115deg,#21524e,#1c3a3c);color:#9bf7db;
+  font-size:13px;font-weight:650;box-shadow:inset 0 1px 0 #ffffff0c;
+}
+.finance-overview .fo-planning-panel .fo-add-subscription:hover {
+  background:#26655c;border-color:#79e7c997;color:#e2fff6;
+}
+.finance-overview .fo-planning-panel .fo-manage-subscriptions:hover {color:var(--hk-accent-ink)}
+.finance-overview .fo-planning-panel header button:focus-visible {outline:2px solid var(--hk-accent-ink);outline-offset:2px}
+.subscription-manager.is-overlay .subscription-plan-list {grid-template-columns:minmax(0,1fr);padding:3px}
+.subscription-manager.is-overlay .subscription-list-tools input {max-width:none}
+.subscription-manager.is-overlay .subscription-plan-card[data-focused=true] {
+  border-color:var(--hk-accent-ink);outline:none;
+}
+@container subscription-manager (min-width:465px){
+  .subscription-manager.is-overlay .subscription-list-tools {display:grid;grid-template-columns:minmax(0,1fr) 178px}
+}
+.subscription-list-tools {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;}
+.subscription-list-tools input {flex:1 1 10rem;max-width:26rem;color:var(--hk-text);background:var(--hk-field);border-color:var(--hk-line);}
+.subscription-manager .subscription-next-date {display:inline-block;margin-left:.65em;font-variant-numeric:tabular-nums;}
+.subscription-manager .subscription-next-date[data-due-soon='true'] {font-weight:700;}
+.subscription-manager .subscription-plan-list {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  gap:10px;
+}
+.subscription-manager .subscription-plan-card {
+  min-width:0;
+  border:1px solid color-mix(in srgb,var(--finance-card-accent) 35%,transparent);
+  border-radius:13px;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--finance-card-accent) 18%,var(--hk-field)),var(--hk-field) 68%);
+  box-shadow:inset 0 1px 0 #ffffff08;
+  color:var(--hk-text);
+}
+.subscription-manager .subscription-plan-card[data-focused=true] {
+  outline:2px solid var(--primary,#8b80ff);
+  outline-offset:3px;
+}
+.subscription-manager .subscription-plan-toggle {
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) max-content 16px;
+  grid-template-rows:auto auto;
+  align-items:center;
+  gap:4px 12px;
+  width:100%;
+  min-height:66px;
+  padding:10px 13px;
+  border:0;
+  border-radius:inherit;
+  background:transparent;
+  color:inherit;
+  text-align:left;
+  cursor:pointer;
+  transition:background-color 140ms var(--ease-out);
+}
+.subscription-manager .subscription-plan-toggle > .finance-card-mark {
+  grid-column:1;
+  grid-row:1/3;
+}
+.subscription-manager .subscription-plan-name {
+  grid-column:2;
+  grid-row:1;
+  color:var(--hk-text);
+  font-size:1rem;
+  font-weight:650;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+.subscription-manager .subscription-plan-frequency {
+  grid-column:2;
+  grid-row:2;
+  color:var(--hk-muted);
+  font-size:.75rem;
+  line-height:1.4;
+}
+.subscription-manager .subscription-plan-amount {
+  grid-column:3;
+  grid-row:1/3;
+  text-align:right;
+  font-size:1.1875rem;
+  line-height:1.4;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.subscription-manager .subscription-plan-amount.positive {color:var(--hk-positive);}
+.subscription-manager .subscription-plan-amount.negative {color:var(--hk-negative);}
+.subscription-manager .subscription-plan-toggle > .hk-chevron {grid-column:4;grid-row:1/3;color:var(--hk-muted);}
+.subscription-manager .subscription-plan-toggle:focus-visible {outline:2px solid var(--hk-accent-ink);outline-offset:-3px;}
+.subscription-manager .subscription-plan-toggle:active {background:#ffffff12;}
+.subscription-manager .subscription-plan-details {margin:0 13px;padding:12px 0;border-top:1px solid var(--hk-line);}
+.subscription-manager .subscription-plan-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.subscription-manager .subscription-plan-facts > div {display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;}
+.subscription-manager .subscription-plan-facts span {display:flex;align-items:center;gap:6px;color:var(--hk-muted);font-size:.75rem;}
+.subscription-manager .subscription-plan-facts :is(time,strong) {color:var(--hk-text);font-size:.875rem;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.subscription-manager .subscription-plan-facts small {color:var(--hk-muted);font-size:.75rem;}
+.subscription-manager .subscription-plan-category {margin:12px 0 0;color:var(--hk-muted);font-size:.75rem;overflow-wrap:anywhere;}
+.subscription-manager .subscription-plan-actions {display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
+.subscription-manager .subscription-plan-actions {flex-wrap:wrap;}
+.subscription-expense-review fieldset {border:0; margin:0; padding:0; min-width:0;}
+.subscription-expense-review small, .subscription-reviewed-link {overflow-wrap:anywhere;}
+.subscription-reviewed-links {display:grid; gap:8px;}
+.subscription-reviewed-link {display:flex; align-items:center; justify-content:space-between; gap:10px; padding-block:8px; border-top:1px solid var(--glass-border,#ffffff26);}
+.subscription-reviewed-link small {display:block; color:var(--hk-muted);}
+@media (hover:hover) and (pointer:fine) {
+  .subscription-manager .subscription-plan-toggle:hover {background:#ffffff08;}
+}
+@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) {
+  .hk-app[data-wallpaper='image'] .subscription-manager .subscription-plan-card {
+    background:linear-gradient(110deg,
+      color-mix(in srgb,color-mix(in srgb,var(--finance-card-accent) 24%,var(--hk-base)) 82%,transparent),
+      color-mix(in srgb,var(--hk-base) 54%,transparent) 50%,
+      color-mix(in srgb,var(--hk-base) 79%,transparent));
+  }
+}
+@media (max-width:1000px) {
+  .subscription-manager .subscription-plan-list {grid-template-columns:minmax(0,1fr);}
+}
+@media (max-width:480px) {
+  .subscription-manager .subscription-plan-toggle {grid-template-columns:36px minmax(0,1fr) 16px;gap:4px 10px;padding:12px;}
+  .subscription-manager .subscription-plan-toggle > .finance-card-mark {width:36px;height:40px;}
+  .subscription-manager .subscription-plan-amount {grid-column:2;grid-row:3;text-align:left;font-size:1.0625rem;}
+  .subscription-manager .subscription-plan-toggle > .hk-chevron {grid-column:3;grid-row:1/4;}
+  .subscription-manager .subscription-plan-facts {grid-template-columns:minmax(0,1fr);gap:12px;}
+}
+/* Layout editor widths are independent from the window width. */
+@container subscription-manager (max-width:720px) {
+  .subscription-manager .subscription-plan-list {grid-template-columns:minmax(0,1fr);}
+}
+@container subscription-manager (max-width:420px) {
+  .subscription-manager .subscription-plan-toggle {grid-template-columns:36px minmax(0,1fr) 16px;gap:4px 10px;padding:12px;}
+  .subscription-manager .subscription-plan-toggle > .finance-card-mark {width:36px;height:40px;}
+  .subscription-manager .subscription-plan-amount {grid-column:2;grid-row:3;text-align:left;font-size:1.0625rem;white-space:normal;overflow-wrap:anywhere;}
+  .subscription-manager .subscription-plan-toggle > .hk-chevron {grid-column:3;grid-row:1/4;}
+  .subscription-manager .subscription-plan-facts {grid-template-columns:minmax(0,1fr);gap:12px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .subscription-manager .subscription-plan-toggle {transition:none;}
+}
+@media (prefers-contrast:more) {
+  .subscription-manager .subscription-plan-card {border-color:var(--finance-card-accent);}
+  .subscription-manager .subscription-plan-details {border-top-color:#ffffff80;}
+}

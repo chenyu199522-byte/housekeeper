@@ -1,0 +1,59 @@
+.ai-toolbar-action,.ai-primary-action,.ai-icon-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 15px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.055);color:inherit;font-size:14px;font-weight:600;line-height:1.4;transition:background-color 150ms,transform 150ms}
+.ai-toolbar-action:hover,.ai-icon-action:hover{background:rgba(255,255,255,.11)}
+.ai-toolbar-action:active,.ai-primary-action:active{transform:scale(.98)}
+.ai-primary-action{background:rgb(var(--color-primary));color:var(--ai-action-text,white);border-color:transparent}
+.ai-icon-action{padding:8px;flex-shrink:0}
+.ai-exchange-dialog button:disabled,.ai-toolbar-action:disabled{opacity:.55;cursor:wait}
+.ai-exchange-dialog{position:fixed;inset:0;margin:auto;width:min(800px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:0;border:1px solid rgba(150,166,190,.24);border-radius:24px;background:var(--material-solid,#131827);color:var(--material-text,#e8edf6);box-shadow:0 32px 100px #0008;overflow:auto}
+.ai-exchange-dialog::backdrop{background:rgba(4,8,18,.65)}
+.ai-exchange-header{display:flex;justify-content:space-between;gap:16px;padding:25px 26px 20px;border-bottom:1px solid rgba(150,166,190,.18)}
+.ai-exchange-header h2{font-size:21px;font-weight:700;margin:0 0 8px;letter-spacing:-.025em}
+.ai-exchange-header p,.ai-help{font-size:13px;line-height:1.7;opacity:.7}
+.ai-exchange-body{display:flex;flex-direction:column;gap:18px;padding:24px 26px;font-size:14px;line-height:1.7}
+.ai-exchange-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ai-exchange-summary{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid rgba(67,205,169,.25);border-radius:16px;background:rgba(67,205,169,.07)}
+.ai-exchange-summary>svg{color:#48d5b6}.ai-exchange-summary strong{font-size:17px}.ai-exchange-summary p{font-size:13px;opacity:.75}
+.ai-file-path{font-family:monospace;font-size:12px;overflow-wrap:anywhere;opacity:.65}
+.ai-exchange-status{display:flex;align-items:center;gap:8px;color:#78d9c2}.ai-exchange-error{color:#ff9aae;padding:12px 15px;border-radius:12px;background:#f43f5e12}
+.ai-entry-steps{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px;opacity:.7}
+.ai-entry-label{font-size:13px;font-weight:600;margin-bottom:-10px}
+.ai-exchange-dialog textarea{display:block;width:100%;min-height:180px;max-height:350px;padding:14px 16px;resize:vertical;border:1px solid rgba(150,166,190,.24);border-radius:14px;background:rgba(0,0,0,.15);color:inherit;font:13px/1.6 ui-monospace,Consolas,monospace}
+.ai-exchange-dialog :focus-visible{outline:2px solid rgb(var(--color-primary));outline-offset:3px}
+.ai-exchange-dialog details{border:1px solid rgba(150,166,190,.18);border-radius:12px;padding:11px 14px}
+.ai-exchange-dialog summary{cursor:pointer;font-size:13px;overflow-wrap:anywhere}.ai-exchange-dialog summary span{color:#7dd3fc;font-weight:600;margin-right:7px}
+.ai-exchange-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:12px/1.7 ui-monospace,Consolas,monospace;padding-top:12px}
+.ai-exchange-dialog h4{font-size:12px;opacity:.65;margin-top:12px}.ai-exchange-dialog ul{padding-left:20px;list-style:disc}
+.ai-entry-preview{display:flex;flex-direction:column;gap:10px}.ai-entry-preview h3{font-size:16px;font-weight:700}
+.ai-entry-values{display:grid;grid-template-columns:minmax(85px,30%) minmax(0,1fr);gap:8px 18px;padding:14px 0 4px;font-size:13px}.ai-entry-values dt{opacity:.65}.ai-entry-values dd{white-space:pre-wrap;overflow-wrap:anywhere}.ai-entry-values del{display:block;opacity:.45;margin-bottom:3px}
+.ai-last-entry{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid rgba(150,166,190,.18);padding-top:16px;font-size:12px;opacity:.8}
+.ai-entry-receipt h3{font-size:16px;font-weight:650}
+.ai-exchange-dialog .ai-entry-receipt ul{list-style:none;padding:0;max-height:340px;overflow:auto;margin-top:12px;border:1px solid rgba(150,166,190,.18);border-radius:14px}
+.ai-entry-receipt li{display:flex;align-items:center;gap:16px;padding:12px 14px;border-bottom:1px solid rgba(150,166,190,.12)}
+.ai-entry-receipt li:last-child{border-bottom:0}
+.ai-entry-receipt li>div{min-width:0;flex:1}
+.ai-entry-receipt strong,.ai-entry-receipt small{display:block;overflow-wrap:anywhere}
+.ai-entry-receipt small{opacity:.7;font-variant-numeric:tabular-nums}
+.ai-entry-receipt button{flex-shrink:0}
+@media(prefers-reduced-motion:reduce){.ai-toolbar-action,.ai-primary-action{transition:none}.ai-toolbar-action:active,.ai-primary-action:active{transform:none}}
+:root[data-material='light'] .ai-exchange-status{color:var(--material-positive)}
+:root[data-material='light'] .ai-exchange-error{color:var(--material-negative)}
+:root[data-material='light'] .ai-exchange-dialog summary span{color:var(--material-blue)}
+:root[data-material='light'] .ai-exchange-dialog textarea{background:rgba(255,255,255,.65)}
+:root[data-material='dark'] .ai-primary-action{--ai-action-text:#122536}
+
+.ai-exchange-dialog.hk-export{width:min(555px,calc(100vw - 28px));overflow-wrap:anywhere}
+.hk-export .ai-exchange-header{padding:18px 21px 14px;align-items:flex-start}
+.hk-export .ai-exchange-header h2{margin:0 0 4px;font-size:19px}
+.hk-export .ai-exchange-body{padding:17px 21px 20px;gap:14px}
+.hk-export .ai-exchange-actions{justify-content:flex-end}
+.hk-export-scope{display:grid;gap:0}
+.hk-export-scope>div{display:flex;gap:12px;align-items:flex-start;padding:12px 0}
+.hk-export-scope>div+div{border-top:1px solid color-mix(in srgb,currentColor 13%,transparent)}
+.hk-export-scope>div:first-child{padding-top:0}
+.hk-export-scope>div:last-child{padding-bottom:0}
+.hk-export-scope svg{flex:none;margin-top:3px;width:18px;height:18px;color:var(--hk-accent-ink,currentColor)}
+.hk-export-scope p,.hk-export-note{font-size:13px;line-height:1.6}
+.hk-export-scope p{margin-top:2px;opacity:.86}
+.hk-export-note{border-radius:10px;padding:9px 12px;background:color-mix(in srgb,#f3b959 10%,transparent)}
+.hk-export button:focus-visible{outline:2px solid var(--hk-accent-ink,currentColor);outline-offset:2px}
+.hk-export .ai-primary-action{color:var(--hk-on-accent)}

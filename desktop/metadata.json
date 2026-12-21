@@ -1,0 +1,7 @@
+{
+  "name": "Housekeeper",
+  "description": "Housekeeper by YU. An independent adaptation of KatanOS for personal records, work and finance.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

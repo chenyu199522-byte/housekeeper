@@ -1,0 +1,21 @@
+.hk-app .hk-section-heading {
+  display:inline-flex;align-items:center;gap:7px;justify-content:center;
+  max-inline-size:min(38vw,28rem);min-inline-size:0;min-block-size:28px;
+  padding:3px 10px;border-radius:9px;border:1px solid var(--hk-line);
+  background:var(--hk-field);color:var(--hk-text);
+  font-size:13px;font-weight:600;line-height:1.35;cursor:pointer;
+  -webkit-app-region:no-drag;
+}
+.hk-section-heading span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hk-section-heading svg{flex:none;color:var(--hk-accent-ink)}
+.hk-app .hk-section-heading:hover{background:var(--hk-raised)}
+.hk-app .hk-section-heading:focus-visible{outline:2px solid var(--hk-accent-ink);outline-offset:1px}
+.hk-sidebar-brand .hk-section-heading{max-inline-size:100%;min-height:40px;font-size:15px}
+@media(max-width:1279px){
+  .hk-window-bar .hk-section-heading{min-height:32px}
+  .hk-shell-workspace[data-fullscreen=true]>.hk-window-bar>.hk-section-heading{
+    position:absolute;inset-inline-start:50%;transform:translateX(-50%);
+    max-inline-size:calc(100% - 324px)
+  }
+}
+@media(forced-colors:active){.hk-app .hk-section-heading{color:ButtonText;border-color:ButtonText}}

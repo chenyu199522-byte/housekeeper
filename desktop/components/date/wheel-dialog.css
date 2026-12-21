@@ -1,0 +1,70 @@
+/* Native field dimensions and keyboard segments remain intact in compact toolbars. */
+input[data-hk-wheel]:enabled:not([readonly]) { cursor: pointer; }
+input[data-hk-wheel]:enabled:not([readonly])::-webkit-calendar-picker-indicator {
+  opacity: .7; pointer-events: none;
+}
+input[data-hk-wheel][aria-expanded="true"] { border-color: var(--hk-accent-ink); }
+.hk-wheel-dialog {
+  box-sizing: border-box; margin: auto; padding: 0;
+  width: min(24rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  border: 1px solid var(--hk-line); border-radius: 18px;
+  background: var(--hk-base); color: var(--hk-text);
+  box-shadow: 0 24px 68px #02091755; font: inherit; overscroll-behavior: contain;
+}
+.hk-wheel-dialog[open] { display: flex; flex-direction: column; }
+.hk-wheel-dialog[data-kind="datetime-local"] { width: min(36rem, calc(100vw - 24px)); }
+.hk-wheel-dialog:is([data-kind="hour"],[data-kind="month"]) { width: min(21rem, calc(100vw - 24px)); }
+.hk-wheel-dialog::backdrop { background: #030a1666; }
+.hk-wheel-dialog > header, .hk-wheel-dialog > footer {
+  display: flex; align-items: center; gap: 8px; padding: 12px 16px;
+}
+.hk-wheel-dialog > header { border-bottom: 1px solid var(--hk-line); }
+.hk-wheel-dialog > header > svg { flex: none; color: var(--hk-accent-ink); }
+.hk-wheel-dialog > header > strong { font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+.hk-wheel-dialog > header > button { flex: none; margin-inline-start:auto; padding-inline: 7px; color: var(--hk-muted); }
+.hk-wheel-dialog > footer { flex-wrap: wrap; border-top: 1px solid var(--hk-line); }
+.hk-wheel-dialog button {
+  display: inline-flex; justify-content:center; align-items:center;
+  min-height: 34px; padding: 6px 12px; border-radius: 9px;
+  border: 1px solid var(--hk-line); color: var(--hk-text); background: var(--hk-field);
+  cursor: pointer; font-weight: 580; font-size: .92rem;
+}
+.hk-wheel-dialog button:focus-visible { outline: 2px solid var(--hk-accent-ink); outline-offset: 2px; }
+.hk-wheel-dialog button.hk-wheel-cancel { margin-inline-start: auto; }
+.hk-wheel-dialog button.hk-wheel-quick {
+  border-color: transparent; background: transparent; color: var(--hk-accent-ink); padding-inline: 6px;
+}
+.hk-wheel-dialog button.hk-wheel-commit { color: var(--hk-base); background: var(--hk-accent-ink); }
+.hk-wheel-dialog button:disabled { opacity: .52; cursor: default; }
+.hk-wheel-dialog button:enabled:hover { border-color: var(--hk-accent-ink); filter: brightness(1.08); }
+.hk-wheel-body { padding: 12px 14px 16px; overflow-y: auto; overscroll-behavior: contain; }
+.hk-wheel-body > p { font-size: .9rem; text-align: center; margin: 6px 0 0; color: var(--hk-negative); }
+.hk-wheel-summary {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: .8em;
+  color: var(--hk-accent-ink); font-weight: 650; font-size: 1.15rem;
+  font-variant-numeric: tabular-nums; margin-bottom: 10px;
+}
+.hk-wheel-columns { display:flex; gap: 10px; align-items: center; }
+.hk-wheel-columns > * { min-width: 0; }
+.hk-wheel-dialog[data-kind="datetime-local"] .hk-time-wheel { width: 78%; }
+.hk-date-wheel[data-month-only] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.hk-date-wheel.hk-time-wheel { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.hk-date-wheel-column { overscroll-behavior-y: none; }
+.hk-date-wheel-option { scroll-snap-stop: always; }
+.hk-date-wheel-option[data-selected="true"] { color: var(--hk-accent-ink); }
+@media (max-width: 32rem) {
+  .hk-wheel-columns { flex-direction:column; }
+  .hk-wheel-dialog[data-kind="datetime-local"] .hk-time-wheel { width: 100%; }
+}
+@media (max-height: 34rem), (max-width: 32rem) {
+  .hk-wheel-dialog .hk-date-wheel { --hk-wheel-row: max(28px, 1.9rem); }
+  .hk-wheel-dialog > header, .hk-wheel-dialog > footer { padding: 8px 10px; gap: 4px; }
+  .hk-wheel-body { padding: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hk-wheel-dialog[open] { animation: hk-wheel-enter .16s ease-out; }
+  .hk-date-wheel-option { transition: color .12s ease, scale .12s ease; }
+  .hk-date-wheel-option:not([data-selected="true"]) { scale: .92; }
+  .hk-wheel-dialog button { transition: filter .12s ease, border-color .12s ease; }
+}
+@keyframes hk-wheel-enter { from { opacity: 0; translate: 0 5px; } }

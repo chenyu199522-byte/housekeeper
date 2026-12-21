@@ -1,0 +1,7 @@
+.hk-assets .cc-order .ah-heading .pv-edit{color:var(--aw-mint);padding:5px 11px;min-height:32px}
+.hk-assets .cc-order .cc-sort-cell{min-width:0;cursor:grab;border-radius:16px}
+.hk-assets .cc-order .cc-sort-cell:active{cursor:grabbing}
+.hk-assets .cc-order .cc-sort-cell>[inert]{pointer-events:none;user-select:none}
+.hk-assets .cc-order .cc-sort-cell[data-over=true] article,
+.hk-assets .cc-order .cc-sort-cell:focus-visible{outline:2px solid var(--aw-mint);outline-offset:3px}
+.hk-assets .cc-order .pv-move span{margin-right:auto;font-size:12px}

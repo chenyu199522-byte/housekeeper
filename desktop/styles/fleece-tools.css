@@ -1,0 +1,39 @@
+/* Keep the security curtain opaque in all appearance modes. */
+:root body dialog.hk-curtain[open],:root body dialog.hk-curtain::backdrop{background:#101827}
+:root body dialog.hk-curtain form{background:#151d2b;border:1px solid #2c3a50;color:#f2f5fc;box-shadow:0 24px 90px #02091655}
+:root body dialog.hk-curtain form input{border-color:#384863;background:#101827;color:#f2f5fc;border-radius:12px}
+:root body .hk-settings-window :is(.hk-protect-group,.hk-protect-choice,.hk-about-card,.art-preview,.hk-density-options button,.hk-backup-password){
+ border-color:var(--fl-line);background:var(--fl-soft);border-radius:14px}
+:root body .hk-settings-window :is(.hk-density-options,.theme-options,.wallpaper-options) button[aria-checked=true]{
+ border-color:var(--fl-mint);box-shadow:0 0 0 2px var(--fl-edge)}
+:root body .hk-settings-window .hk-about{--about-ink:var(--fl-mint);--about-card:var(--fl-soft)}
+:root body .hk-settings-window .art-action{border-color:var(--fl-edge);background:var(--fl-picked);color:var(--fl-mint)}
+:root body .hk-settings-window .hk-settings-body :is(.bg-white\/5,.bg-black\/20){background-color:var(--fl-soft);border-color:var(--fl-line)}
+:root body .hk-settings-window .hk-settings-rail nav button.bg-primary{background:var(--fl-picked);color:var(--fl-mint);border-color:var(--fl-edge)}
+:root body .hk-sidebar .hk-time-card{background:var(--fl-panel);border:1px solid var(--fl-line);color:var(--fl-text);border-radius:14px}
+:root body .hk-sidebar .hk-time-card :is(small,.hk-time-total){color:var(--fl-sub)}
+:root body .hk-sidebar .hk-time-card .hk-time-elapsed{color:var(--fl-text)}
+:root body .hk-sidebar .hk-time-card .hk-time-buttons button:not(:disabled){background:var(--fl-raised);border-color:var(--fl-line);color:var(--fl-text)}
+:root body .hk-sidebar .hk-time-card .hk-time-buttons button:not(:disabled):hover{background:var(--fl-picked);border-color:var(--fl-edge);color:var(--fl-mint)}
+:root body .hk-sidebar .hk-time-buttons button:not(:disabled) svg{color:var(--fl-mint)}
+:root body :is(.brief-view,.brief-settings) :is(.brief-row,.brief-section,.brief-foot){background:var(--fl-panel);border-color:var(--fl-line);color:var(--fl-text)}
+:root body .brief-view .brief-values{font-variant-numeric:tabular-nums;color:var(--fl-mint)}
+:root body :is(.hk-ai,.hk-agent.hk-ai){--ai-fill:#202c40;--ai-muted:#b2c1d8;--ai-line:#2c3a50;--ha-accent:#7de1c3;color:#f2f5fc;background:#101827;border-color:#2c3a50;border-radius:var(--fl-radius)}
+:root body .hk-ai :is(header,footer,.ha-bottom,.ha-options,.ha-review,.ha-receipt,.ha-welcome,.hk-ai-tabs){background:#151d2b;border-color:#2c3a50}
+:root body .hk-ai :is(.ha-input,.hk-ai-local,textarea){background:#101827;border-color:#2c3a50;color:#f2f5fc}
+:root body .hk-ai button.hk-ai-primary{color:#101827;background:#7de1c3;border-color:#7de1c3}
+:root body .hk-ai .ha-user{background:#193334;color:#d5fff0}
+:root body .hk-ai :is(.ha-assistant,.ha-raw,.hk-ai-answer){background:#202c40;color:#f2f5fc;border-color:#2c3a50}
+:root body .hk-ai :is(.ha-status,.ha-buttons) button:not(.hk-ai-primary){border-color:#35655f;color:#7de1c3}
+:root body .af-workspace .wallet-detail{
+ --panel:var(--fl-panel);--line:var(--fl-line);--ink:var(--fl-text);--dim:var(--fl-sub);--mint:var(--fl-mint);--blue:var(--fl-blue);
+ border-color:var(--fl-line);border-radius:var(--fl-radius);background:var(--fl-soft);color:var(--fl-text)}
+:root body .wallet-detail .wo{--wo-sub:var(--fl-sub);--wo-green:var(--fl-mint);--wo-edge:var(--fl-line);--wo-warn:var(--fl-gold)}
+:root body .wallet-detail :is(.tabs,.profile-pane,.open-section,.wo-panel,.wo-detail,.wo-list,.wallet-profile .profile-group){background:var(--fl-panel);border-color:var(--fl-line);border-radius:14px}
+:root body .wallet-detail :is(.tabs [aria-pressed=true],.wallet-return){color:var(--fl-mint);background:var(--fl-picked);box-shadow:inset 0 0 0 1px var(--fl-edge)}
+:root body .wallet-detail :is(.wo-merchant,.wo-title,.wo-terms,.rule-description){user-select:text;cursor:text}
+:root body .wallet-detail :is(.wo-rate,.rule-rate,.readout,.wallet-period,.figure){font-variant-numeric:tabular-nums}
+:root body .wallet-detail :is(.benefit-row,.cover-row,.rule-entry,.wo-line){border-color:var(--fl-line)}
+:root body :is(.cf-modal,.cf-inbox,.subscription-manager,.bank-review-panel,.finance-section-panel) :is(.cf-history,.cf-split-footer,.subscription-list-tools){border-color:var(--fl-line);color:var(--fl-text)}
+:root body .subscription-manager .finance-section-title svg{color:var(--fl-mint)}
+:root body .hk-settings-window nav button:focus-visible,:root body .hk-demo button:focus-visible{outline:2px solid var(--fl-mint);outline-offset:2px}

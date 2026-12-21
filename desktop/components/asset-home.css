@@ -1,0 +1,131 @@
+/* Desktop typography stays at the compact application scale, independent of monitor width. */
+.cf-workspace.af-workspace .af-toolbar h2{font-size:17px}
+.cf-workspace.af-workspace .af-toolbar :is(input,button,.af-period-range){font-size:13px}
+.cf-workspace.af-workspace .af-toolbar button{min-height:32px}
+.hk-assets{font:inherit;font-size:14px;line-height:1.45;color:var(--aw-text);font-variant-numeric:tabular-nums;min-width:0}
+.hk-assets :is(h2,h3,strong,b,small){line-height:1.4}
+.hk-assets h2{font-size:17px;font-weight:700}
+.hk-assets h3{font-size:15px;font-weight:650}
+.hk-assets :is(small,time,p){font-size:12.5px;color:var(--aw-sub)}
+.hk-assets p{padding:12px 0}
+.hk-assets :is(button,select,input){font:inherit;font-size:13px;cursor:pointer;color:inherit;max-width:100%;min-width:0}
+.hk-assets :is(input,select),.hk-assets :is(.ah-tools,.ah-top,header)>button,.hk-assets.ah-top>button,.hk-assets .ah-full{
+ display:inline-flex;align-items:center;gap:6px;min-height:36px;border-radius:9px;padding:6px 11px;background:var(--aw-soft);border:1px solid var(--aw-line);font-weight:550}
+.hk-assets input{cursor:text;font-weight:400}
+.hk-assets label{position:relative}
+.hk-assets label>svg{position:absolute;left:11px;top:10px;color:var(--aw-sub)}
+.hk-assets label input{padding-left:33px;width:clamp(155px,11cqi,228px)}
+.hk-assets button:hover{filter:brightness(1.12)}
+.hk-assets button:focus-visible{outline:2px solid var(--aw-mint);outline-offset:-2px}
+.hk-assets svg:not(.fo-wallet-picture){width:15px;height:15px;flex:none}
+.hk-assets :is(header,.ah-tools,.ah-top),.hk-assets.ah-top,.hk-assets footer{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.hk-assets i{flex:1}
+.hk-assets .ah-top,.hk-assets.ah-top{padding-bottom:12px;border-bottom:1px solid var(--aw-line);margin-bottom:13px}
+.hk-assets button.ah-main{background:var(--aw-mint);color:#0b2023;border-color:transparent}
+.hk-assets button.ah-light{border:0;background:transparent;color:var(--aw-sub);padding-inline:6px}
+.hk-assets .ah-switch{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--aw-text) 4%,#08111f);color:#bac8de}
+.hk-assets .ah-switch button{display:inline-flex;align-items:center;gap:6px;font-weight:550;min-height:31px;padding:4px 11px;border-radius:7px}
+.hk-assets .ah-switch button small{color:inherit;opacity:.85}
+.hk-assets [aria-pressed=true]:not(.ah-light){background:var(--aw-selected);color:var(--aw-mint)}
+.hk-assets .ah-tools>.ah-switch:first-child button[aria-pressed=true]{background:#2c3c54;color:#fff}
+.hk-assets .ah-panel{padding:17px 19px;border:1px solid var(--aw-line);border-radius:18px;background:transparent;min-width:0}
+.hk-assets :is(.ah-panel+.ah-panel,.ah-full,footer){margin-top:15px}
+.hk-assets .ah-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:16px 4px;background:transparent;margin-bottom:15px}
+.hk-assets .ah-stats>*{display:block;text-align:left;font-size:14px;font-weight:600;padding:0 clamp(14px,1.2cqi,24px);border-right:1px solid var(--aw-line)}
+.hk-assets .ah-stats>:last-child{border:none}
+.hk-assets .ah-stats svg{display:inline;margin-right:8px;vertical-align:-2px}
+.hk-assets .ah-stats strong{display:block;font-size:21px;margin:4px 0}
+.hk-assets .ah-stats small{font-weight:400}
+.hk-assets .ah-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(308px,18.2%,400px);gap:16px;align-items:start}
+.hk-assets .ah-board{container:ahcards/inline-size}
+.hk-assets .ah-heading{margin:20px 0 12px}
+.hk-assets .ah-heading i{height:1px;background:var(--aw-line);margin-left:7px}
+.hk-assets .ah-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.hk-assets .ah-grid.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.hk-assets .ah-credit{container:ahcredit/inline-size;position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--light) 27%,#151c2c);border-radius:16px;color:#eff3fc;background:radial-gradient(ellipse 70% 90% at 87% 9%,color-mix(in srgb,var(--light) 23%,transparent),transparent),linear-gradient(135deg,color-mix(in srgb,var(--ground) 72%,#0e1623),#111925 90%)}
+.hk-assets .ah-credit:after{content:'';position:absolute;inset:0 0 40% 32%;background:repeating-radial-gradient(ellipse 89% 180% at 110% -20%,transparent 0 10px,var(--light) 11px,transparent 12px 19px);opacity:.105;mask-image:linear-gradient(110deg,transparent,#000);pointer-events:none}
+.hk-assets .ah-credit button{width:100%;text-align:left}
+.hk-assets .ah-credit :is(.ah-name,.ah-pair,.ah-name>b,.ah-name>small){display:block}
+.hk-assets .ah-upper{display:flex;flex-direction:column;height:179px;padding:0 18px}
+.hk-assets .ah-name{width:100%;padding:15px calc(34cqi + 10px) 0 0}
+.hk-assets .ah-name>b{font-size:16px}
+.hk-assets :is(.ah-name>b,.ah-name>small,.s-name b,.d8-hold,.ah-perk b,.ah-perk small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hk-assets .ah-name small{font-size:12px;color:#bfcde2;margin-top:2px}
+.hk-assets .ah-face{position:absolute;top:18px;right:18px;width:clamp(90px,34cqi,150px);aspect-ratio:1.588;border-radius:7.2%/11%;box-shadow:0 12px 24px #05091460,0 3px 5px #05091450,0 0 0 1px #ffffff26;z-index:1;overflow:hidden}
+.hk-assets :is(.ah-face,.s-card) :is(.rv-face,.wallet-art,.wallet-art.is-mini,img,canvas){width:100%;max-width:none;height:100%;display:block;border-radius:inherit;box-shadow:none;object-fit:cover}
+.hk-assets .s-card{aspect-ratio:1.58}
+.hk-assets .ah-pair{width:100%;margin:auto 0}
+.hk-assets .ah-pair>span{display:grid;grid-template-columns:70px 1fr;align-items:center;min-height:26px;color:#bfccde}
+.hk-assets .ah-pair strong{font-size:19px}
+.hk-assets .ah-pair b{font-size:16px}
+.hk-assets .ah-bill,.hk-assets .ah-perk{display:flex;align-items:center;gap:7px;min-height:42px;width:100%;border-top:1px solid #ffffff19;font-weight:550;color:#c2cee1}
+.hk-assets .ah-perk{min-height:50px;background:#080e193d;padding:0 18px;color:var(--light)}
+.hk-assets .ah-perk b{font-size:15px}
+.hk-assets .ah-perk small{color:#88e2cd}
+.hk-assets .ah-art .ah-name{isolation:isolate;position:relative;overflow:hidden;padding:15px 30% 0 18px;width:calc(100% + 36px);margin:0 -18px;height:72px;background:var(--ground);text-shadow:0 1px 6px #040915}
+.hk-assets .ah-art .ah-face{z-index:-1;width:76%;height:100%;right:0;top:0;border-radius:0;mask-image:linear-gradient(90deg,transparent 9%,#0002 29%,black 78%)}
+.hk-assets .ah-art .ah-pair{display:flex;align-items:center;justify-content:space-between}
+.hk-assets .ah-art .ah-pair>span{display:flex;flex-direction:column;align-items:start;gap:2px}
+.hk-assets .ah-art .ah-pair>span:last-child{align-items:end}
+.hk-assets .ah-art .ah-pair b{font-size:18px}
+.hk-assets .ah-art:after{display:none}
+.hk-assets .ah-side,.hk-assets .ah-post,.hk-assets .ah-entry,.hk-assets .ah-journal aside button{display:grid;align-items:center;text-align:left;width:100%;gap:12px;padding:15px 0;border-bottom:1px solid var(--aw-line);font-size:14px;overflow-wrap:anywhere}
+.hk-assets .ah-side{grid-template-columns:56px 1fr auto;min-height:75px;font-weight:600}
+.hk-assets :is(.ah-side,.ah-journal,.ah-entry,.ah-tickets) span>small{display:block;margin-top:3px;font-weight:400}
+.hk-assets .ah-side>.wallet-art,.hk-assets .ah-side>.rv-face,.hk-assets .ah-journal aside .rv-face{width:54px;height:34px}
+.hk-assets .ah-side:last-child{border:0}
+.hk-assets .ah-side:hover,.hk-assets .ah-entry:hover{background:var(--aw-soft)}
+.hk-assets .ah-full{width:100%;justify-content:space-between}
+.hk-assets .ah-dossier header>:is(.wallet-art,.rv-face){width:112px;height:70px}
+.hk-assets .ah-dossier .ah-stats{margin-top:14px;border-radius:12px}
+.hk-assets .ah-post{grid-template-columns:100px 1fr auto}
+.hk-assets.ah-journal{display:grid;grid-template-columns:275px minmax(0,1fr);align-items:start;gap:16px}
+.hk-assets.ah-journal>.ah-panel{margin:0}
+.hk-assets .ah-journal aside button,.hk-assets.ah-journal aside button{display:flex;font-weight:600;padding:10px;border-radius:9px;margin:3px 0;border-bottom:0}
+.hk-assets.ah-journal aside .rv-face{width:57px;height:36px}
+.hk-assets.ah-journal aside button small{display:block}
+.hk-assets.ah-journal header{margin-bottom:12px}
+.hk-assets .ah-entry{grid-template-columns:95px 2fr 1.1fr 85px 65px minmax(15%,auto)}
+.hk-assets .ah-entry b:last-child{text-align:right}
+.hk-assets .ah-red{color:#ff7281}
+.hk-assets .ah-yellow{color:#ffcf5a}
+.hk-assets .ah-mint{color:var(--aw-mint)}
+@container rewards (max-width:1330px){.hk-assets .ah-layout{grid-template-columns:1fr}.hk-assets .ah-layout>aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:13px;align-items:start}.hk-assets .ah-layout>aside>*{margin:0}}
+@container rewards (max-width:1020px){.hk-assets.ah-journal{grid-template-columns:1fr}.hk-assets.ah-journal aside{display:flex;overflow:auto}.hk-assets.ah-journal aside button{min-width:174px}.hk-assets .ah-entry{grid-template-columns:90px 2fr 1fr}}
+@container rewards (max-width:735px){.hk-assets .ah-stats{grid-template-columns:1fr 1fr;row-gap:14px}.hk-assets .ah-panel{padding:12px}.hk-assets .ah-entry{grid-template-columns:repeat(2,minmax(0,1fr))}.hk-assets .ah-tools{gap:5px}}
+@container ahcards (max-width:1590px){.hk-assets .ah-grid.five{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container ahcards (max-width:1285px){.hk-assets .ah-grid,.hk-assets .ah-grid.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container ahcards (max-width:956px){.hk-assets .ah-grid,.hk-assets .ah-grid.five{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container ahcards (max-width:625px){.hk-assets .ah-grid,.hk-assets .ah-grid.five{grid-template-columns:1fr}}
+@container ahcredit (max-width:355px){
+ .hk-assets .ah-face{width:29cqi;top:19px;right:13px}
+ .hk-assets .ah-name{padding-right:29cqi}
+ .hk-assets .ah-pair strong{font-size:17px}
+ .hk-assets .ah-pair>span{grid-template-columns:60px auto}
+ .hk-assets .ah-upper,.hk-assets .ah-perk{padding-inline:13px}
+ .hk-assets .ah-art .ah-name{margin:0 -13px;width:calc(100% + 26px)}
+}
+@media(prefers-reduced-motion:no-preference){.hk-assets .ah-float .ah-face{transition:transform .18s ease}.hk-assets .ah-float .ah-upper:hover .ah-face{transform:translateY(-3px)}}
+
+
+.hk-assets .ah-side .ah-sample{width:54px;border-radius:4px}
+.hk-assets .ah-dossier .ah-sample{width:112px;border-radius:7px}
+.hk-assets.ah-journal aside button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;font-size:14px}
+.hk-assets.ah-journal aside button span{overflow-wrap:anywhere}
+.hk-assets.ah-journal aside button small{margin-top:3px;font-weight:400}
+.af-rewards .rd-root .rd-cards[data-columns]{grid-template-columns:repeat(auto-fill,minmax(min(100%,298px),1fr));grid-auto-rows:auto;gap:14px;align-content:start}
+.af-rewards .rd-root .rd-cards[data-columns] .rd-account{font-size:14px;padding:16px;min-height:308px}
+.af-rewards .rd-root .rd-cards[data-columns] .rd-pair .rd-balance{font-size:22px}
+.af-rewards .rd-root .rd-cards[data-columns] .rd-name .rv-face{max-width:78px}
+.af-rewards .rd-root .rd-cards[data-columns] .rd-actions{font-size:13px;margin-top:auto;padding-top:23px}
+.af-rewards .rd-root .rd-cards[data-columns] .rd-name b{font-size:16px}
+.af-rewards .rd-root .rd-cards[data-columns] .rd-three b{font-size:15px}
+.af-rewards .rd-root .rd-cards[data-columns] .rd-account small{font-size:12px}
+.hk-assets .ah-journal aside .rv-face{flex:none}
+
+
+
+.hk-assets .ah-side>span{min-width:0}
+.hk-assets .ah-side small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hk-assets.ah-journal aside button .rv-face{flex:none}
+@container rewards (max-width:765px){.hk-assets .ah-stats strong{font-size:17px;overflow-wrap:anywhere}}

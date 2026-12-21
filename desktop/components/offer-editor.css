@@ -1,0 +1,74 @@
+.ub-modal:has(.oe-form){background:#121722;border-color:#303948;color:#eff3fb;color-scheme:dark;padding:0 22px}
+.ub-modal:has(.oe-form)>header{position:sticky;top:0;z-index:2;padding:19px 0 15px;background:#121722;margin:0}
+.oe-form fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;margin:0;border:0;padding:2px 1px 16px}
+.oe-form .oe-full{grid-column:1/-1}
+.oe-form label{min-width:0;display:flex;flex-direction:column;gap:6px;color:#c8d2e3;font-size:14px;text-align:left}
+.oe-form label>span,.oe-form label.oe-agree{display:flex;align-items:center;gap:9px;flex-direction:row}
+.oe-form label :is(input,select,textarea):not([type=checkbox]){font:inherit;color:#f1f5fc;background:#1b2230;border:1px solid #354054;border-radius:10px;padding:10px 12px;min-height:42px;width:100%;min-width:0;resize:vertical}
+.oe-form :is(input,button,select,textarea):focus-visible{outline:2px solid #7be0bf;outline-offset:2px}
+.oe-form .oe-note,.oe-form .oe-tip,.oe-form [role=alert]{font-size:14px;line-height:1.65;color:#b7c6db;overflow-wrap:anywhere}
+.oe-form .oe-tip,.oe-form [role=alert]{background:#1b2631;padding:11px 16px;border-radius:10px;color:#e5edfa}
+.oe-form [role=alert]{color:#ffa4b4;background:#36212d}
+.oe-actions{display:flex;gap:12px;justify-content:flex-end;position:sticky;bottom:0;background:#121722;padding:15px 0 19px}
+.oe-actions button,.oe-link{font-size:15px;border-radius:10px;padding:10px 19px;background:#232b39;color:#e2e9f7;border:0;cursor:pointer}
+.oe-actions button[type=submit]{background:#7bdfbd;color:#102a20;font-weight:650}
+.oe-actions button:disabled{opacity:.6}
+.oe-form .oe-list>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #293240;color:#e0e9fc;font-size:15px;overflow-wrap:anywhere}
+.oe-list b{flex:none;color:#90e0ca;font-size:14px}
+@media (max-width:510px){.oe-form fieldset{grid-template-columns:minmax(0,1fr)}}
+.wallet-detail .wallet-links{display:flex;flex-wrap:wrap;gap:9px}
+.wallet-detail .offers-go{color:var(--mint);background:#263e38}
+.wallet-detail .offer-feedback{padding:10px 16px;background:#20382f;color:#8be6c6;border-radius:10px;margin-bottom:10px}
+.wallet-detail .value-strip{grid-template-columns:1.14fr .95fr 1.2fr 1fr}
+.wallet-detail .value-cell strong{font-size:clamp(18px,1.45cqw,25px);overflow-wrap:anywhere}
+.wallet-detail .value-cell [data-amount=progress][data-net=gap]{color:#f1c182}
+@container openview (max-width:810px){
+ .wallet-detail .hero .value-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0}
+ .wallet-detail .hero .value-strip .value-cell{grid-column:auto;display:flex;align-items:flex-start;gap:4px;padding:0 10px}
+ .wallet-detail .hero .value-strip .value-cell:nth-child(odd){border:0;padding-left:0}
+ .wallet-detail .hero .value-strip .value-cell:nth-child(even){border-left:1px solid var(--line)}
+ .wallet-detail .hero .value-strip .value-cell strong{font-size:18px}
+}
+@container openview (max-width:410px){.wallet-detail .tabs svg{display:none}.wallet-detail .tabs button{font-size:13px}}
+
+/* Keep form controls entirely inside the area between title and footer at high DPI. */
+.ub-modal:has(.oe-form){display:flex;flex-direction:column;overflow:hidden}
+.ub-modal:has(.oe-form)>header,.oe-actions{position:static;flex:none}
+.oe-form{min-height:0;display:flex;flex-direction:column}
+.oe-form .oe-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px;scroll-padding:16px;scrollbar-width:thin}
+.oe-form [role=alert]{flex:none}
+@media(max-height:600px){
+ .ub-modal:has(.oe-form)>header{padding:10px 0}
+ .oe-actions{padding:8px 0 11px}
+ .oe-form fieldset{gap:10px 14px}
+}
+
+/* Keep card matching alongside the import action, even for hundreds of rows. */
+.oe-actions:has(.oe-agree){flex-wrap:wrap;align-items:center;border-top:1px solid #303948}
+.oe-actions .oe-agree{margin-right:auto;min-height:36px;cursor:pointer}
+.oe-agree input{height:18px;width:18px;accent-color:#7bdfbd}
+.oe-form:has(.oe-agree) .oe-link{scroll-margin-block-end:100px}
+@media (max-width:610px){.oe-actions .oe-agree{flex-basis:100%}}
+
+.oe-form .oe-list small{display:block;font-size:13px;line-height:1.5;color:#bac9dd;margin-top:4px}
+
+.oe-form .oe-translate{background:#1a2431;border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.55}
+.oe-form .oe-translate>div{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.oe-form .oe-translate p{font-size:13px;color:#bdd0e2;margin:5px 0 0;overflow-wrap:anywhere}
+.oe-form .oe-translate .oe-link{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;color:#97eed4;background:#243d3d;font-size:14px}
+.oe-form .oe-list .oe-zh{color:#e2ebfc;margin-top:7px}
+
+.oe-form .oe-list .oe-raw{font-size:13px;line-height:1.55;color:#afc2da;margin-top:5px}
+.oe-form .oe-raw p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
+
+.oe-form .oe-auto{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin:10px 0 6px}
+.oe-form .oe-auto select{width:auto;max-width:100%;flex:none}
+.oe-form .oe-actions .oe-agree{min-width:0;max-width:50%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.oe-form .oe-tip small{display:block;font-size:13px;line-height:1.5}
+
+.oe-form .oe-list :is(.oe-raw p,.oe-zh),.oe-form .oe-list>div>div{user-select:text;overflow-wrap:anywhere;font-size:17px;line-height:1.6}
+.oe-form .oe-list .oe-raw{margin:9px 0;color:#b5c6dc}
+.oe-form .oe-list .oe-raw p{color:#eef4ff;white-space:pre-wrap}
+
+.oe-form .oe-estimate{font-size:18px;font-weight:600;line-height:1.5;color:#98ebd2;overflow-wrap:anywhere}
+.oe-form:has([name=usedOn]) :is(label,.oe-tip){font-size:16px}

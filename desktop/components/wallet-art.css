@@ -1,0 +1,3 @@
+.wallet-art{display:flex;align-items:center;justify-content:center;position:relative;width:144px;max-width:100%;aspect-ratio:1.578;flex:none;overflow:hidden;border-radius:9%;object-fit:contain}
+.wallet-art.is-mini{width:100%;height:100%}
+.wallet-art canvas,.wallet-art img{width:100%;height:100%;object-fit:contain}

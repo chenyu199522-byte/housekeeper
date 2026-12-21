@@ -1,0 +1,46 @@
+html[data-hk-locked] body>:not(dialog.hk-curtain),html[data-hk-locked] dialog:not(.hk-curtain){visibility:hidden!important;pointer-events:none!important}
+html[data-hk-locked] dialog:not(.hk-curtain)::backdrop{background:transparent}
+.hk-curtain[open]{margin:0;padding:0;background:#101117;color:#f8f8fa;border:0;box-sizing:border-box;inset:0;max-height:none;max-width:none;width:100%;height:100%;display:grid;grid-template-rows:46px 1fr;place-items:center;overflow:auto}
+.hk-curtain::backdrop{background:#101117}
+.hk-curtain header{display:flex;align-items:center;width:100%;align-self:start;padding:6px 12px;-webkit-app-region:drag;font-weight:600}
+.hk-curtain header span{flex:1}
+.hk-curtain header button{padding:10px;-webkit-app-region:no-drag}
+.hk-curtain form{display:grid;justify-items:stretch;gap:14px;text-align:center;width:min(390px,90vw);padding:26px;background:#1a1b24;border:1px solid #ffffff18;border-radius:22px;margin-bottom:40px}
+.hk-curtain form>svg{margin:auto;color:var(--hk-accent,#df3170)}
+.hk-protection{font-size:14px;color:#f7f7fb;line-height:1.55}
+.hk-protection h1,.hk-protection h2{font-size:24px;font-weight:700;line-height:1.25}
+.hk-protection p,.hk-protection small{display:block;color:#c1c5d3;font-size:13px;line-height:1.6}
+.hk-protection p[role=alert]{color:#ffadb0}
+.hk-protection legend,.hk-protection h3{padding:20px 0 9px;font-size:17px;font-weight:650}
+.hk-protection fieldset{min-width:0}
+.hk-protection button{display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:#31313e;color:#fff;font-size:14px;font-weight:600}
+.hk-protection>button{margin:12px 0 24px}
+.hk-protection button:disabled{opacity:.48}
+.hk-protection button:hover:not(:disabled){filter:brightness(1.15)}
+.hk-protection button.hk-protect-primary{background:#bf1e5b;color:#fff}
+.hk-protection .hk-protect-choice,.hk-protect-group{display:flex;align-items:center;gap:13px;margin:0 0 9px;border:1px solid #ffffff18;background:#1a1c26;border-radius:15px;padding:14px 16px}
+.hk-protect-choice:has(input:checked){border-color:var(--hk-accent,#dd3073);background:#24232f}
+.hk-protect-choice span{flex:1}
+.hk-protect-group{align-items:stretch;flex-direction:column}
+.hk-protect-group label,.hk-protect-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hk-protect-actions{margin-top:16px}
+.hk-protect-row{justify-content:space-between}
+.hk-protection input[type=radio],.hk-protection input[type=checkbox]{accent-color:var(--hk-accent,#dd3073);width:17px;height:17px}
+.hk-protection :is(input[type=password],input[type=number],select){background:#10121a;color:#fff;border:1px solid #ffffff30;padding:10px 12px;border-radius:10px;min-width:0;max-width:100%;font-size:15px}
+.hk-protect-group :is(input[type=password],input[type=number],select){width:min(100%,240px)}
+.hk-protection :focus-visible{outline:2px solid #aad9ff;outline-offset:3px}
+@media(max-height:520px){.hk-curtain form{margin:8px;gap:10px;padding:18px}}
+.hk-backup-password{margin:auto;padding:24px;border-radius:18px;background:#191c27;width:min(410px,94vw);border:1px solid #ffffff25}
+.hk-backup-password::backdrop{background:#000a}
+.hk-backup-password p{margin:12px 0}
+.hk-backup-password input{width:100%}
+
+/* Settings inherit the active theme. Standalone unlock windows stay opaque. */
+.hk-settings-body .hk-protection {color:var(--hk-text)}
+.hk-settings-body .hk-protection :is(p,small) {color:var(--hk-muted)}
+.hk-settings-body .hk-protection p[role=alert] {color:var(--material-negative,var(--hk-text))}
+.hk-settings-body .hk-protection :is(.hk-protect-choice,.hk-protect-group) {background:var(--hk-raised);border-color:var(--hk-line)}
+.hk-settings-body .hk-protect-choice:has(input:checked) {background:color-mix(in srgb,var(--hk-accent) 9%,var(--hk-raised));border-color:var(--hk-accent)}
+.hk-settings-body .hk-protection :is(input[type=password],input[type=number],select) {background:var(--hk-field);color:var(--hk-text);border-color:var(--hk-line)}
+.hk-settings-body .hk-protection :focus-visible {outline-color:var(--hk-accent-ink)}
+

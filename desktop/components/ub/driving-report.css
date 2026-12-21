@@ -1,0 +1,287 @@
+/* UB archive only: shared edges, restrained surfaces and a real, interactive calendar. */
+.ua-driving-dashboard {
+  grid-template-columns: minmax(560px, 1fr) minmax(0, 1.25fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.ua-driving-dashboard > .ua-card {
+  width: auto;
+  justify-self: stretch;
+  padding: 20px;
+  border-radius: 18px;
+}
+.ua-driving-dashboard .ua-card > header { min-height: 38px; margin-bottom: 12px; }
+.ub-page .ua-driving-dashboard .ua-card h2 { font-size: 20px; letter-spacing: -.025em; }
+.ua-driving-dashboard .ua-overview > header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #88adca26;
+}
+.ua-driving-dashboard .ua-detail-date { color: #aac4d8; }
+.ua-driving-dashboard .ua-month { min-width: 0; container-type: inline-size; }
+.ua-driving-dashboard .ua-calendar-count { margin: 12px 0 0; }
+.ua-driving-dashboard .ua-calendar { margin-top: 18px; }
+.ua-driving-dashboard .ua-calendar-scroll { overflow-x:auto; padding:3px; margin:-3px; }
+.ua-driving-dashboard .ua-calendar-scroll:focus-visible { outline:2px solid rgb(var(--color-primary)); outline-offset:2px; border-radius:10px; }
+.ua-driving-dashboard .ua-calendar { font-size:18px; grid-template-columns:repeat(7,minmax(max(64px,calc(var(--calendar-ch,4) * 1ch + 20px)),1fr)); }
+.ua-driving-dashboard .ua-calendar-legend { margin-top: 12px; }
+.ua-calendar-income {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--material-line, #829bc228);
+}
+.ua-calendar-income-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  color: var(--hk-muted);
+  font-size: var(--ve-font-auxiliary, 12px);
+}
+.ua-calendar-income-heading small { font-size: .85em; }
+.ua-calendar-income-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  color: var(--hk-positive);
+  text-align: center;
+}
+.ua-calendar-income-values > div { min-width: 0; }
+.ua-calendar-income-values dt { font-size: var(--ve-font-auxiliary, 12px); color: var(--hk-muted); line-height: 1.5; }
+.ua-calendar-income-values dt small { display: block; font-size: .85em; }
+.ua-calendar-income-values dd {
+  margin: 6px 0 0;
+  font-size: var(--ve-font-value, 21px);
+  font-weight: 650;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ua-calendar-income-values dt { min-height: 3em; }
+.ua-driving-dashboard .ua-net-negative { color: var(--hk-negative); }
+@container (max-width: 400px) {
+  .ua-calendar-income-values { grid-template-columns: 1fr; gap: 10px; }
+  .ua-calendar-income-values > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .ua-calendar-income-values dt { min-height: 0; text-align: left; }
+  .ua-calendar-income-values dd { margin: 0; text-align: right; }
+}
+/* Match finance cards while keeping a real seven-column calendar. Empty slots
+   share the same row track, so partial weeks cannot stretch the first row. */
+.ub-archive-page .ua-calendar { gap: 8px; grid-template-rows: 28px; grid-auto-rows: 80px; align-items: stretch; }
+.ub-archive-page .ua-calendar .weekday { align-self: center; padding: 0; }
+.ub-archive-page .ua-calendar .ub-calendar-space { aspect-ratio: auto; height: 100%; min-height: 0; }
+.ub-archive-page .ua-month .ua-calendar .ub-day {
+  --day-accent: #8393a8;
+  width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; padding: 10px 11px;
+  border-radius: 12px; border: 1px solid #9aabc21f;
+  background: transparent;
+  box-shadow: none; color: #aab8ca;
+}
+/* Color stays on date badges and edges; the cell reveals the calendar glass. */
+.ub-archive-page .ua-month .ub-day[data-income-band] {
+  --day-accent: hsl(var(--day-hue) 78% 72%);
+  border-color: hsl(var(--day-hue) 58% 65% / .25);
+  box-shadow: inset 0 2px 0 hsl(var(--day-hue) 62% 52% / .65);
+}
+.ub-archive-page .ua-calendar .ua-date-badge {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:24px; height:24px; padding:0 4px; border-radius:7px;
+  background:#ffffff08; color:#fff; font-size:12px; font-weight:600; line-height:1;
+}
+.ub-archive-page .ua-month .ub-day[data-income-band] .ua-date-badge {
+  background:linear-gradient(135deg,hsl(var(--day-hue) 66% 44%),hsl(var(--day-hue) 60% 31%));
+  box-shadow:inset 0 1px 0 #ffffff24;
+}
+.ub-archive-page .ua-calendar .ub-day.selected { outline:2px solid #b1b9dd; outline-offset:0; border-color:transparent; }
+.ub-archive-page .ua-calendar .ub-day:focus-visible { outline:2px solid #d2caff; outline-offset:2px; }
+.ub-archive-page .ua-calendar .ub-calendar-date { color:#fff; font-variant-numeric:tabular-nums; }
+.ub-archive-page .ua-calendar .ub-day strong { color: #d2dbe7; align-self: stretch; text-align: center; }
+.ub-archive-page .ua-calendar .ub-day[data-net-tone=profit] strong { color: #54e1c1; }
+.ub-archive-page .ua-calendar .ub-day[data-net-tone=loss] strong { color: #ff8796; }
+.ub-archive-page .ua-calendar .ub-day strong.ua-unrecorded { color: #98a8bc; }
+.ub-archive-page .ua-calendar .ua-day-holiday {
+  display: block;
+  flex: 0 0 10px;
+  min-height: 10px;
+  line-height: 10px !important;
+  font-size: 10px !important;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--material-gold, #c9b98e);
+  align-self: stretch;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ub-archive-page .ua-calendar .ua-crown { color: #f4ca61; filter: drop-shadow(0 1px 1px #0009); }
+.ua-driving-dashboard .ua-calendar-legend .gain { background: #54e1c1; }
+.ua-driving-dashboard .ua-calendar-legend .loss { background: #ff8796; }
+.ua-driving-dashboard .ua-calendar-legend .ua-crown { color: #f4ca61; }
+.ub-archive-page .ua-calendar .ub-calendar-date > svg,
+.ub-archive-page .ua-calendar .ub-calendar-date > small { top:10px; right:11px; }
+.ve-host[data-page="ub.archive"] .ve-surface .ua-calendar .ub-day strong { font-size:clamp(14px,2.5cqi,18px)!important; font-weight:650; font-variant-numeric:tabular-nums; }
+/* Equal rows use the available panel height; color belongs to the readings, not surfaces. */
+.ua-driving-dashboard .ua-overview-scroll { display: flex; }
+.ua-driving-dashboard .ua-aligned-table { display: flex; flex-direction: column; flex: 1; }
+.ua-driving-dashboard .ua-operation-rows { flex: 1; grid-auto-rows: 1fr; }
+.ua-driving-dashboard .ua-operation-row {
+  background: transparent;
+  border-color: #829bc228;
+  box-shadow: none;
+}
+.ua-driving-dashboard .ua-operation-row h3 { color: inherit; }
+.ua-driving-dashboard .ua-row-green { color: var(--hk-positive); }
+.ua-driving-dashboard .ua-row-red { color: var(--hk-negative); }
+.ua-driving-dashboard .ua-row-purple,
+.ua-driving-dashboard .ua-row-purple .ua-period-total strong { color: var(--hk-text); }
+.ua-driving-dashboard .ua-row-blue { color: var(--hk-blue); }
+/* Shared metric tracks with open, fading dividers: each reading has a place
+   without introducing a card, fill or closed border around every value. */
+.ua-driving-dashboard .ua-overview { container-type: inline-size; }
+.ua-driving-dashboard .ua-aligned-table {
+  --ua-columns: repeat(3,minmax(max-content,1fr)) minmax(max-content,1.2fr) minmax(max-content,1fr) minmax(max-content,1.65fr);
+  display: grid; grid-template-columns: var(--ua-columns); grid-template-rows: auto 1fr;
+  column-gap: 8px; width: 100%; min-width: min-content; flex: 1 0 auto;
+}
+.ua-driving-dashboard .ua-column-head,
+.ua-driving-dashboard .ua-operation-rows,
+.ua-driving-dashboard .ua-operation-row { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 8px; }
+/* Saved free-layout rows are absolute grid children, where subgrid cannot
+   inherit tracks. Keep their original frames and use the same track recipe. */
+.ve-surface[data-ve-custom-operations] .ua-driving-dashboard .ua-operation-row { grid-template-columns: var(--ua-columns); }
+.ua-driving-dashboard .ua-column-head > span:first-child { grid-column: 1 / 6; }
+.ua-driving-dashboard .ua-column-head > span:last-child { grid-column: 6; }
+.ua-driving-dashboard .ua-operation-row {
+  --ua-columns: inherit;
+  grid-template-rows: auto 1fr;
+  row-gap: 12px;
+  padding: 16px 12px;
+  min-height: 146px;
+  align-items: stretch;
+}
+.ua-driving-dashboard .ua-operation-row h3 {
+  grid-column: 1 / 6; grid-row: 1;
+  display: flex; align-items: center; gap: 8px;
+  text-align: left; font-size: 12px; font-weight: 500;
+}
+.ua-driving-dashboard .ua-operation-row h3::before {
+  content: ""; width: 3px; height: 12px; border-radius: 2px;
+  background: currentColor; opacity: .8; flex-shrink: 0;
+}
+.ua-driving-dashboard .ua-operation-cell {
+  position: relative; min-width: 0;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  padding: 8px 3px; gap: 0;
+  grid-row: 2;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+}
+.ua-driving-dashboard .ua-operation-cell[data-column="0"] { grid-column: 1; }
+.ua-driving-dashboard .ua-operation-cell[data-column="1"] { grid-column: 2; }
+.ua-driving-dashboard .ua-operation-cell[data-column="2"] { grid-column: 3; }
+.ua-driving-dashboard .ua-operation-cell[data-column="3"] { grid-column: 4; }
+.ua-driving-dashboard .ua-operation-cell[data-column="4"] { grid-column: 5; }
+.ua-driving-dashboard .ua-operation-cell.ua-cell-span-two { grid-column: 3 / 5; }
+.ua-driving-dashboard .ua-operation-cell[aria-hidden="true"] { display: none; }
+.ua-driving-dashboard .ua-operation-cell:not([data-column="0"]):not([aria-hidden="true"])::before {
+  content: ""; position: absolute; pointer-events: none;
+  left: -5px; top: 10px; bottom: 10px; width: 1px;
+  background: linear-gradient(to bottom,transparent,var(--material-line,#bdc9e343) 22%,var(--material-line,#bdc9e343) 78%,transparent);
+}
+.ua-driving-dashboard .ua-cell-label { margin-bottom: 8px; color: var(--hk-muted); }
+.ua-driving-dashboard .ua-cell-value {
+  min-width: max-content; white-space: nowrap;
+  font-variant-numeric: tabular-nums; line-height: 1.35;
+}
+.ua-driving-dashboard .ua-cell-secondary {
+  display: block; min-height: 1.5em; margin-top: 4px;
+  font-size: 12px; line-height: 1.5; font-weight: 400;
+  color: var(--hk-muted); font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ua-driving-dashboard .ua-operation-row .ua-cell-rate .ua-cell-secondary { color: inherit; }
+.ua-driving-dashboard .ua-secondary-label { color: var(--hk-muted); }
+.ua-driving-dashboard .ua-cell-value .ua-value-unit,
+.ua-driving-dashboard .ua-period-total .ua-value-unit { font-size: .58em; color: inherit; font-weight: 400; white-space: nowrap; }
+.ua-driving-dashboard .ua-reading { white-space: nowrap; }
+.ua-driving-dashboard .ua-reading small { display: block; max-width: 14em; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+.ua-driving-dashboard .ua-operation-row .ua-period-total {
+  grid-column: 6; grid-row: 1 / 3;
+  min-width: 170px; padding-left: 12px; border-color: var(--material-line,#829bc228);
+  align-self: stretch; gap: 4px;
+}
+.ua-driving-dashboard .ua-period-total strong { white-space: nowrap; }
+.ua-driving-dashboard .ua-cost-total { flex-direction: column; align-items: center; gap: 4px; max-width: 100%; }
+.ua-driving-dashboard .ua-cost-total small { white-space: normal; }
+@container (max-width: 780px) {
+  .ua-driving-dashboard .ua-aligned-table { --ua-columns: repeat(5,minmax(max-content,1fr)) minmax(max-content,1.55fr); }
+  .ua-driving-dashboard .ua-operation-row { padding: 14px 10px; }
+  .ua-driving-dashboard .ua-operation-row .ua-period-total { min-width: 136px; }
+  .ua-driving-dashboard .ua-cell-label { white-space: normal; min-height: 2lh; }
+}
+@container (max-width: 620px) {
+  .ua-driving-dashboard .ua-aligned-table { --ua-columns: repeat(3,minmax(max-content,1fr)); grid-template-rows: 1fr; }
+  .ua-driving-dashboard .ua-column-head { display: none; }
+  .ua-driving-dashboard .ua-operation-row { grid-template-rows: auto auto auto auto; gap: 12px 8px; }
+  .ua-driving-dashboard .ua-operation-row h3 { grid-column: 1 / -1; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="3"] { grid-column: 1; grid-row: 3; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="4"] { grid-column: 2 / 4; grid-row: 3; }
+  .ua-driving-dashboard .ua-operation-cell.ua-cell-span-two { grid-column: 3; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="3"]::before { display: none; }
+  .ua-driving-dashboard .ua-row-purple .ua-operation-cell[data-column="4"] { grid-column: 1 / -1; }
+  .ua-driving-dashboard .ua-row-purple .ua-operation-cell[data-column="4"]::before { display: none; }
+  .ua-driving-dashboard .ua-operation-row .ua-period-total {
+    grid-column: 1 / -1; grid-row: 4;
+    border-left: 0; border-top: 1px solid var(--material-line,#829bc228);
+    padding: 12px 0 0; min-width: 0;
+  }
+  .ua-driving-dashboard .ua-cell-label { min-height: 2lh; }
+}
+@container (max-width: 380px) {
+  .ua-driving-dashboard .ua-aligned-table { --ua-columns: repeat(2,minmax(max-content,1fr)); }
+  .ua-driving-dashboard .ua-operation-row { grid-template-rows: auto auto auto auto auto; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="2"] { grid-column: 1; grid-row: 3; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="3"] { grid-column: 2; grid-row: 3; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="4"] { grid-column: 1 / -1; grid-row: 4; }
+  .ua-driving-dashboard .ua-operation-cell.ua-cell-span-two { grid-column: 1 / -1; grid-row: 3; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="2"]::before,
+  .ua-driving-dashboard .ua-operation-cell[data-column="4"]::before { display: none; }
+  .ua-driving-dashboard .ua-operation-cell[data-column="3"]::before { display: block; }
+  .ua-driving-dashboard .ua-operation-row .ua-period-total { grid-row: 5; }
+}
+@media (prefers-contrast: more) {
+  .ua-driving-dashboard .ua-operation-cell::before { background: currentColor !important; opacity: .5; }
+}
+/* The existing appearance editor stacks saved zones with flex on small
+   windows; explicit tracks keep their reading order in that context too. */
+@media (max-width: 850px) {
+  .ve-host[data-page="ub.archive"] .ve-surface > .ub-archive-page {
+    width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  .ua-driving-dashboard .ua-operation-row { grid-template-columns: var(--ua-columns); }
+}
+@media (hover:hover) and (pointer:fine) {
+  .ub-archive-page .ua-calendar .ub-day:hover:not(.selected) { border-color:var(--day-accent); }
+}
+@container (max-width:520px) {
+  .ub-archive-page .ua-calendar { gap:6px; grid-auto-rows:70px; }
+  .ub-archive-page .ua-month .ua-calendar .ub-day { padding:8px 6px; border-radius:10px; }
+  .ub-archive-page .ua-calendar .ub-calendar-date > svg,
+  .ub-archive-page .ua-calendar .ub-calendar-date > small { top:8px; right:6px; }
+}
+@container (max-width: 1180px) {
+  .ua-driving-dashboard { grid-template-columns: minmax(0,1fr); }
+  .ua-driving-dashboard .ua-month { width: auto; }
+
+}
+
+/* Keep the payback calculation and vehicle selector; only restyle the archive strip. */
+.ub-archive-page > .ub-vehicle-payback {
+  border-radius: 14px; padding: 14px 20px;
+}
+.ub-archive-page > .ub-vehicle-payback .ub-payback-track { flex: 1 1 200px; width: auto; height: 8px; }
+.ub-archive-page > .ub-vehicle-payback > select { width: 180px; max-width: 100%; }
+
+.ve-host[data-page="ub.archive"] > .ve-toolbar {margin-bottom:8px;}
+.ve-surface[data-ve-custom-main] .ub-archive-page > .ub-page-title {margin-top:5px;}

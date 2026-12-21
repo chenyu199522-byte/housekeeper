@@ -1,0 +1,207 @@
+{
+  "name": "yu-housekeeper",
+  "description": "Housekeeper · 个人管家 · Bilingual personal finance, work and daily planner",
+  "author": "YU",
+  "private": true,
+  "version": "1.0.0",
+  "housekeeperAttribution": "Modified by YU from KatanOS 1.0.9. See LICENSE for YU contributions, LICENSE-KatanOS and HOUSEKEEPER-CHANGES.txt for upstream credits.",
+  "license": "LicenseRef-YU-NonCommercial-1.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build:portable": "node scripts/build-portable.cjs",
+    "dev": "vite",
+    "build": "vite build",
+    "build:installer": "node scripts/build-installer.cjs",
+    "test": "node --test electron/app-identity.test.cjs tests/artwork/storage.test.cjs && vitest run",
+    "artwork": "node scripts/artwork.cjs",
+    "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:3000 && electron .\"",
+    "typecheck": "tsc --noEmit",
+    "electron:build": "npm run build:portable",
+    "check:licenses": "node scripts/collect-licenses.cjs --check"
+  },
+  "dependencies": {
+    "chart.js": "^4.5.1",
+    "discord-rpc": "^4.0.1",
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-router-dom": "^7.12.0",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.1",
+    "@types/node": "^22.14.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "autoprefixer": "^10.4.21",
+    "concurrently": "^9.1.2",
+    "electron": "^39.2.7",
+    "electron-builder": "^24.13.3",
+    "emoji-datasource": "^15.1.2",
+    "fake-indexeddb": "^6.2.5",
+    "jsdom": "^27.4.0",
+    "playwright": "^1.63.0",
+    "postcss": "^8.5.3",
+    "prettier": "^3.9.9",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0",
+    "@vitest/coverage-v8": "4.1.12",
+    "vitest": "^4.0.17",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "app.yu.housekeeper",
+    "productName": "Housekeeper",
+    "icon": "build-resources/yu/icon.ico",
+    "files": [
+      "dist/**",
+      "!dist/finance-icons/**",
+      "!dist/transaction-icons/**",
+      "!dist/subscription-icons/**",
+      "electron/**",
+      "!electron/icon.webp",
+      "!electron/**/*.test.*",
+      "!electron/**/*.d.mts",
+      "!electron/assistant-speech.cs",
+      "!electron/build-assistant-speech.cjs",
+      "!**/*.map",
+      "!node_modules/register-scheme/**",
+      "!node_modules/discord-rpc/browser.js",
+      "package.json",
+      "vendor/sql.js/**",
+      "!**/*.hkassets",
+      "!**/artwork-packs/**"
+    ],
+    "directories": {
+      "buildResources": "build-resources"
+    },
+    "asar": true,
+    "extraResources": [
+      {
+        "from": "build-resources/yu/icon.ico",
+        "to": "housekeeper.ico"
+      }
+    ],
+    "win": {
+      "icon": "build-resources/yu/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "extraFiles": [
+      {
+        "from": "scripts",
+        "to": "assistant/scripts",
+        "filter": [
+          "housekeeper.cjs",
+          "assistant-paths.cjs",
+          "install-housekeeper-skill.cjs",
+          "assistant-control.cjs",
+          "bank-control.cjs",
+          "control-diagnostics.cjs"
+        ]
+      },
+      {
+        "from": "electron/storage-paths.cjs",
+        "to": "assistant/electron/storage-paths.cjs"
+      },
+      {
+        "from": "scripts/assistant-tools",
+        "to": "assistant",
+        "filter": [
+          "housekeeper.cmd",
+          "install-skill.cmd"
+        ]
+      },
+      {
+        "from": "electron/control-version.cjs",
+        "to": "assistant/electron/control-version.cjs"
+      },
+      {
+        "from": "electron/assistant-protocol.mjs",
+        "to": "assistant/electron/assistant-protocol.mjs"
+      },
+      {
+        "from": "docs/assistant-entry/housekeeper-records",
+        "to": "assistant/housekeeper-records"
+      },
+      {
+        "from": "docs/bank-import/classification-164.md",
+        "to": "assistant/housekeeper-records/bank-classification.md"
+      },
+      {
+        "from": "AUTHORS",
+        "to": "AUTHORS-KatanOS.txt"
+      },
+      {
+        "from": "HOUSEKEEPER-CHANGES.txt",
+        "to": "HOUSEKEEPER-CHANGES.txt"
+      },
+      {
+        "from": "docs/distribution-licenses",
+        "to": "licenses",
+        "filter": [
+          "INDEX.md",
+          "fonts/*.txt",
+          "npm/*.txt",
+          "other/paodan-ledger-MIT.txt",
+          "other/discord-rpc-native.txt"
+        ]
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "LICENSE-KatanOS",
+        "to": "LICENSE-KatanOS"
+      },
+      {
+        "from": "NOTICE",
+        "to": "NOTICE-KatanOS"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "docs/bank-rewards/Bank-Bonus-Tracker-LICENSE",
+        "to": "LICENSE-Bank-Bonus-Tracker"
+      },
+      {
+        "from": "vendor/sql.js/LICENSE",
+        "to": "LICENSE-sql-js.txt"
+      },
+      {
+        "from": "vendor/sql.js/AUTHORS",
+        "to": "AUTHORS-sql-js.txt"
+      },
+      {
+        "from": "vendor/sql.js/LICENSE-types-sql.js.txt",
+        "to": "LICENSE-types-sql.js.txt"
+      },
+      {
+        "from": "scripts/portable-demo.cjs",
+        "to": "assistant/scripts/portable-demo.cjs"
+      },
+      {
+        "from": "electron/demo-launch.cjs",
+        "to": "assistant/electron/demo-launch.cjs"
+      },
+      {
+        "from": "electron/demo-isolation.cjs",
+        "to": "assistant/electron/demo-isolation.cjs"
+      },
+      {
+        "from": "distribution/体验模式.cmd",
+        "to": "体验模式.cmd"
+      },
+      {
+        "from": "distribution/开始使用.txt",
+        "to": "开始使用.txt"
+      }
+    ],
+    "afterPack": "scripts/installer/after-pack.cjs"
+  },
+  "housekeeperAppId": "app.yu.housekeeper"
+}

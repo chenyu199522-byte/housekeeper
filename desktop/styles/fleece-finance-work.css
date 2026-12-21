@@ -1,0 +1,122 @@
+/* The expense panel is itself an inline-size container. Evaluate the height
+   limit on the panel, where the query still refers to the whole overview,
+   rather than on its list, where even a wide desktop looks narrow. */
+#hk-main-content .ve-surface[data-page="finance.overview"]:not([data-ve-custom-main], .ve-is-editing) .fo-dashboard {
+  > .fo-expense-panel {
+    --fw-spending-limit: none;
+    --fw-row-min: 49px;
+    --fw-row-max: clamp(54px, 5.15dvh, 76px);
+    @container (max-width: 1260px) {
+      --fw-spending-limit: calc(clamp(360px, 56dvh, 620px) + 32px);
+    }
+  }
+  > .fo-expense-panel > .fo-structure-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: var(--fw-spending-limit);
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--material-line,#829bc232) transparent;
+    grid-template-columns: 20px minmax(0,1fr) fit-content(39%) max-content;
+    grid-template-rows: max-content;
+    grid-auto-rows: minmax(min-content, var(--fw-row-max));
+    column-gap: clamp(8px, 3.6cqi, 16px);
+    align-content: start;
+    padding: 0 0 12px;
+  }
+  > .fo-expense-panel > .fo-structure-list > .ub-empty {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    align-self: center;
+    text-align: center;
+  }
+  > :is(.fo-planning-panel, .fo-expense-panel) > .fo-structure-total {
+    flex: none;
+    margin-block-start: auto;
+    padding-block: 12px;
+  }
+  > .fo-expense-panel .fo-expense-columns {
+    z-index: 1;
+    padding-block: 4px 9px;
+  }
+  > .fo-expense-panel .fo-expense-card {
+    min-height: var(--fw-row-min);
+    padding-block: 6px;
+  }
+  > .fo-expense-panel :is(.fo-expense-columns, .fo-expense-card) {
+    padding-inline: 0;
+    column-gap: inherit;
+  }
+  > .fo-expense-panel :is(.fo-expense-columns i:first-child, .fo-structure-name) {
+    grid-column: 2;
+    text-align: start;
+    padding-inline: 0;
+  }
+  > .fo-expense-panel :is(.fo-expense-columns i:nth-child(2), .fo-expense-card > strong) {
+    grid-column: 3;
+    text-align: end;
+  }
+  > .fo-expense-panel :is(.fo-expense-columns i:last-child, .fo-structure-share) {
+    grid-column: 4;
+    text-align: end;
+    white-space: nowrap;
+  }
+  > .fo-expense-panel .fo-structure-name {
+    min-height: 0;
+    line-height: 1.4;
+    text-wrap: balance;
+    padding-block: 0 9px;
+  }
+  /* Keep the label readable even for tiny shares. Only the fill represents
+     the actual percentage; the muted track spans the full name column. */
+  > .fo-expense-panel .fo-structure-name::before,
+  > .fo-expense-panel .fo-category-fill {
+    position: absolute;
+    inset-block: auto 0;
+    inset-inline: 0 auto;
+    height: 4px;
+    border-radius: 3px;
+    pointer-events: none;
+  }
+  > .fo-expense-panel .fo-structure-name::before {
+    content: "";
+    width: 100%;
+    background: var(--material-line,#829bc232);
+  }
+  > .fo-expense-panel .fo-category-fill {
+    z-index: 0;
+    background: color-mix(in srgb, var(--finance-card-accent) 80%, var(--hk-text,#eff5ff));
+  }
+  > .fo-expense-panel .fo-expense-card > strong {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+  > .fo-expense-panel .fo-structure-share small {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+  @container (max-width: 260px) {
+    > .fo-expense-panel > .fo-structure-list {
+      grid-template-columns: 20px minmax(0,1fr) fit-content(48%);
+      column-gap: 7px;
+    }
+    > .fo-expense-panel :is(.fo-expense-columns, .fo-expense-card) {
+      row-gap: 0;
+      align-content: center;
+    }
+    > .fo-expense-panel :is(.fo-expense-symbol, .fo-structure-name, .fo-expense-columns i:first-child) {
+      grid-row: 1 / 3;
+    }
+    > .fo-expense-panel :is(.fo-expense-columns i:nth-child(2), .fo-expense-card > strong) { grid-area: 1 / 3; }
+    > .fo-expense-panel :is(.fo-expense-columns i:last-child, .fo-structure-share) { grid-area: 2 / 3; }
+  }
+}
+#hk-main-content .ve-surface[data-page="finance.overview"][data-density="compact"] .fo-dashboard > .fo-expense-panel {
+  --fw-row-min: 43px;
+  --fw-row-max: clamp(46px, 4.4dvh, 62px);
+}
+#hk-main-content .ve-surface[data-page="finance.overview"][data-density="comfortable"] .fo-dashboard > .fo-expense-panel {
+  --fw-row-min: 56px;
+  --fw-row-max: clamp(62px, 5.6dvh, 84px);
+}

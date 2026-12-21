@@ -1,0 +1,50 @@
+.finance-section-heading, .finance-section-title, .finance-section-tools {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.finance-section-heading { justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+.finance-section-title { gap: 8px; color: var(--hk-text); font-weight: 650; }
+.finance-section-title > svg { flex: none; color: var(--hk-accent-ink); }
+.finance-section-meta { color: var(--hk-muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.finance-section-tools { flex-wrap: wrap; gap: 6px 8px; }
+.finance-shell .finance-section-panel { border: 1px solid var(--hk-line); border-radius: 16px; color: var(--hk-text); }
+.finance-shell .finance-transactions-toolbar .finance-period-summary {
+  column-gap: 14px;
+  row-gap: 4px;
+  color: var(--hk-muted);
+}
+.finance-shell .finance-period-summary > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  min-height: 0;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+}
+.finance-shell .finance-period-summary strong { color: var(--hk-positive); }
+.finance-shell .finance-period-summary .finance-summary-expense strong { color: var(--hk-negative); }
+.finance-shell .finance-transactions-panel .finance-filter-fields { border-color: var(--hk-line); }
+.finance-shell .finance-filter-fields > :is(.finance-setting-field, .finance-settings-manage) {
+  min-height: 56px; padding-block: 6px;
+}
+
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  :root .hk-app[data-wallpaper='image'] .finance-shell .finance-section-panel {
+    background: var(--hk-glass-panel);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :root .hk-app[data-wallpaper='image'] .finance-section-panel.finance-transactions-panel .finance-transactions-column {
+    background: transparent;
+    border-color: var(--hk-line);
+  }
+  :root .hk-app[data-wallpaper='image'] .finance-transactions-column > header {
+    background: color-mix(in srgb, var(--hk-base) 66%, transparent);
+  }
+  :root .hk-app[data-wallpaper='image'] .finance-transactions-panel :is(.finance-transaction-search-wrap, .finance-filter-fields > .finance-setting-field, .finance-settings-manage) {
+    background: color-mix(in srgb, var(--hk-field) 83%, transparent);
+  }
+}

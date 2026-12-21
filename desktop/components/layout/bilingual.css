@@ -1,0 +1,38 @@
+.hk-sidebar .hk-language-toggle{display:flex;align-items:center;gap:4px;width:100%;padding:4px;border-radius:12px;border:1px solid var(--hk-line);background:color-mix(in srgb,currentColor 4%,transparent);font-weight:600;font-size:13px;line-height:1.3; -webkit-app-region:no-drag}
+.hk-language-toggle svg{flex:none;margin:0 5px;opacity:.72}
+.hk-language-toggle span{padding:6px 8px;flex:1;border-radius:8px}
+.hk-language-toggle [data-current=true]{background:#77dbc0;color:#0e322a}
+.hk-language-toggle:not(:disabled):hover [data-current=false]{background:color-mix(in srgb,currentColor 9%,transparent)}
+.hk-language-toggle:disabled{opacity:.7}
+html:lang(en) :is(.hk-nav-item,.hk-language-toggle,.hk-sidebar button){letter-spacing:normal}
+html:lang(en) :is(.wallet-detail,.hk-app) :is(button,label,[role=tab]){word-break:normal;overflow-wrap:normal}
+html:lang(en) :is(.wallet-detail,.hk-app) button[data-wallet-tab]{font-size:clamp(11px,0.85vw,14px);min-width:max-content}
+html:lang(en) :is(.wallet-detail,.hk-app) [role=tablist]{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+html:lang(en) .hk-assets .ah-credit.ah-float .ah-name>b>.face-label{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;
+  line-height:1.16;overflow-wrap:anywhere;font-size:clamp(13px,4.1cqi,16px)
+}
+html:lang(en) .hk-app .hk-nav-item{min-height:36px;height:auto}
+html:lang(en) .hk-app :is(.ah-pair,.ah-bill,.ah-credit) small{font-size:12px}
+@media(max-height:740px){.hk-sidebar .hk-language-toggle span{padding-block:3px}}
+
+/* Standalone cards do not have a flow tab. Cover the scrolling content only
+   while pinned, regardless of which tabs are available. */
+:root .af-workspace .aw-wallet-grid .wallet-detail > .wallet-rail[data-pinned]{
+  background:var(--material-solid,var(--hk-base,#141d2c));
+  backdrop-filter:none
+}
+:root .af-workspace .aw-wallet-grid .wallet-detail > .wallet-rail[data-pinned] > .wallet-summary{
+  background:inherit
+}
+
+/* Scale generated artwork from its own width, not the detail pane. Keep
+   the issuer clear of the chip and the card type in the lower corner. */
+.wallet-art.is-mini > .mt-face{container-type:inline-size}
+.wallet-art.is-mini > .mt-face .mt-name[data-size]{
+  font-size:7.4cqi;line-height:1.2;white-space:normal;overflow-wrap:anywhere
+}
+.wallet-art.is-mini > .mt-face .mt-name[data-size=sm]{font-size:6.35cqi}
+.wallet-art.is-mini > .mt-face .mt-name[data-size=xs]{font-size:5.7cqi}
+.wallet-art.is-mini > .mt-face .mt-bottom{justify-content:flex-end}
+.wallet-art.is-mini > .mt-face .mt-bottom > span{font-size:5.2cqi;line-height:1.15}

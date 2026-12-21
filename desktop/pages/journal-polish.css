@@ -1,0 +1,245 @@
+/* Two independent scrollers keep the date, actions and draft state in view. */
+.journal-page {
+  --journal-ink: var(--hk-ink, var(--hk-text));
+  --journal-accent: var(--hk-accent, var(--hk-accent-ink));
+  --journal-line: var(--hk-border, var(--hk-line));
+  container: journal / inline-size;
+  color: var(--journal-ink);
+  gap: clamp(12px, 1.2vw, 20px);
+}
+.journal-page .journal-sidebar, .journal-page .journal-paper {
+  min-width: 0;
+  min-height: 0;
+  background: var(--hk-panel);
+  border: 1px solid var(--journal-line);
+  border-radius: var(--hk-radius, 14px);
+}
+.journal-page .journal-sidebar {
+  flex-shrink: 0;
+  width: clamp(212px, 24cqw, 306px);
+  padding: 16px 12px 10px;
+  gap: 12px;
+}
+.journal-page[data-focus='true'] .journal-sidebar { display: none; }
+.journal-heading { padding-inline: 4px; }
+.journal-heading h2 { font-size: var(--hk-title-size, 25px); line-height: 1.3; }
+.journal-page .journal-new {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  background: rgb(var(--color-primary));
+  color: var(--hk-on-accent);
+}
+.journal-new:hover { filter: brightness(1.08); }
+.journal-page .journal-filters { background: none; }
+.journal-page .journal-filters input {
+  min-height: 36px;
+  background: var(--hk-field);
+  color: var(--journal-ink);
+  border-color: var(--journal-line);
+}
+.journal-page .journal-filters input::placeholder { color: var(--hk-muted); }
+.journal-mood-filters { max-height: 84px; overflow: auto; padding: 2px; }
+.journal-mood-filters button { min-width: 30px; }
+.journal-page .journal-mood-filters button[aria-pressed='true'] {
+  border-color: var(--journal-accent);
+  background: color-mix(in srgb, var(--journal-accent) 12%, transparent);
+}
+.journal-page .journal-entries { padding: 3px; }
+.journal-page .journal-entries .journal-entry-card {
+  display: block;
+  padding: 12px;
+  background: transparent;
+  color: var(--journal-ink);
+  border-radius: 9px;
+  border: 0;
+}
+.journal-page .journal-entry-card + .journal-entry-card { margin-top: 4px; }
+/* Retain every entry for keyboard navigation and in-page search. Only measure
+   offscreen previews near the viewport, remembering their actual height. */
+.journal-page .journal-entries .journal-entry-card:not([data-selected='true']) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 4rem;
+}
+.journal-page .journal-entries .journal-entry-card:hover { background: var(--hk-raised); }
+.journal-page .journal-entries .journal-entry-card[data-selected='true'] {
+  background: color-mix(in srgb, var(--journal-accent) 11%, var(--hk-panel));
+  box-shadow: inset 3px 0 var(--journal-accent);
+}
+.journal-entry-card[data-selected='true'] time { color: var(--journal-accent); }
+.journal-page .journal-entry-preview, .journal-list-count {
+  font-size: var(--hk-caption-size, 13px);
+  line-height: 1.55;
+  color: var(--hk-muted);
+  overflow-wrap: anywhere;
+}
+.journal-list-count { border-top: 1px solid var(--journal-line); padding: 8px 6px 0; }
+
+.journal-page .journal-paper {
+  container: paper / inline-size;
+  background: var(--material-panel, var(--hk-panel));
+}
+.hk-app[data-wallpaper='image'] .journal-page .journal-paper { background: var(--hk-glass-panel); }
+.hk-app[data-wallpaper='image'] .journal-page .journal-sidebar { background: var(--hk-glass-float); }
+.hk-app[data-wallpaper='image'] .journal-page .journal-footer { color: var(--journal-ink); }
+.journal-meta { row-gap: 6px; }
+.journal-header, .journal-footer {
+  flex-shrink: 0;
+  padding: 14px clamp(16px, 2cqw, 26px);
+}
+.journal-header { border-bottom: 1px solid var(--journal-line); }
+.journal-date { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.journal-date svg { color: var(--hk-muted); }
+.journal-page .journal-mood-control { min-width: 0; max-width: 100%; }
+.journal-page .journal-mood-control button { max-width: min(200px, 100%); overflow-wrap: anywhere; }
+.journal-page .journal-actions button {
+  color: var(--journal-ink);
+  min-height: 34px;
+  border-radius: 8px;
+}
+.journal-page .journal-actions button:not(:disabled):hover,
+.journal-page .journal-format-toggle[aria-expanded='true'] { background-color: var(--hk-raised); }
+.journal-page .journal-actions button:disabled { opacity: .55; }
+.journal-page .journal-toolbar-shell[hidden] { display: none; }
+.journal-page .journal-toolbar-shell {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--journal-line);
+  margin: 0 calc(-1 * var(--journal-inset));
+  background: var(--hk-panel);
+  box-shadow: none;
+}
+.journal-page .journal-scroll {
+  --journal-inset: max(clamp(18px, 4cqw, 52px), (100cqw - clamp(720px, 80cqw, 860px)) / 2);
+  padding-inline: var(--journal-inset);
+  overscroll-behavior: contain;
+}
+.journal-page .journal-paper .journal-editor {
+  width: 100%;
+  min-height: 100%;
+  padding-block: clamp(22px, 3cqw, 36px) 44px;
+  color: var(--journal-ink);
+  caret-color: var(--journal-accent);
+  font-size: 1rem;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.journal-page .journal-editor:empty::before { color: var(--hk-muted); }
+.journal-page .journal-editor a { color: var(--journal-accent); }
+.journal-page .journal-empty { color: var(--hk-muted); opacity: 1; }
+.journal-page .journal-empty > svg { opacity: .55; }
+
+.journal-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  border-top: 1px solid var(--journal-line);
+  color: var(--hk-muted);
+  font-size: var(--hk-caption-size, 13px);
+}
+.journal-save { margin-inline-end: auto; }
+.journal-save :is(button, [role='status']) { display: inline-flex; align-items: center; gap: 6px; }
+.journal-save [data-save-state='failed'] { color: var(--hk-negative); }
+.journal-save [data-save-state='saved'] svg { color: var(--hk-positive); }
+.journal-save [data-save-state='dirty']::before {
+  content: ''; background: var(--hk-gold); width: 6px; height: 6px; border-radius: 50%;
+}
+.journal-save button, .journal-page .journal-reflect-action {
+  color: var(--journal-ink);
+  background: var(--hk-raised);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.journal-reflect-action svg, .journal-save button:first-of-type { color: var(--journal-accent); }
+.journal-save button:hover, .journal-reflect-action:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--journal-accent); }
+.journal-reflection {
+  width: 100%;
+  max-height: min(18vh, 140px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 12px 12px 12px 34px;
+  border-radius: 9px;
+  background: var(--hk-raised);
+}
+.journal-count-slot { display: inline-grid; min-width: 6.25rem; align-items: center; }
+.journal-count-slot > * { grid-area: 1 / 1; }
+.journal-selection-tools {
+  display: flex;
+  justify-content: center;
+  color: var(--journal-ink);
+  background: var(--hk-raised);
+  border: 1px solid var(--journal-line);
+  border-radius: 8px;
+}
+.journal-selection-tools button { display: grid; place-items: center; width: 2rem; height: 1.875rem; border-radius: 7px; }
+.journal-selection-tools button:is(:hover,[aria-pressed='true']) { color: var(--journal-accent); }
+.journal-page :is(button,input):focus-visible { outline: 2px solid var(--journal-accent); outline-offset: 2px; }
+@media (forced-colors: none) {
+  :root .journal-page .journal-editor:focus-visible { outline: none; }
+}
+/* Keep formatting tools available while writing at the end of a long entry.
+   Wrap whole groups and scroll the open palette vertically on short windows. */
+@container paper (max-width: 1250px) {
+  .journal-page .journal-toolbar-shell > div {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 8px;
+    max-height: clamp(94px, 20vh, 148px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--journal-line) transparent;
+  }
+  .journal-page .journal-toolbar-shell > div > div { max-width: 100%; flex-wrap: wrap; }
+  .journal-page .journal-toolbar-shell .w-px { display: none; }
+}
+@container paper (max-width: 680px) {
+  .journal-header, .journal-footer { padding: 10px 12px; }
+  .journal-page :is(.journal-focus-toggle, .journal-format-toggle) { padding-inline: 8px; }
+  .journal-page .journal-meta { flex: 1 0 100%; justify-content: space-between; }
+  .journal-page .journal-actions { width: 100%; }
+  .journal-actions .journal-focus-toggle { margin-right: auto; }
+}
+@container journal (max-width: 940px) {
+  .journal-page .journal-sidebar { padding: 12px 8px 8px; gap: 8px; }
+  .journal-heading h2 { font-size: 24px; }
+  .journal-page .journal-new { padding-inline: 7px; }
+}
+@media (max-width: 767px) {
+  .journal-page .journal-sidebar { width: 100%; height: clamp(248px, 30vh, 295px); }
+  .journal-page .journal-paper { flex: none; height: max(510px, 66vh); }
+  .journal-page[data-focus='true'] .journal-paper { height: max(510px, calc(100dvh - 112px)); }
+  .journal-list-count { display: none; }
+}
+
+@media (min-width:680px) and (max-width:767px) {
+  .journal-page {flex-direction:row;gap:10px;height:max(355px,calc(100dvh - 120px));overflow:hidden}
+  .journal-page .journal-sidebar {width:clamp(190px,28%,234px);height:auto}
+  .journal-page .journal-paper,.journal-page[data-focus='true'] .journal-paper {height:auto;flex:1 1 0%;min-width:0}
+  .journal-page .journal-heading h2 {font-size:1.375rem}
+}
+
+/* Keep writing tools and save status independent of the length of the draft.
+   User formatting in the editor always retains priority. */
+.hk-app .ve-surface:is([data-density=comfortable],[data-density=compact]):not([data-ve-custom-main]) .journal-page {
+  gap:var(--hk-display-gap,14px);
+}
+.hk-app .ve-surface:is([data-density=comfortable],[data-density=compact]):not([data-ve-custom-main]) .journal-page .journal-entry-card {
+  padding-block:calc(.65 * var(--hk-display-space,16px));
+}
+.hk-app .ve-surface:is([data-density=comfortable],[data-density=compact]):not([data-ve-custom-main]) .journal-entry-preview {
+  font-size:max(12px,calc(var(--hk-display-body,15px) - 2px));
+}
+.journal-page :is(.journal-entries,.journal-scroll) {scroll-padding-block:10px;scrollbar-width:thin;}
+
+/* At laptop split-screen sizes keep the entry list and paper on equal-height panes. */
+@media (min-width:680px) and (max-width:767px) {
+  .ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .journal-page {height:100%;min-height:355px}
+  .ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .journal-page .journal-sidebar {width:clamp(204px,30%,230px)}
+  .ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .journal-page .journal-heading {padding-inline:0;gap:5px}
+}
+@container journal (max-width:860px) {
+  .ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .journal-page .journal-heading {padding-inline:0}
+  .ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .journal-page .journal-heading h2 {font-size:22px}
+  .ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .journal-page .journal-entry-card {overflow-wrap:anywhere}
+}

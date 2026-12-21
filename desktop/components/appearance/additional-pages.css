@@ -1,0 +1,167 @@
+/* Only the existing list and document panes should scroll at desktop sizes.
+   Preserve the narrow, stacked pages and their normal outer scroll container. */
+.ve-host:is(
+    [data-page='journal'],
+    [data-page='habits'],
+    [data-page='agenda'],
+    [data-page^='todo.'],
+    [data-page='bookshelf'],
+    [data-page='archives']
+  ):has(> :where(.ve-stage) > .ve-surface:not(.ve-is-editing)) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.ve-host:is(
+    [data-page='journal'],
+    [data-page='habits'],
+    [data-page='agenda'],
+    [data-page^='todo.'],
+    [data-page='bookshelf'],
+    [data-page='archives']
+  )
+  > :where(.ve-stage) > .ve-surface:not(.ve-is-editing) {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+}
+.ve-surface .studio-edit-slot:empty {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .ve-surface[data-page='journal'] .journal-sidebar {
+    /* A missing custom basis falls back to the original responsive width. */
+    flex-basis: clamp(min(175px, 38%), var(--studio-split), max(38%, 100% - 320px));
+  }
+}
+@media (min-width: 1024px) {
+  .ve-surface[data-page='agenda'] .agenda-sidebar {
+    flex-basis: clamp(min(246px, 42%), var(--studio-split), max(39%, 100% - 440px));
+  }
+}
+.ve-surface[data-page='journal'] .journal-writing {
+  /* Calculate writing insets from the selected column, not the entire paper. */
+  container-type: inline-size;
+  width: max(min(280px, 100%), var(--studio-size, 100%));
+  align-self: center;
+}
+.ve-surface[data-page='journal'] .journal-search {
+  width: max(min(112px, 100%), var(--studio-size, 100%));
+  align-self: center;
+}
+
+/* The board owns item coordinates. Change only the two containing columns. */
+.ve-surface[data-page^='todo.'] .todo-page {
+  --board-toolbar-space: var(--studio-gap, 1.5rem);
+}
+.ve-surface[data-page^='todo.'] .todo-toolbar {
+  margin-block-end: var(--board-toolbar-space);
+}
+@media (min-width: 1001px) {
+  @container style(--studio-split) {
+    .ve-surface[data-page='todo.board'] .todo-unified-board {
+      grid-template-columns: minmax(0, 1fr) clamp(
+          min(290px, 50%),
+          calc(100% - var(--studio-split)),
+          max(50%, 100% - 280px)
+        );
+    }
+  }
+}
+.ve-surface[data-page='todo.checklist'] .todo-list-composer {
+  max-width: var(--studio-size, 28rem);
+}
+
+/* A selected number of columns is an upper bound. At smaller widths the grid
+   wraps into readable cards, keeping the original minimum size and gutters. */
+.ve-surface[data-page='habits'] .habit-calendar-list {
+  --grid-card-min: clamp(16.5rem, 15vw, 20rem);
+  --grid-gutter: clamp(0.7rem, 1vw, 1rem);
+}
+.ve-surface[data-page='archives'] .ar-grid {
+  --grid-card-min: clamp(15rem, 14vw, 20rem);
+  --grid-gutter: clamp(0.8rem, 1.05vw, 1.2rem);
+}
+.ve-surface[data-page='bookshelf'] .shelf-book-grid {
+  --grid-card-min: clamp(7.3rem, 7.25vw, 11rem);
+  --grid-gutter: clamp(1rem, 1.5vw, 2rem);
+}
+.ve-surface[data-page='todo.checklist'] .todo-checklist-grid {
+  --grid-card-min: 16rem;
+  --grid-gutter: 1rem;
+  --grid-default-columns: 3;
+}
+@media (max-width: 1023px) {
+  .ve-surface[data-page='todo.checklist'] .todo-checklist-grid {
+    --grid-default-columns: 2;
+  }
+}
+@media (max-width: 767px) {
+  .ve-surface[data-page='todo.checklist'] .todo-checklist-grid {
+    --grid-default-columns: 1;
+  }
+}
+.ve-surface:is([data-page='habits'], [data-page='bookshelf'], [data-page='archives'], [data-page='todo.checklist'])
+  :is(.habit-calendar-list, .shelf-book-grid, .ar-grid, .todo-checklist-grid) {
+  --studio-gap: initial;
+  --card-gap: var(--studio-gap, var(--grid-gutter));
+  --grid-width: calc((100% + var(--card-gap)) / var(--studio-columns) - var(--card-gap));
+  --grid-custom-columns: repeat(auto-fill, minmax(min(100%, max(var(--grid-card-min), var(--grid-width))), 1fr));
+  grid-template-columns: var(
+    --grid-custom-columns,
+    repeat(auto-fill, minmax(min(100%, var(--grid-card-min)), 1fr))
+  );
+}
+.ve-surface[data-page='todo.checklist'] .todo-checklists .todo-checklist-grid {
+  grid-template-columns: var(--grid-custom-columns, repeat(var(--grid-default-columns), minmax(0, 1fr)));
+}
+
+/* The presets both include a visible journal sidebar, even on a 720px device. */
+.ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .journal-page {
+  flex-direction: row;
+  height: 100%;
+  overflow: hidden;
+}
+.ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .journal-page .journal-sidebar {
+  width: clamp(212px, 24cqw, 306px);
+  height: auto;
+  flex-basis: clamp(min(175px, 38%), var(--studio-split), max(38%, 100% - 320px));
+}
+.ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .journal-page .journal-paper {
+  flex: 1 1 0%;
+  height: auto;
+}
+.ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .journal-list-count {
+  display: block;
+}
+@media (max-width: 1023px) {
+  .ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .agenda-page {
+    height: 100%;
+    flex-direction: row;
+    overflow: hidden;
+  }
+  .ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .agenda-sidebar {
+    display: flex;
+    width: 18rem;
+    flex-basis: clamp(min(246px, 42%), var(--studio-split), max(39%, 100% - 440px));
+  }
+  .ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .agenda-calendar-workspace {
+    flex: 1;
+    order: 0;
+  }
+}
+@media (max-width: 1000px) {
+  .ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .todo-unified-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(
+        290px,
+        calc(100% - var(--studio-split, 72%)),
+        max(50%, 100% - 280px)
+      );
+  }
+  .ve-studio-preview:is([data-preview-window='1056'], [data-preview-window='1440']) .ub-split {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+}

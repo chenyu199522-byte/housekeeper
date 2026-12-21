@@ -1,0 +1,83 @@
+.hk-assets .ah-tickets > header {margin-bottom:14px}
+.hk-assets .ah-tickets > header > svg {color:#f1c578}
+.hk-assets .ah-tickets {container:tickets/inline-size}
+.hk-assets .ah-ticket-grid {display:flex;flex-wrap:wrap;gap:12px}
+@container tickets (max-width:415px){
+  .hk-assets .ah-ticket-grid {justify-content:center}
+}
+.hk-assets .ah-ticket,.hk-assets button.ah-ticket-empty {
+  flex:1 1 202px;min-width:0;width:100%;max-width:220px;min-height:130px;border-radius:14px;
+}
+.hk-assets button.ah-ticket-empty {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  border:1px dashed var(--aw-line);color:var(--aw-mint);background:var(--aw-soft);
+}
+.hk-assets .ah-ticket {
+  --hotel-ink:#1c304f;--hotel-tint:#a9d3ff;--hotel-glow:#577dab;
+  position:relative;isolation:isolate;container:hotel/inline-size;
+  display:grid;grid-template-rows:minmax(86px,1fr) auto;overflow:hidden;
+  background:radial-gradient(ellipse 86% 108% at 96% 0%,var(--hotel-glow),transparent),
+    linear-gradient(115deg,var(--hotel-ink) 20%,color-mix(in srgb,var(--hotel-ink) 80%,#060e1a));
+  color:#f6f8ff;
+  border:1px solid color-mix(in srgb,var(--hotel-tint) 36%,transparent);
+  box-shadow:inset 0 1px 0 #fff1,0 3px 10px #070c171a;
+}
+.hk-assets .ah-ticket[data-shade=jade] {
+  --hotel-ink:#113f47;--hotel-tint:#8ef3dc;--hotel-glow:#2b807d;
+}
+.hk-assets .ah-ticket[data-shade=rose] {
+  --hotel-ink:#482137;--hotel-tint:#ffcfaf;--hotel-glow:#9e5b54;
+}
+.hk-assets .ah-ticket:is([data-state=used],[data-state=expired],[data-state=unknown]) {
+  --hotel-ink:#252f42;--hotel-tint:#bcc9dd;--hotel-glow:#485871;color:#dce4f1;
+}
+.hk-assets .ah-ticket:hover {border-color:var(--hotel-tint)}
+.hk-assets .ah-ticket-view {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
+  gap:6px;padding:10px 12px 9px;text-align:left;
+}
+.hk-assets button.ah-ticket-view:hover {filter:none}
+.hk-assets .ah-ticket-view::after {content:"";position:absolute;inset:0;z-index:2}
+.hk-assets .ah-ticket-view:focus-visible {outline:0}
+.hk-assets .ah-ticket-view:focus-visible::after {border:2px solid var(--hotel-tint);border-radius:13px}
+.hk-assets .ah-ticket svg.ah-hotel-sky {
+  position:absolute;right:0;top:1px;width:45%;height:86px;pointer-events:none;
+  color:var(--hotel-tint);opacity:.68;mask-image:linear-gradient(90deg,transparent,#000 35%);
+}
+.hk-assets .ah-ticket-state {
+  display:inline-flex;align-items:center;gap:5px;color:var(--hotel-tint);
+  font-size:12px;font-weight:650;line-height:18px;
+}
+.hk-assets .ah-ticket[data-state=soon] .ah-ticket-state {color:#ffda81}
+.hk-assets .ah-ticket[data-state=expired] .ah-ticket-state {color:#ffb2b4}
+.hk-assets .ah-ticket-title {position:relative;min-width:0;max-width:62%;display:grid;gap:1px}
+.hk-assets .ah-ticket-title > * {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hk-assets .ah-ticket-title b {font-size:16px;line-height:1.3}
+.hk-assets .ah-ticket-title b:only-child {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;
+}
+.hk-assets .ah-ticket-title span {font-size:12.5px;color:color-mix(in srgb,var(--hotel-tint) 42%,white)}
+.hk-assets .ah-ticket-stub {
+  display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;
+  min-height:42px;padding:6px 9px 6px 11px;background:#060f2052;
+  border-top:1px dashed color-mix(in srgb,var(--hotel-tint) 36%,transparent);
+}
+.hk-assets .ah-ticket-stub time,.hk-assets .ah-ticket-stub > span {
+  display:inline-flex;align-items:center;gap:4px;color:#d7e1ef;font-size:12px;
+}
+.hk-assets .ah-ticket-stub svg {width:13px;height:13px;color:var(--hotel-tint)}
+.hk-assets .ah-ticket-stub button {
+  position:relative;z-index:3;font-size:12px;font-weight:650;padding:5px 8px;line-height:1.4;
+  border-radius:7px;color:var(--hotel-tint);background:color-mix(in srgb,var(--hotel-tint) 12%,transparent);
+}
+.hk-assets .ah-ticket-stub button:hover {background:color-mix(in srgb,var(--hotel-tint) 24%,transparent)}
+.hk-assets .ah-ticket-stub button:disabled {opacity:.56;cursor:wait}
+@container hotel (max-width:208px){
+  .hk-assets .ah-ticket-stub time svg {display:none}
+  .hk-assets .ah-ticket-stub {padding-inline:8px}
+}
+@container hotel (max-width:182px){
+  .hk-assets .ah-ticket svg.ah-hotel-sky {opacity:.24}
+  .hk-assets .ah-ticket-title {max-width:100%}
+  .hk-assets .ah-ticket-stub button {width:100%}
+}

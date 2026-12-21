@@ -1,0 +1,71 @@
+.hk-ai {
+  --ai-muted: #b6c1d2;
+  --ai-fill: #181e29;
+  --ai-line: rgb(210 225 249 / .13);
+  width: min(600px, 100vw - 32px);
+  max-height: min(810px, 100dvh - 32px);
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--ai-line);
+  border-radius: 22px;
+  color: #f2f5fa;
+  background: #0e1119;
+  box-shadow: 0 20px 80px #0007;
+  font-size: 14px;
+  line-height: 1.55;
+  color-scheme: dark;
+  overflow: hidden;
+}
+.hk-ai[open]{display:flex;flex-direction:column}
+.hk-ai::backdrop{background:#04070e99}
+.hk-ai :is(header,footer,header span,button,.hk-ai-tabs,.hk-ai-location){display:flex;align-items:center;gap:8px}
+.hk-ai header,.hk-ai footer{flex:none;justify-content:space-between;gap:12px;padding:18px 22px}
+.hk-ai header span{color:#8ddfc6}
+.hk-ai h2{font-size:21px;font-weight:650;color:#f3f5fa;line-height:1.3}
+.hk-ai header p,.hk-ai footer>span,.hk-ai-note,.hk-ai-location{font-size:13px;color:var(--ai-muted);overflow-wrap:anywhere}
+.hk-ai header p{margin-top:5px}
+.hk-ai button{font-weight:550;font-size:14px;color:#e3e9f4;min-height:36px;padding:7px 12px;justify-content:center;background:#212837;border:0;border-radius:10px;white-space:nowrap;flex:none}
+.hk-ai button:hover:enabled{filter:brightness(1.17)}
+.hk-ai :disabled{opacity:.58;cursor:not-allowed}
+.hk-ai header button{padding:8px;border-radius:50%}
+.hk-ai .hk-ai-tabs{margin:0 22px;gap:3px;flex:none;padding:4px;background:var(--ai-fill);border-radius:12px}
+.hk-ai-tabs button{flex:1;background:transparent;color:var(--ai-muted);min-height:33px}
+.hk-ai-tabs button[aria-pressed=true]{background:#304640;color:#aaf1d8}
+.hk-ai-examples{display:grid;gap:6px;min-width:0}
+.hk-ai-examples button{justify-content:flex-start;text-align:left;white-space:normal;color:#ced7e7;font-size:13px;background:var(--ai-fill)}
+@media(max-width:400px){.hk-ai .hk-ai-tabs{display:grid;grid-template-columns:1fr 1fr}}
+.hk-ai-scroll{padding:20px 22px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0}
+.hk-ai fieldset,.hk-ai-row,.hk-ai label{min-width:0;display:flex;flex-direction:column;gap:13px}
+.hk-ai fieldset{border:0;padding:0;margin:0}
+.hk-ai-local{margin-top:16px;border-top:1px solid var(--ai-line);padding-top:12px}
+.hk-ai-local[open]{margin-top:0}
+.hk-ai-local summary{cursor:pointer;color:#d4dce9;font-weight:600;width:fit-content;line-height:2}
+.hk-ai-local summary:focus-visible{outline:2px solid #9bcfff;outline-offset:2px;border-radius:4px}
+.hk-ai-local>div{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.hk-ai-local>div button{flex:1;border:1px solid var(--ai-line)}
+.hk-ai fieldset>button{align-self:flex-start;font-size:13px;min-height:30px;background:var(--ai-fill);margin-top:-6px}
+.hk-ai-row{border-top:1px solid var(--ai-line);padding-top:14px}
+.hk-ai label{gap:7px;color:#dae1eb;font-weight:550}
+.hk-ai label:has(input[type=checkbox]){flex-direction:row;align-items:center}
+.hk-ai :is(textarea,input[type=text]){background:var(--ai-fill);border:1px solid var(--ai-line);border-radius:12px;display:block;width:100%;font:inherit;font-weight:400;line-height:1.6;font-size:15px;color:#f5f7fc;padding:10px 12px;resize:vertical}
+.hk-ai :is(textarea,input)::placeholder{color:#a4afbe}
+.hk-ai :is(textarea,input,button,a):focus-visible{outline:2px solid #9bcfff;outline-offset:2px}
+.hk-ai-warning{color:#ffcc96;background:#30261e;padding:12px;border-radius:12px;overflow-wrap:anywhere;margin-block:8px}
+.hk-ai-warning button{margin-top:8px}
+.hk-ai-answer{line-height:1.75;font-size:15px;overflow-wrap:anywhere}
+.hk-ai-answer p{white-space:pre-wrap;margin-block:10px}
+.hk-ai-answer a{display:block;padding:4px 0;color:#b4d6ff}
+.hk-ai footer{border-top:1px solid var(--ai-line);flex-wrap:wrap;padding-block:14px}
+.hk-ai footer>span{margin-right:auto}
+.hk-ai button.hk-ai-primary{color:#112820;background:#90e1c8;padding-inline:17px}
+@media(max-width:480px),(max-height:520px){
+  .hk-ai{width:min(600px,100vw - 16px);max-height:calc(100dvh - 16px);border-radius:16px}
+  .hk-ai header,.hk-ai footer,.hk-ai-scroll{padding:10px 14px}
+  .hk-ai .hk-ai-tabs{margin:0 14px}
+  .hk-ai button{font-size:13px;padding:6px}
+  .hk-ai-tabs button svg{display:none}
+  .hk-ai footer{gap:6px}
+  .hk-ai h2{font-size:18px}
+}
+@media(forced-colors:active){.hk-ai :is(button,textarea,input){border:1px solid ButtonText}.hk-ai button[aria-pressed=true]{outline:1px solid Highlight}}

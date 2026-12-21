@@ -1,0 +1,51 @@
+.ub-modal:has(.fd-content){width:min(640px,100%);padding:clamp(15px,2vw,23px);min-width:0}
+.ub-modal:has(.fd-content)>header{margin-bottom:16px;overflow-wrap:anywhere}
+.fd-content{--fd-dim:var(--hk-muted,#acbcd2);--fd-line:var(--hk-line,#8099b236);--fd-pos:#78e3c6;--fd-neg:#ff95a6;--fd-tone:var(--fd-neg);container:flow-detail / inline-size;font-variant-numeric:tabular-nums}
+.fd-content[data-income=true]{--fd-tone:var(--fd-pos)}
+.fd-content .fd-summary,.fd-content .fd-balances{display:flex;align-items:center;gap:13px;padding:14px 15px;background:color-mix(in srgb,var(--fd-tone) 6%,transparent);border-radius:12px;margin:0 0 10px}
+.fd-summary .fd-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;background:color-mix(in srgb,var(--fd-tone) 11%,transparent);border-radius:50%;color:var(--fd-tone)}
+.fd-summary>div{min-width:0;overflow-wrap:anywhere;flex:1}
+.fd-summary strong{display:block;font-size:14px;line-height:1.45}
+.fd-summary small,.fd-content time,.fd-content .fd-choices>small,.fd-content .fd-note,.fd-context,.fd-balances dt{font-size:12px;color:var(--fd-dim)}
+.fd-summary>b{font-size:22px;color:var(--fd-tone);font-weight:680;letter-spacing:-.02em}
+.fd-content .fd-list{max-height:min(48vh,495px);overflow:auto;scrollbar-width:thin}
+.fd-row{display:grid;grid-template-columns:88px minmax(0,1fr) max-content;align-items:center;gap:12px;padding:13px 3px}
+.fd-row+.fd-row{border-top:1px solid var(--fd-line)}
+.fd-merchant{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;min-width:0}
+.fd-merchant strong{font-size:14px;line-height:1.4;font-weight:540;overflow-wrap:anywhere}
+.fd-merchant small{border-radius:5px;display:inline-flex;align-items:center;gap:4px;color:var(--fd-dim);font-size:11.5px;background:#8bafd214;padding:2px 6px;white-space:nowrap}
+.fd-merchant small[data-planned=true],.fd-merchant small[data-settlement]{color:#f3c577;background:#ffbc4819}
+.fd-row b{font-size:15px;font-weight:650;color:var(--fd-neg)}
+.fd-row b[data-positive=true]{color:var(--fd-pos)}
+.fd-content footer,.fd-context,.fd-choices,.fd-choices label,.fd-content footer button{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.fd-content footer{justify-content:flex-end;border-top:1px solid var(--fd-line);padding-top:12px}
+.fd-content footer button{font-size:13px;min-height:30px;border:0;color:var(--fd-pos);background:transparent}
+.fd-content footer button:hover{text-decoration:underline}
+.fd-content .fd-context{justify-content:space-between;margin-bottom:10px}
+.fd-content .fd-balances{background:#91add811;flex-wrap:wrap;margin-bottom:14px}
+.fd-balances div{flex:1 0 124px}
+.fd-balances dd{font-weight:660;font-size:16px;overflow-wrap:anywhere;margin:3px 0 0}
+.fd-choices label,.fd-choices select{min-height:34px;font-size:12.5px;max-width:100%;min-width:0;border:1px solid var(--fd-line);border-radius:8px;background:#0e1828;color:inherit;color-scheme:dark;padding:5px 8px}
+.fd-choices label{flex:1 1 144px;flex-wrap:nowrap;color:var(--fd-dim)}
+.fd-choices label:focus-within{border-color:var(--fd-pos)}
+.fd-choices label input[type=search]{padding:0;min-width:0;max-width:100%;flex:1;font-size:13px;outline:none;border:0;background:none;color:inherit}
+.fd-content .fd-note{border-top:1px solid var(--fd-line);padding-top:10px;line-height:1.55;margin-top:8px}
+.fd-list>p{padding:25px 0;color:var(--fd-dim);text-align:center}
+@container flow-detail (max-width:440px){
+ .fd-row{grid-template-columns:minmax(0,1fr) max-content;gap:3px 10px}
+ .fd-row time{grid-column:1;grid-row:2}
+ .fd-row b{grid-column:2;grid-row:1/3}
+ .fd-summary .fd-icon{display:none}
+ .fd-content .fd-summary{padding:10px;flex-wrap:wrap}
+ .fd-summary>b{font-size:18px}
+ .fd-summary>div{flex-basis:104px}
+}
+/* Keep the expense column aligned and separate the estimate from money. */
+.fd-content .fd-row b{text-align:right}
+.fd-content .fd-hint{margin:5px 0 13px;color:var(--fd-dim);font-size:12.5px;line-height:1.55}
+.fd-content .fd-list{padding-right:4px}
+.fd-content .fd-row b:has(.nf-reward){display:grid;justify-items:end;align-content:center;gap:2px;line-height:1.24}
+.fd-row .nf-reward{display:block;font-size:12px;font-weight:580;line-height:1.3;color:#a7caff;letter-spacing:0;font-variant-numeric:tabular-nums}
+.fd-row .nf-reward[data-reward=charging]{color:#80e1c7}
+.fd-row .fd-platform{grid-column:1/-1;color:var(--fd-dim);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.fd-platform span{margin-inline-end:8px;color:var(--hk-gold,#ffd37b);font-weight:600}

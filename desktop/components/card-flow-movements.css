@@ -1,0 +1,14 @@
+.cf-movement-form .cf-evidence {
+  display:grid;gap:6px;padding:12px 14px;border:1px solid var(--hk-line);border-radius:9px;
+  background:color-mix(in srgb,var(--hk-raised) 60%,transparent);
+}
+.cf-evidence p {font-size:14px;color:var(--hk-muted);font-variant-numeric:tabular-nums;}
+.cf-movement-form .cf-direction {flex-wrap:wrap;}
+.cf-movement-form .cf-form-pair:has(>label:nth-child(3)) {grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr);}
+.cf-movement-form .cf-allocation:has(>label:nth-child(2)):not(:has(>button)) {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);}
+.cf-movement-form .cf-split-footer {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+@media(max-width:640px) {
+  .cf-movement-form .cf-form-pair:has(>label:nth-child(3)) {grid-template-columns:1fr;}
+}
+.cf-in-transit {display:inline-flex;align-items:center;gap:8px;align-self:start;width:fit-content;line-height:1.4;color:var(--hk-text);font-size:13px;}
+.cf-in-transit input[type="checkbox"] {width:15px;height:15px;accent-color:var(--hk-accent-ink);margin:0;}

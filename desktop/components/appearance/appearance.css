@@ -1,0 +1,279 @@
+.ve-host {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.ve-surface {
+  position: relative;
+  min-width: 0;
+}
+.ve-toolbar {
+  background: #171f2e;
+  padding: 4px 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: #ced8e7;
+  font-size: 16px;
+}
+.ve-host:has(.ve-is-editing) > .ve-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+}
+.ve-toolbar button,
+.ve-inspector button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #3c4b64;
+  border-radius: 8px;
+  background: #1a273b;
+  padding: 9px 13px;
+  color: #e9edf5;
+  font-size: 15px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.ve-toolbar button:hover,
+.ve-inspector button:hover {
+  background: #2a3650;
+}
+.ve-toolbar button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ve-toolbar .ve-primary {
+  background: #008f82;
+  border-color: #00ac9b;
+  color: white;
+}
+.ve-preview {
+  color: #b5a6ff;
+  font-size: 14px;
+}
+.ve-free-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ve-free-toggle input {
+  accent-color: #8170e5;
+  width: 16px;
+  height: 16px;
+}
+.ve-message {
+  font-size: 14px;
+  margin-right: auto;
+}
+.ve-is-editing {
+  outline: 1px dashed #586d89;
+  outline-offset: 4px;
+}
+.ve-is-editing [data-ve-text] {
+  cursor: text;
+}
+.ve-is-editing [data-ve-box] {
+  cursor: default;
+}
+.ve-is-editing [data-ve-text]:hover {
+  outline: 1px dashed #a59afa;
+  outline-offset: 2px;
+}
+.ve-is-editing [data-ve-box]:hover {
+  box-shadow: inset 0 0 0 1px #766ccc;
+}
+.ve-selection {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #a69aff;
+  border-radius: 8px;
+  z-index: 45;
+  box-sizing: border-box;
+}
+.ve-text-selection {
+  border-radius: 3px;
+  border-width: 1px;
+}
+.ve-drag,
+.ve-resize {
+  pointer-events: auto;
+  touch-action: none;
+  background: #6a57d4;
+  color: white;
+  border: 1px solid #c0b8ff;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1.3;
+  gap: 6px;
+  position: absolute;
+  padding: 5px 8px;
+  white-space: nowrap;
+  cursor: move;
+}
+.ve-drag {
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ve-resize {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+  padding: 5px;
+}
+.ve-inspector {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 310px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(calc(100vh - 110px), calc(100dvh - var(--ve-inspector-floor, 40px) - 24px));
+  z-index: 90;
+  color: #e7edf7;
+  background: #152034;
+  border: 1px solid #56627d;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px #0007;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.ve-inspector-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #334258;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ve-inspector-title[data-dragging] { cursor: grabbing; }
+.ve-inspector-title:focus-visible { outline: 2px solid #b5a4ff; outline-offset: -3px; }
+.ve-inspector-title strong {
+  font-size: 17px;
+}
+.ve-inspector-title button {
+  padding: 4px;
+}
+.ve-inspector-body {
+  min-height: 0;
+  overflow: auto;
+  max-height: calc(100vh - 170px);
+  padding: 14px;
+}
+.ve-inspector p {
+  color: #b3c0d4;
+  font-size: 13px;
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+.ve-inspector h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.ve-inspector .ve-selected-label {
+  color: #ebe5ff;
+  word-break: break-word;
+}
+.ve-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ve-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.ve-field input,
+.ve-field select {
+  min-width: 0;
+  width: 85px;
+  box-sizing: border-box;
+  border: 1px solid #42526d;
+  border-radius: 6px;
+  padding: 7px;
+  background: #0e1726;
+  color: #ecf1f9;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.ve-fields .ve-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+.ve-fields input {
+  width: 100%;
+}
+.ve-field.ve-select {
+  display: block;
+}
+.ve-select select {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+.ve-settings-section {
+  border-top: 1px solid #334258;
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.ve-settings-section > button {
+  margin: 4px 0;
+  width: 100%;
+  font-size: 14px;
+}
+.ve-inspector.ve-collapsed {
+  width: 180px;
+}
+.ve-is-editing .finance-button-row button, .ve-is-editing .br-filters button {
+  touch-action: none;
+  user-select: none;
+}
+[data-row-dragging="true"] {
+  cursor: grabbing !important;
+  outline: 2px solid #a69aff;
+  outline-offset: 2px;
+}
+.ve-collapsed .ve-inspector-title {
+  border: 0;
+}
+.ve-toolbar button:focus-visible,
+.ve-inspector :is(button, input, select):focus-visible,
+.ve-drag:focus-visible,
+.ve-resize:focus-visible {
+  outline: 2px solid #b5a4ff;
+  outline-offset: 3px;
+}
+@media (max-width: 850px) {
+  .ve-inspector {
+    right: 10px;
+    bottom: 10px;
+    width: min(310px, 90vw);
+  }
+  .ve-drag,
+  .ve-resize {
+    display: none;
+  }
+}

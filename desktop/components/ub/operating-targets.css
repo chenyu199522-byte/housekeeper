@@ -1,0 +1,29 @@
+.ub-operating-targets {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0;container:ub-targets / inline-size;}
+.ub-target-row {--target-ink:var(--hk-positive);display:grid;grid-template-columns:minmax(150px,1fr) minmax(120px,1.2fr) auto;align-items:center;gap:8px 16px;min-width:0;}
+.ub-target-row > div {min-width:0;}
+.ub-target-name,.ub-target-progress {display:grid;gap:5px;}
+.ub-target-name {grid-column:1;grid-row:1;}
+.ub-target-progress {grid-column:2;grid-row:1;}
+.ub-target-row > button {grid-column:3;grid-row:1;justify-self:end;}
+.ub-target-name > span {display:flex;align-items:center;gap:8px;font-weight:600;}
+.ub-target-row small {color:var(--hk-muted);font-size:12px;line-height:1.5;}
+.ub-target-name small {overflow-wrap:anywhere;}
+.ub-target-progress > strong {font-size:22px;color:var(--target-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.ub-target-row[data-target=diamond] {--target-ink:color-mix(in srgb, #9968db 44%, var(--hk-text));}
+.ub-target-progress progress {appearance:none;width:100%;height:5px;border:0;border-radius:4px;overflow:hidden;background:var(--hk-field);}
+.ub-target-progress progress::-webkit-progress-bar {background:var(--hk-field);}
+.ub-target-progress progress::-webkit-progress-value {background:var(--target-ink);border-radius:4px;}
+
+.ub-target-forecast {grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;line-height:1.5;}
+.ub-target-forecast > span {font-size:13px;overflow-wrap:anywhere;}
+.ub-target-row[data-status=late] .ub-target-timing,.ub-target-row[data-status=ended] .ub-target-forecast > span {color:var(--hk-negative);}
+.ub-target-row[data-status=on-track] .ub-target-timing,.ub-target-row[data-status=met] .ub-target-forecast > span {color:var(--hk-positive);}
+.ub-target-fields {border:0;padding:0;margin:0;display:grid;gap:16px;min-width:0;}
+.ub-target-dates {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@container ub-targets (max-width:1100px) {
+ .ub-target-row {grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;}
+ .ub-target-row > button {grid-column:2;}
+ .ub-target-progress {grid-column:1/-1;grid-row:2;}
+}
+@container ub-targets (max-width:500px) {.ub-target-row {grid-column:1/-1;}}
+@media(max-width:540px) {.ub-target-dates {grid-template-columns:minmax(0,1fr);}}

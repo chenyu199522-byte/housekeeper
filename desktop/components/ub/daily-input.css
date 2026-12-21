@@ -1,0 +1,138 @@
+.ub-daily-mileage-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ub-daily-mileage-heading h3 { margin: 0; }
+.ub-daily-mileage-heading .ub-actions { flex-wrap: wrap; }
+.ub-daily-editor .ub-field input[readonly] { font-variant-numeric: tabular-nums; }
+.ub-daily-editor .ub-electric-expenses { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+.ub-electric-expenses .ub-field { min-width: 0; }
+.ub-weekly-help { margin-top: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.ub-weekly-help p { margin: 6px 0 0; }
+.ub-weekly-formula { color: var(--hk-text); font-variant-numeric: tabular-nums; }
+.ub-weekly-gap { border-left: 2px solid var(--hk-accent-ink); padding-left: 10px; }
+.ub-weekly-heading { justify-content: space-between; margin-bottom: 12px; }
+.ub-weekly-heading h3 { margin: 0; }
+.ub-weekly-heading .ub-actions { gap: 8px; }
+.ub-weekly-card-total { color: var(--hk-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ub-card-income-list { display: grid; gap: 8px; max-height: 38vh; overflow-y: auto; }
+.ub-card-income-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hk-line); }
+.ub-card-income-row strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ub-card-income-row small { color: var(--hk-muted); }
+
+
+.ub-cash-entry {display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;margin-block:10px 16px}
+.ub-cash-entry>div {display:grid;gap:4px}
+.ub-cash-entry small {color:var(--hk-muted)}
+
+.ub-income-explanation { margin-top: .375rem; }
+.ub-income-explanation summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--hk-text);
+  font-size: .8125rem;
+  padding-block: .25rem;
+}
+.ub-income-explanation summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ub-weekly-help .ub-weekly-gap { color: var(--hk-text); }
+
+.ub-daily-editor .ub-form-section:has(.ub-income-grid) {container: ub-income / inline-size;}
+.ub-daily-editor .ub-income-grid {align-items:end;grid-template-columns:1.45fr 1.1fr 1.05fr 1.1fr .85fr .85fr;}
+.ub-daily-editor .ub-income-grid.weekly {grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.8fr));}
+.ub-daily-editor .ub-income-grid .ub-field {min-width:0;}
+.ub-count-input {position:relative;display:flex;align-items:center;}
+.ub-count-input>span {position:absolute;right:10px;pointer-events:none;color:var(--hk-muted);}
+.ub-page .ub-count-input input {padding-inline-end:2.2em;font-variant-numeric:tabular-nums;}
+.ub-income-grid .ub-field small {font-size:.9em;color:var(--hk-muted);}
+@container ub-income (max-width: 1050px) {
+  .ub-daily-editor .ub-income-grid, .ub-daily-editor .ub-income-grid.weekly {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@container ub-income (max-width: 660px) {
+  .ub-daily-editor .ub-income-grid, .ub-daily-editor .ub-income-grid.weekly {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ub-daily-editor .ub-income-grid.weekly > :first-child {grid-column:1/-1;}
+}
+.ub-page-title:has(.ub-work-switcher) {flex-wrap:wrap;}
+.ub-work-switcher {display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;}
+
+/* Reflow the work selector inside the actual page (including layout previews).
+   Keep the action buttons in their original reading and keyboard order. */
+.ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-page {
+  container:ub-content / inline-size;
+  width:100%;
+  box-sizing:border-box;
+}
+/* Reserve the same header tracks for the full toolbar and the compact menu.
+   Switching to the time report must not rewrap the job selector. */
+@container ub-content (min-width: 0px) {
+  .ub-page-title:has(.ub-work-switcher) {
+    display:grid;
+    grid-template-columns:max-content minmax(0,1fr) 620px;
+    gap:8px 14px;
+  }
+  .ub-page-title > :is(.ub-record-tools, .life-tools) {
+    min-height:36px;
+    justify-content:flex-end;
+  }
+}
+@container ub-content (max-width: 1250px) {
+  .ub-page-title:has(.ub-work-switcher) {
+    grid-template-columns:max-content minmax(0,1fr);
+  }
+  .ub-page-title > :is(.ub-record-tools, .life-tools) {
+    grid-column:1 / -1;
+  }
+  .ub-page-title > .ub-record-tools {justify-content:flex-start;}
+  .ub-record-tools > .studio-edit-slot {margin-inline-start:auto}
+}
+@container ub-content (max-width:1120px) {
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-page-title {
+    gap:8px 14px;
+    padding-block:0;
+    flex-wrap:wrap;
+  }
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-work-switcher {
+    flex:1 1 310px;
+    justify-content:flex-start;
+  }
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-work-switcher .wi-switch {
+    gap:3px;
+    width:100%;
+  }
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-record-tools {
+    flex:1 1 max-content;
+    gap:6px;
+  }
+}
+@container ub-content (max-width:800px) {
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-page-title .ub-title-icon {display:none}
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-record-tools .ub-button {padding-inline:9px}
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ub-page-title .wi-switch button {padding-inline:6px}
+  .ve-surface[data-density]:not([data-density=custom],[data-ve-custom-main]) .ua-navigation .ub-toolbar small {font-size:12px}
+}
+@container ub-content (max-width:600px) {
+  /* The six desktop actions need two rows in a split window. */
+  .ub-page-title:has(.ub-work-switcher) > :is(.ub-record-tools, .life-tools) {min-height:76px;}
+  .ub-page-title > .ub-record-tools {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .ub-page-title > .ub-record-tools > .studio-edit-slot {margin-inline-start:0;justify-content:center}
+}
+/* A wide monitor can still be showing a narrow preview or split window. */
+@container ub-content (max-width:960px) {
+  .ub-page .ub-split {grid-template-columns:minmax(0,1fr)}
+}
+@container ub-content (max-width:640px) {
+  .ub-page .ub-metrics-four {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ub-page .ub-history-results .ub-footer {flex-wrap:wrap}
+}
+@container ub-content (width < 1280px) {
+  .ub-page .ub-history-results[data-selected=true] {grid-template-columns:minmax(0,1fr)}
+}
+@container ub-content (min-width:1280px) {
+  .ub-page .ub-history-results[data-selected=true] {grid-template-columns:minmax(0,1fr) 350px}
+}

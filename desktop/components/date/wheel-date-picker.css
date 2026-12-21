@@ -1,0 +1,38 @@
+.hk-wheel-date-trigger {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: .65em;
+  border: 1px solid var(--hk-line); border-radius: 8px;
+  background: var(--hk-field); color: inherit;
+  padding: 6px 9px; font: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+}
+.hk-wheel-date-trigger:focus-visible, .hk-date-wheel-column:focus-visible {
+  outline: 2px solid var(--hk-accent-ink); outline-offset: -2px;
+}
+.hk-date-wheel-dialog { display: grid; gap: 14px; }
+.hk-date-wheel-date { margin: 0; text-align: center; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hk-date-wheel {
+  --hk-wheel-row: max(34px, 2.4rem);
+  display: grid; grid-template-columns: minmax(0, 1.22fr) repeat(2, minmax(0, 1fr));
+  gap: 4px; position: relative; isolation: isolate; max-width: 30rem; width: 100%; margin-inline: auto;
+  border-radius: 15px; padding-inline: 6px;
+}
+.hk-date-wheel::before {
+  content: ''; position: absolute; inset-inline: 2px; bottom: calc(2 * var(--hk-wheel-row));
+  height: var(--hk-wheel-row); border-radius: 9px; z-index: -1; pointer-events: none;
+  background: var(--hk-field); box-shadow: inset 0 0 0 1px var(--hk-line);
+}
+.hk-date-wheel-field { min-width: 0; text-align: center; }
+.hk-date-wheel-unit { display: block; color: var(--hk-muted); font-size: .8em; margin-bottom: .35em; }
+.hk-date-wheel-column {
+  height: calc(5 * var(--hk-wheel-row)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  border-radius: 8px; scroll-snap-type: y mandatory; scrollbar-width: none; scroll-behavior: auto; overflow-anchor: none;
+  mask-image: linear-gradient(to bottom, #0002, #000 35%, #000 65%, #0002); user-select: none;
+}
+.hk-date-wheel-column::-webkit-scrollbar { display: none; }
+.hk-date-wheel-option {
+  height: var(--hk-wheel-row); display: grid; place-items: center; scroll-snap-align: center;
+  font-size: 1.18rem; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--hk-muted); cursor: pointer;
+}
+.hk-date-wheel-option[data-selected="true"] { font-weight: 680; color: var(--hk-text); }
+.hk-date-wheel-actions { justify-content: flex-end; }
+@media (prefers-contrast: more) { .hk-date-wheel-column { mask-image: none; } }
+@media (prefers-reduced-motion: reduce) { .hk-date-wheel-column { scroll-behavior: auto; } }

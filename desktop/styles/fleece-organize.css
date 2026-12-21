@@ -1,0 +1,388 @@
+/* Organizers only. The appearance editor still owns grid widths, gaps, density
+   and the absolute board. Popovers get a marker because they render in a portal. */
+#hk-main-content[data-page="todo"] .todo-page,
+#hk-main-content[data-page="agenda"] .agenda-page,
+#hk-main-content[data-page="habits"] .habit-page,
+:root body :is(.fl-organize-dialog, .ub-modal:has(.fl-reminder-content)) {
+  --hk-text:var(--fl-text);
+  --hk-muted:var(--fl-sub);
+  --hk-panel:var(--fl-panel);
+  --hk-field:var(--fl-soft);
+  --hk-raised:var(--fl-raised);
+  --hk-line:var(--fl-line);
+  --hk-accent-ink:var(--fl-mint);
+  --hk-negative:var(--fl-rose);
+  --hk-positive:var(--fl-mint);
+  --hk-gold:var(--fl-gold);
+  --org-gold-bg:color-mix(in srgb, var(--fl-gold) 12%, var(--fl-soft));
+  --org-gold-edge:color-mix(in srgb, var(--fl-gold) 38%, var(--fl-line));
+  --org-control:calc(var(--fl-radius) * .62);
+  color:var(--fl-text);
+  font-variant-numeric:tabular-nums;
+
+  & :is(.todo-tabs, .habit-filter-options, .agenda-period > div:first-child > div, .agenda-period > div:last-child,
+        .hk-local-search) {
+    background:var(--fl-soft);
+    border:1px solid var(--fl-line);
+    border-radius:var(--org-control);
+    box-shadow:none;
+    color:var(--fl-sub);
+  }
+  & :is(.todo-tab, .habit-filter-options button, .agenda-period button[aria-pressed]) {
+    color:var(--fl-sub);
+    font-weight:600;
+    box-shadow:none;
+    border-radius:calc(var(--org-control) - 3px);
+  }
+  & :is(.todo-tab, .habit-filter-options button, .reminder-filters button, .agenda-period button[aria-pressed])[aria-pressed=false]:hover {
+    color:var(--fl-text);
+    background:var(--fl-raised);
+  }
+  & :is(.todo-tab, .habit-filter-options button, .reminder-filters button, .agenda-period button, .bc-segments button)[aria-pressed=true] {
+    background:var(--org-gold-bg);
+    color:var(--fl-gold);
+    box-shadow:inset 0 0 0 1px var(--org-gold-edge);
+    border-color:transparent;
+  }
+  & :is(.todo-add, .bc-add, .reminder-add, .agenda-create .bg-primary, .habit-actions .bg-primary,
+        .ub-primary, .bc-event-form footer button[type=submit], button.bg-primary[type=submit]) {
+    background:var(--fl-mint);
+    color:var(--fl-soft);
+    border-color:transparent;
+    border-radius:var(--org-control);
+    font-weight:650;
+    box-shadow:none;
+  }
+  & :is(.todo-add, .bc-add, .reminder-add, .agenda-create .bg-primary, .habit-actions .bg-primary,
+        .ub-primary, .bc-event-form footer button[type=submit], button.bg-primary[type=submit]):hover:not(:disabled) {
+    background:color-mix(in srgb, var(--fl-mint) 80%, var(--fl-text));
+  }
+  & :is(.hk-local-search:focus-within, .todo-list-composer:focus-within, .todo-edit-field:focus) {border-color:var(--fl-mint)}
+  & :is(.hk-local-search, .todo-list-composer, .todo-composer, .todo-checklist) :is(input, textarea)::placeholder {color:var(--fl-sub)}
+  & :is(button, select):focus-visible {outline:2px solid var(--fl-mint);outline-offset:-2px}
+  & :is(.habit-delete, .todo-delete-action):hover {background:color-mix(in srgb, var(--fl-rose) 10%, var(--fl-panel));color:var(--fl-rose)}
+}
+
+/* Large monitors get more readable labels without replacing the selected typeface.
+   Edited and custom-density layouts keep their existing type scale. */
+#hk-main-content .ve-surface[data-density]:not([data-density="custom"], [data-ve-custom-main]) :is(.todo-page, .habit-page, .agenda-page) {
+  --org-body:calc(var(--hk-display-body,15px) + (var(--fl-body) - 15px) * .7);
+  --org-caption:max(12px, calc(var(--org-body) - 2px));
+  & :is(.todo-tab, .todo-action, .reminder-home .ub-button, .reminder-filters button, .agenda-period button,
+        .habit-filter-options button, .habit-actions > button) {font-size:var(--org-caption);min-height:max(34px, calc(20px + var(--hk-display-space)))}
+  & :is(.reminder-row strong, .todo-checklist-items button.text-sm, .agenda-month-grid button[aria-pressed],
+        .habit-calendar nav > button, .habit-summary span) {font-size:var(--org-body)}
+  & :is(.reminder-home-header p, .reminder-home h3 > span, .reminder-card-name, .reminder-footnote,
+        .reminder-column-head, .reminder-row small, .todo-checklist-entry input, .todo-checklist .todo-muted,
+        .agenda-month > div:first-child, .agenda-day-items button, .habit-summary small,
+        .habit-calendar-meta, .habit-today, .habit-heading p, .habit-weekday) {font-size:var(--org-caption)}
+  & .reminder-amount strong {font-size:calc(var(--org-body) + 4px)}
+  & .habit-calendar h3 {font-size:calc(var(--org-body) + 2px)}
+  & .habit-summary strong {font-size:calc(var(--org-body) + 10px)}
+}
+
+/* Board and paper controls. Never change note dimensions, paper colors,
+   drag targets, handwriting, countdown scale or the size of the saved canvas. */
+#hk-main-content[data-page="todo"] .todo-page {
+  & .todo-toolbar {row-gap:8px}
+  & :is(.todo-action, .reminder-home .ub-button:not(.reminder-add)) {
+    background:var(--fl-raised);
+    color:var(--fl-text);
+    border-color:var(--fl-line);
+    border-radius:var(--org-control);
+  }
+  & :is(.todo-action:not(.todo-delete-action), .reminder-home .ub-button:not(.reminder-add)):hover {
+    background:var(--fl-picked);color:var(--fl-mint);border-color:var(--fl-edge);
+  }
+  & :is(.todo-unified-board, .todo-list-composer, .todo-checklist, .reminder-home) {
+    background:var(--fl-panel);
+    border-radius:var(--fl-radius);
+    box-shadow:none;
+  }
+  & .todo-unified-board > .todo-composer {
+    background:var(--fl-panel);
+    border-bottom:1px solid var(--fl-line);
+    flex:none;
+    flex-wrap:wrap;
+    gap:8px 14px;
+  }
+  & #todo-quick-input {color:var(--fl-text);min-inline-size:min(100%,15rem)}
+  & .todo-composer:focus-within {border-bottom-color:var(--fl-mint)}
+  & .todo-note-settings {column-gap:10px}
+  & .todo-note-settings select {
+    background:var(--fl-raised);
+    border-radius:7px;
+    padding-inline:6px;
+  }
+  & .todo-colors {flex-shrink:0;max-width:100%}
+  & .todo-swatch {box-shadow:inset 0 1px #fff7, 0 1px 4px #03091633}
+  & .todo-canvas {
+    background-color:var(--fl-soft);
+    background-image:radial-gradient(circle, color-mix(in srgb, var(--fl-sub) 22%, transparent) .85px, transparent 1.1px);
+    background-size:23px 23px;
+  }
+  & .hk-note-paper button:focus-visible {outline-color:currentColor}
+  & .board-countdowns {
+    --bc-ink:var(--fl-mint);
+    --bc-rail:var(--fl-edge);
+    background:var(--fl-panel);
+    color:var(--fl-text);
+  }
+  & .board-countdowns::before {inset-block:0;width:1px;background:var(--fl-line)}
+  & .board-countdowns header {gap:8px;padding-bottom:12px;border-bottom:1px solid var(--fl-line)}
+  & .board-countdowns header > div {flex-wrap:wrap}
+  & .board-countdowns li::before {
+    background:var(--fl-mint);
+    border-color:var(--fl-panel);
+    box-shadow:0 0 0 1px var(--fl-edge);
+  }
+  & .board-countdowns li:first-child::before {background:var(--fl-gold);box-shadow:0 0 0 1px var(--org-gold-edge)}
+  & .board-countdowns li:first-child .bc-duration {color:var(--fl-gold)}
+  & .bc-text {overflow-wrap:anywhere}
+  & .bc-title {line-height:1.4}
+  & .bc-date {margin-top:6px}
+  & .bc-duration {white-space:normal;text-align:end;overflow-wrap:anywhere}
+  & .bc-row {border-radius:9px}
+  & .bc-row:hover .bc-text {color:var(--fl-mint)}
+  & .bc-format-trigger {background:var(--fl-raised);color:var(--fl-sub)}
+  & .bc-format-trigger:is(:hover, [aria-expanded=true]) {color:var(--fl-mint);background:var(--fl-picked)}
+  & .bc-event-form {background:var(--fl-panel);border-radius:var(--fl-radius)}
+  & .bc-event-form input[type=checkbox] {accent-color:var(--fl-mint)}
+  @media(max-width:1000px) {
+    & .board-countdowns::before {inset:0 0 auto;width:auto;height:1px}
+  }
+
+  /* Checklists keep their own category color and configured column count. */
+  & .todo-list-composer:not(:focus-within) {border-color:var(--fl-line)}
+  & .todo-checklist > div:first-child {border-bottom:1px solid var(--fl-line);padding-bottom:10px}
+  & .todo-checklist > div:first-child .todo-muted {color:var(--fl-mint)}
+  & .todo-checklist-items > div {min-height:28px;border-radius:8px}
+  & .todo-checklist-items > div:hover {background:var(--fl-raised)}
+  & .todo-checklist-items .line-through {color:var(--fl-sub)}
+  & .todo-checklist-items button.w-5 {border-color:var(--fl-sub);border-radius:6px}
+  & .todo-checklist-items button.w-5:has(svg) {background:var(--fl-mint);border-color:var(--fl-mint)}
+  & .todo-checklist-items button.w-5:has(svg) svg {color:var(--fl-soft);stroke-width:3}
+  & .todo-checklist-entry input {color:var(--fl-text)}
+  & .todo-checklist-entry .todo-action:not(:disabled) {background:var(--fl-picked);color:var(--fl-mint);border-color:var(--fl-edge)}
+
+  /* One table surface makes dates and subscription amounts scan down the same column. */
+  & .reminder-home {
+    border:1px solid var(--fl-line);
+    padding:var(--hk-display-space,16px);
+  }
+  & .reminder-home-header {margin-top:0;flex-wrap:wrap}
+  & .reminder-heading {min-width:0}
+  & .reminder-heading-icon {background:var(--org-gold-bg);color:var(--fl-gold);border-color:var(--org-gold-edge)}
+  & .reminder-home h3 > span {color:var(--fl-mint);background:var(--fl-picked)}
+  & .reminder-filters button[aria-pressed=false] {background:var(--fl-soft)}
+  & .reminder-column-head {
+    border:1px solid transparent;
+    border-radius:var(--org-control);
+    padding-block:10px;
+    background:var(--fl-soft);
+  }
+  & .reminder-list {gap:0}
+  & .reminder-row {background:transparent;border-color:transparent;border-bottom-color:var(--fl-line);border-radius:0}
+  & .reminder-row:hover {background:var(--fl-raised);border-radius:var(--org-control);transform:none}
+  & .reminder-row > svg {color:var(--fl-sub)}
+  & .reminder-row:hover > svg {color:var(--fl-mint)}
+  & .reminder-title {overflow-wrap:anywhere}
+  & .reminder-card-name {width:fit-content;max-width:100%;background:var(--fl-raised)}
+  & .reminder-footnote {margin-top:var(--hk-display-gap,14px)}
+  @container reminders (max-width:440px) {
+    & .reminder-home-header {align-items:stretch;flex-direction:column}
+    & .reminder-heading-icon {width:38px;height:38px;border-radius:11px}
+    & .reminder-home-header h3 {font-size:20px;gap:6px}
+    & .reminder-row {padding-inline:0}
+  }
+}
+
+/* Calendar. Tint the active period separately from today; events keep their
+   category edge. Hour cells and draggable blocks retain their minute geometry. */
+#hk-main-content[data-page="agenda"] .agenda-page {
+  --agenda-accent:var(--fl-gold);
+  --agenda-ink:var(--fl-text);
+  --agenda-line:var(--fl-line);
+  --agenda-tint:var(--org-gold-bg);
+
+  & :is(.agenda-mini, .agenda-filter, .agenda-calendar-workspace) {
+    background:var(--fl-panel);
+    border:1px solid var(--fl-line);
+    border-radius:var(--fl-radius);
+    color:var(--fl-text);
+    box-shadow:none;
+  }
+  & .agenda-create > button:not(.bg-primary) {
+    color:var(--fl-mint);background:var(--fl-picked);border:1px solid var(--fl-edge);border-radius:var(--org-control)
+  }
+  & .agenda-create > button:not(.bg-primary):hover {border-color:var(--fl-mint)}
+  & .agenda-mini button[aria-pressed] {box-shadow:none;color:var(--fl-sub)}
+  & .agenda-mini button:hover {color:var(--fl-text);background:var(--fl-raised)}
+  & .agenda-mini button[aria-pressed=true] {
+    color:var(--fl-gold);background:var(--org-gold-bg);box-shadow:inset 0 0 0 1px var(--org-gold-edge)
+  }
+  & .agenda-mini button[aria-current=date], & .agenda-month-grid [aria-current=date] button[aria-pressed] {
+    color:var(--fl-soft);background:var(--fl-mint);font-weight:700;box-shadow:none
+  }
+  & .agenda-mini button[aria-current=date][aria-pressed=true] {outline:2px solid var(--fl-gold);outline-offset:1px}
+  & .agenda-category-list > button {color:var(--fl-sub);background:transparent;border-color:transparent}
+  & .agenda-category-list > button[aria-pressed=true] {color:var(--fl-text);background:var(--fl-soft);border-color:var(--fl-line)}
+  & .agenda-category-list > button:hover {border-color:var(--fl-edge);background:var(--fl-picked)}
+  & .agenda-category-count svg {color:var(--fl-mint)}
+  & .agenda-filter-title a {color:var(--fl-blue)}
+  & .agenda-period {background:var(--fl-panel);border-color:var(--fl-line)}
+  & .agenda-period > div:first-child > div > button {color:var(--fl-sub)}
+  & .agenda-period > div:first-child > div > button:nth-child(2) {color:var(--fl-mint)}
+  & .agenda-period > div:first-child > div > button:hover {background:var(--fl-raised)}
+  & .agenda-month > div:first-child {background:var(--fl-soft);color:var(--fl-sub)}
+  & .agenda-month-grid > div {background:var(--fl-soft);border-color:var(--fl-line)}
+  & .agenda-month-grid > div[data-selected] {background:var(--fl-panel)}
+  & .agenda-month-grid > div[data-selected=false]:hover {background:var(--fl-raised)}
+  & .agenda-month-grid > div[data-selected=true], & .agenda-week-date[aria-pressed=true] {
+    background:var(--org-gold-bg);
+    box-shadow:inset 0 0 0 2px var(--org-gold-edge);
+  }
+  & .agenda-month-grid > div[data-selected=true]:not([aria-current]) button[aria-pressed] {color:var(--fl-gold)}
+  & .agenda-add {color:var(--fl-mint);background:var(--fl-soft)}
+  & .agenda-add:hover {color:var(--fl-soft);background:var(--fl-mint)}
+  & .agenda-day-items button[draggable], & [data-agenda-block] {--hk-panel:var(--fl-raised)}
+  & .agenda-day-items button[draggable]:hover, & [data-agenda-block]:hover {box-shadow:inset 0 0 0 1px var(--fl-blue)}
+  & .agenda-view .grid.sticky {background:var(--fl-soft);border-color:var(--fl-line)}
+  & .agenda-view .grid.sticky > * {border-color:var(--fl-line)}
+  & .agenda-week-date > div {color:var(--fl-sub)}
+  & .agenda-week-date > div:last-child {color:var(--fl-text)}
+  & .agenda-week-date:is(:hover, [aria-pressed=true]) > div {color:var(--fl-gold)}
+  & .agenda-week-date[aria-current=date] > div {color:var(--fl-mint)}
+  & .agenda-week-date[aria-current=date]:not([aria-pressed=true]) {background:var(--fl-picked)}
+  & .agenda-view .grid.sticky:not(.grid-cols-8) > div:last-child {background:var(--fl-soft)}
+  & .agenda-view .grid.sticky:not(.grid-cols-8) .text-primary {color:var(--fl-mint)}
+  & .agenda-view .grid.sticky:not(.grid-cols-8) .text-white {color:var(--fl-text)}
+  & .agenda-view .grid.sticky + .grid > div {border-color:var(--fl-line);background:var(--fl-panel)}
+  & .agenda-view .grid.sticky + .grid > div:first-child {background:var(--fl-soft)}
+  & .agenda-view .grid.sticky + .grid > div > .border-b {border-color:var(--fl-line);color:var(--fl-sub)}
+  & .agenda-view .grid.sticky + .grid > div:not(:first-child) > .border-b:hover {background:var(--fl-raised)}
+  & .agenda-list h3.sticky {background:var(--fl-panel);color:var(--fl-gold);border-bottom:1px solid var(--fl-line)}
+  & .agenda-list-row {background:var(--fl-soft);border-color:var(--fl-line);border-radius:var(--org-control)}
+  & .agenda-list-row:hover {background:var(--fl-raised);border-color:var(--fl-edge)}
+  & .agenda-list-row > div:first-child {background:var(--fl-picked);border-color:var(--fl-edge)}
+  & .agenda-list-row > div:first-child > span {color:var(--fl-mint)}
+  & .agenda-list-row > div:nth-child(2) {flex-shrink:0}
+  & .agenda-list-row h4 {color:var(--fl-text)}
+  & .agenda-list-row h4 + div {color:var(--fl-sub);flex-wrap:wrap;row-gap:3px}
+  & .agenda-list-row > div:last-child {
+    color:var(--fl-sub);background:var(--fl-panel);border-color:var(--fl-line);max-width:35%;overflow-wrap:anywhere;
+  }
+  @container agenda (max-width:700px) {
+    & .agenda-month > div {min-width:420px}
+    & .agenda-month-grid > div[data-selected] {padding:4px}
+    & .agenda-month-grid > div[data-selected] > div:first-child {gap:1px}
+    & .agenda-month-grid button[aria-pressed], & .agenda-month-grid .agenda-add {width:24px;height:24px}
+    & .agenda-month-grid .agenda-day-items button[draggable] {padding-inline:3px}
+    & .agenda-view .grid-cols-8 {min-width:420px;grid-template-columns:52px repeat(7,minmax(0,1fr))}
+    & .agenda-view .agenda-week-date {padding-inline:4px}
+  }
+  @container agenda (max-width:580px) {
+    & .agenda-list-row {display:grid;grid-template-columns:auto 4px minmax(0,1fr);gap:6px 10px}
+    & .agenda-list-row > div:first-child {grid-row:span 2;width:48px;height:54px}
+    & .agenda-list-row > div:nth-child(2) {grid-row:span 2}
+    & .agenda-list-row > div:last-child {justify-self:start;max-width:100%}
+  }
+}
+
+/* Habits: one overview strip, followed by calendars using the user's colors. */
+#hk-main-content[data-page="habits"] .habit-page {
+  & .habit-heading p {color:var(--fl-sub)}
+  & .habit-actions > button:not(.bg-primary) {background:var(--fl-raised);color:var(--fl-text);border-color:var(--fl-line)}
+  & .habit-actions > button:not(.bg-primary):hover {color:var(--fl-gold);border-color:var(--org-gold-edge)}
+  & .habit-actions > button:not(.bg-primary) svg {color:var(--fl-gold)}
+  & .habit-summary {
+    gap:1px;
+    border-radius:var(--fl-radius);
+    border:1px solid var(--fl-line);
+    background:var(--fl-line);
+    overflow:hidden;
+    flex-shrink:0;
+  }
+  & .habit-summary > div {
+    --org-stat:var(--fl-blue);
+    background:var(--fl-panel);
+    border-radius:0;
+    border:0;
+    color:var(--fl-text);
+    padding:var(--hk-display-space,16px);
+    gap:clamp(6px,.7vw,16px);
+  }
+  & .habit-summary > div:nth-child(2) {--org-stat:var(--fl-mint)}
+  & .habit-summary > div:nth-child(3) {--org-stat:var(--fl-gold)}
+  & .habit-summary > div > svg {color:var(--org-stat);flex:none}
+  & .habit-summary > div > strong {color:var(--org-stat);line-height:1.25}
+  & .habit-summary span {color:var(--fl-sub)}
+  & .habit-week-summary i {background:var(--fl-mint);width:clamp(7px,.6vw,14px)}
+  & .habit-calendar-list {padding-inline:0}
+  & .habit-calendar {
+    border-radius:var(--fl-radius);
+    border-color:var(--fl-line);
+    background:linear-gradient(145deg,color-mix(in srgb, var(--habit-color) 8%, var(--fl-panel)),var(--fl-panel) 42%);
+    color:var(--fl-text);
+  }
+  & .habit-calendar header::before {
+    content:"";display:block;width:5px;height:1.2em;border-radius:4px;background:var(--habit-color);flex:none;
+  }
+  & .habit-calendar-meta, & .habit-weekday {color:var(--fl-sub)}
+  & .habit-calendar-meta i {background:color-mix(in srgb, var(--fl-sub) 46%, var(--fl-soft))}
+  & .habit-calendar-meta [aria-checked=true] i {background:var(--fl-mint)}
+  & .habit-calendar-meta [aria-checked=true] b {background:var(--fl-soft)}
+  & .habit-calendar nav {border-top:1px solid var(--fl-line);padding-top:6px;height:auto;margin:7px 0}
+  & .habit-calendar nav button:hover:not(:disabled) {color:var(--fl-mint);background:var(--fl-raised)}
+  & .habit-month-grid button {max-width:100%;border-radius:8px}
+  & .habit-month-grid button[data-status=empty]:not(:disabled) {color:var(--fl-text)}
+  & .habit-month-grid button[data-status=empty]:disabled {color:var(--fl-sub);opacity:.62}
+  & .habit-month-grid [data-status=missed] {color:var(--fl-rose);background:color-mix(in srgb, var(--fl-rose) 11%, var(--fl-panel))}
+  & .habit-month-grid [data-status=skipped] {color:var(--fl-sub);background:var(--fl-raised)}
+  & .habit-month-grid button[aria-current=date] {outline:2px solid var(--fl-gold);outline-offset:0}
+  & .habit-month-grid button:focus-visible {outline:2px solid var(--fl-mint);outline-offset:1px}
+  & .habit-today {background:var(--fl-picked);color:var(--fl-mint);border:1px solid var(--fl-edge);font-weight:600}
+  & .habit-today:hover:not(:disabled) {border-color:var(--fl-mint)}
+  & .habit-calendar:has([aria-current=date]:is([data-status=done], [data-status=skipped])) .habit-today {
+    background:var(--fl-soft);color:var(--fl-text);border-color:var(--fl-line);
+  }
+  @container habit (max-width:580px) {
+    & .habit-summary > div {padding:9px}
+    & .habit-summary > div:nth-child(3) {grid-column:1/-1}
+    & .habit-week-summary {flex-wrap:nowrap}
+    & .habit-summary strong {font-size:20px}
+    & .habit-summary span {font-size:13px}
+  }
+}
+
+/* These markers belong to the agenda/habit sheets and reminder dialogs only. */
+:root body :is([role=dialog].fl-organize-dialog, .ub-modal:has(.fl-reminder-content)) {
+  background:var(--fl-panel);
+  border-color:var(--fl-line);
+  border-radius:var(--fl-radius);
+  & :is(h2,h3) {color:var(--fl-text);overflow-wrap:anywhere}
+  &.fl-organize-dialog button[aria-pressed=true]:not([style]) {color:var(--fl-gold);background:var(--org-gold-bg);border-color:var(--org-gold-edge)}
+  &.fl-organize-dialog button[aria-pressed=true][style] {outline:2px solid var(--fl-gold);outline-offset:2px}
+  &.fl-organize-dialog :is(.text-slate-500, .text-slate-400) {color:var(--fl-sub)}
+  &.fl-organize-dialog .text-yellow-400 {color:var(--fl-gold)}
+  & :is(.text-slate-300, .ub-note, .ub-field, .ub-pair span) {color:var(--fl-sub)}
+  & :is(input:not([type=checkbox], [type=radio], [type=color]), select, textarea) {
+    color:var(--fl-text);background-color:var(--fl-soft);
+  }
+  & :is(input:not([type=checkbox]), select, textarea):focus {outline:2px solid var(--fl-mint);outline-offset:1px}
+  & .ub-button:not(.ub-primary, .ub-danger) {color:var(--fl-text);background:var(--fl-raised);border-color:var(--fl-line)}
+  & .ub-pair {border-color:var(--fl-line);gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
+  & .ub-pair > div {min-width:0}
+  & .ub-pair .ub-actions {flex-wrap:wrap}
+  & .ub-note {font-size:var(--fl-sm);overflow-wrap:anywhere}
+  & .fl-reminder-content {font-size:var(--fl-body);overflow-wrap:anywhere}
+  & .fl-reminder-content h3 {font-size:var(--fl-lg)}
+  & .fl-reminder-content .ub-button {font-size:var(--fl-sm)}
+}
+:root:is([data-material=light], [data-theme=light]) .ub-modal:has(.fl-reminder-content) input {color-scheme:light}
+@media(forced-colors:active) {
+  #hk-main-content :is(.habit-page,.agenda-page,.todo-page) :is(button:focus-visible, button[aria-pressed=true]) {
+    outline:2px solid Highlight;outline-offset:-2px;
+  }
+}
+

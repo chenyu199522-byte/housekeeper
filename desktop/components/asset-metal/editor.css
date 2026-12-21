@@ -1,0 +1,44 @@
+.hk-assets .ah-credit.ah-art .ah-name {width:100%;height:100%}
+.hk-assets .ah-credit.ah-art .ah-pair {grid-template-columns:repeat(2,minmax(0,1fr));display:grid}
+.hk-assets .ah-credit.ah-art .ah-pair>span {min-height:0}
+.hk-assets .ah-credit .ah-perk small {white-space:nowrap;flex-shrink:1;overflow:hidden;text-overflow:ellipsis}
+.hk-assets .ah-credit .ah-perk svg {flex-shrink:0}
+.hk-assets .ah-credit .ah-upper {position:relative}
+.hk-assets .ah-credit .ah-upper .ah-bill {white-space:nowrap;font-size:12.5px}
+.hk-assets .cm-panel {display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--aw-soft);padding:12px;border:1px solid var(--aw-line);border-radius:13px;margin-top:12px}
+.hk-assets .cm-panel:focus {outline:none}
+.hk-assets .cm-panel select {max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hk-assets .cm-panel input[hidden] {display:none}
+.hk-assets .cm-panel>input {width:155px;background:var(--aw-panel)}
+.hk-assets .cm-panel>button {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 10px;border-radius:8px}
+.hk-assets .cm-panel>button:not(.ah-main) {background:var(--aw-panel)}
+.hk-assets .cm-colors {display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:4px}
+.hk-assets .cm-colors button {display:grid;place-items:center;width:25px;height:25px;border-radius:50%;border:1px solid #ffffff42;box-shadow:inset 0 1px #ffffff28;color:white}
+.hk-assets .cm-colors button[aria-pressed=true] {outline:2px solid var(--aw-mint);outline-offset:2px}
+.hk-assets .cm-colors button svg {filter:drop-shadow(0 1px 2px #061122cf)}
+.hk-assets [data-cm-id] .cm-paint {position:absolute;display:grid;place-items:center;z-index:4;top:9px;right:23px;opacity:0;padding:0;width:29px;height:29px;color:white;background:#0d192cde;border-radius:50%;border:1px solid #ffffff47;box-shadow:0 2px 7px #070b1755;cursor:pointer;pointer-events:none}
+.hk-assets .pv-cell .cm-paint {right:9px;top:calc(50% - 15px)}
+.hk-assets .pv-cell:has(.pv-pinned) .cm-paint {right:calc(5% + 35px)}
+.hk-assets [data-cm-id]:hover .cm-paint,.hk-assets .cm-paint:focus-visible {pointer-events:auto;opacity:1}
+.hk-assets .cm-paint:hover {color:#8af3d1;background:#0d192c}
+@media(hover:none){.hk-assets [data-cm-id] .cm-paint{opacity:1;pointer-events:auto}}
+.hk-assets .pv-sync {font-size:12px;line-height:16px;display:flex;gap:6px;align-items:center;font-weight:450}
+.hk-assets .pv-sync[data-sync=success] {color:var(--aw-mint)}
+.hk-assets .pv-sync[data-sync=waiting],.hk-assets .pv-sync[data-sync=incomplete]{color:var(--aw-gold)}
+.hk-assets .pv-sync[data-sync=failed] {color:var(--aw-rose)}
+.hk-assets .pv-sync span {display:inline-block;background:currentColor;border-radius:50%;width:6px;height:6px}
+.hk-assets .pv-asidebook {margin-top:15px}
+.hk-assets .pv-asidebook header>svg {color:var(--aw-blue)}
+.hk-assets .pv-numbers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.hk-assets .pv-numbers span {font-size:12.5px;color:var(--aw-sub)}
+.hk-assets .pv-numbers span:last-child {padding-left:14px;border-left:1px solid var(--aw-line)}
+.hk-assets .pv-numbers b {display:block;font-size:17px;margin-top:3px;overflow-wrap:anywhere}
+.hk-assets .pv-numbers .ah-red {color:var(--aw-rose)}
+.hk-assets .ah-board .ah-tickets {margin-top:15px}
+.hk-assets .ah-tools>.ah-switch button[aria-pressed=true],.hk-assets .ah-switch button[aria-pressed=true]{background:var(--aw-selected);color:var(--aw-mint)}
+.hk-assets .ah-switch {background:var(--aw-soft);color:var(--aw-sub)}
+@container rewards (max-width:1330px){.hk-assets .pv-asidebook{margin-top:0}}
+@container ahcredit (max-width:340px){
+ .hk-assets .ah-credit.ah-art .ah-pair :is(b,strong){font-size:16px}
+ .hk-assets .ah-credit .ah-upper .ah-bill{font-size:12px;gap:4px}
+}

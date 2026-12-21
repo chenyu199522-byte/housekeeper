@@ -1,0 +1,97 @@
+import {it,expect} from 'vitest';
+import type {User} from '../types';
+import {annualValue,getOffers,offerState,quoteOffer,saveOffer,type CardOffer} from './cardOffers';
+import {profileOf,setWalletProfile} from './walletBenefits';
+import {commitImport,parsePacket} from './offerTransfer';
+import {addOfferUse,editOfferUse,offerHistory,offerProgress,offerUses} from './offerUsage';
+import {orderOffers} from './offerOrder';
+const day='2026-12-19',next='2027-01-01',node='account:a';
+const source={id:'one',merchant:'Lazy Dog Restaurant & Bar',title:'Lazy Dog Restaurant & Bar 优惠',status:'enrolled' as const};
+const points={...source,terms:'Lazy Dog Restaurant & Bar\nEarn +4 Membership Rewards® points per eligible dollar spent, up to 5,000 points\nExpires 12/27/26'};
+const pct={...source,terms:'Earn 20% back on purchases, up to a total of $70',rateBps:2000};
+const fixed={...source,terms:'Spend $50 or more, earn $25 back, up to 3 times (total of $75).'};
+const add=(o:CardOffer,n:number,id='A',date=day)=>addOfferUse(o,{id,usedOn:date,spendCents:n},date);
+const paid=(o:CardOffer,id:string,value:number,date=day)=>editOfferUse(o,id,{...offerUses(o).find(u=>u.id===id)!,receivedOn:date,receivedCents:value},date);
+function user(){return {id:'qa',financeAccounts:[{id:'a',name:'American Express Gold',accountType:'credit',active:true}]} as User;}
+it('tracks partial points in the active list, clamps the final spend and re-opens on correction or refund',()=>{
+  const first=add(points,50000);
+  expect(offerProgress(first,day)).toMatchObject({points:2000,remainingPoints:3000,used:1,exhausted:false});
+  expect(offerState(first,day)).toBe('enrolled');
+  const full=add(first,200000,'B');
+  expect(offerHistory(full).map(x=>x.points)).toEqual([3000,2000]);
+  expect(offerState(full,day)).toBe('used');
+  expect(()=>add(full,100,'C')).toThrow(/上限/);
+  const less=editOfferUse(full,'B',{...offerUses(full)[1],receivedOn:day,receivedPoints:1000},day);
+  expect(offerProgress(less,day)).toMatchObject({remainingPoints:2000,pending:1});
+  expect(annualValue({nodeId:node,revision:1,offers:[less]},'2026','无').hasOffers).toBe(false);
+  expect(offerProgress(editOfferUse(full,'A',undefined,day),day).points).toBe(5000);
+  expect(offerProgress(editOfferUse(first,'A',undefined,day),day).remainingPoints).toBe(5000);
+  expect(offerProgress(add(points,200000),day)).toMatchObject({points:5000,remainingPoints:0,exhausted:true});
+});
+it('counts redemptions only once per qualifying use, guards repeats, refuses wrong dates and tiny purchases',()=>{
+  const first=add(fixed,15000);
+  expect(offerProgress(first,day)).toMatchObject({used:1,remainingUses:2,cashCents:2500,remainingCents:5000});
+  expect(add(first,15000)).toBe(first);
+  expect(()=>add(first,5000)).toThrow();
+  expect(()=>add(first,4999,'B')).toThrow(/门槛/);
+  for(const bad of [{start:next},{end:'2026-12-18'},{archived:true},{status:'available' as const}])
+    expect(()=>add({...fixed,...bad},5000)).toThrow();
+  const full=add(add(first,6000,'B'),5000,'C');
+  expect(offerProgress(full,day)).toMatchObject({exhausted:true,remainingUses:0});
+  expect(()=>add(full,5000,'D')).toThrow();
+  expect(offerState(editOfferUse(full,'B',undefined,day),day)).toBe('enrolled');
+});
+it('distinguishes qualifying purchases from redemptions of a one-time credit',()=>{
+  const once={...source,terms:'Earn a one-time $25 statement credit after you spend a minimum of $100 in one or more purchases.'};
+  const part=add(once,4000);
+  expect(offerProgress(part,day)).toMatchObject({remainingUses:1,qualifyingCents:4000,pending:0,used:0});
+  expect(offerState(part,day)).toBe('enrolled');
+  const full=add(part,6000,'B');
+  expect(offerProgress(full,day)).toMatchObject({cashCents:2500,exhausted:true,used:1});
+  expect(()=>add(full,10000,'C')).toThrow();
+  expect(()=>add({...source,terms:'Earn 5% back on a single purchase, up to a total of $50',uses:[{id:'U',usedOn:day,spendCents:1000}]},1000)).toThrow();
+});
+it('settles multiple cash receipts without a channel, preserves translations and distinguishes annual limits and actual credit years',()=>{
+  const u=user(),r={...pct,terms:pct.terms+' per calendar year',translationOrigin:'dot' as const,translationZh:'20% 返现，每年最多 $70'};
+  let o=add(r,30000);
+  expect(quoteOffer(o,40000,day)).toBe(1000);
+  o=add(o,20000,'B');
+  expect(offerProgress(o,day)).toMatchObject({remainingCents:0,cashCents:7000});
+  expect(offerProgress(o,next)).toMatchObject({remainingCents:7000,exhausted:false,used:0});
+  o=paid(paid(o,'A',6000),'B',1000,next);
+  o=add(o,5000,'C',next);
+  saveOffer(u,node,o,0,next);
+  expect(annualValue(profileOf(u,node),'2026','无').offers).toBe(6000);
+  expect(annualValue(profileOf(u,node),'2027','无').offers).toBe(1000);
+  expect(offerProgress(o,next)).toMatchObject({remainingCents:6000,pending:1});
+  expect(()=>setWalletProfile(u,node,{opened:next},1)).toThrow();
+});
+it('keeps legacy history once and protects partial imported uses from a subsequent export',()=>{
+  const old={...fixed,usedOn:day,receivedOn:day,receivedCents:2500};
+  const more=add(old,6000);
+  expect(more.usedOn).toBeUndefined();
+  expect(offerHistory(more)).toHaveLength(2);
+  expect(annualValue({nodeId:node,revision:1,offers:[more]},'2026','无').offers).toBe(2500);
+  const u=user(),offer={...points,id:crypto.randomUUID()};
+  const pack={format:'housekeeper.card-offers',version:1,generatedAt:'2025-12-10T00:00:00.000Z',card:{product:'amex',ref:crypto.randomUUID(),label:'金卡'},offers:[offer]};
+  const packet=()=>JSON.stringify(pack);
+  commitImport(u,node,packet(),0);
+  const current=add(getOffers(u,node)[0],1000);
+  saveOffer(u,node,current,1,day);
+  pack.generatedAt='2025-12-11T00:00:00.000Z';offer.terms='changed';
+  expect(commitImport(u,node,packet(),2).protectedCount).toBe(1);
+  expect(offerProgress(getOffers(u,node)[0],day).points).toBe(40);
+  for(const fake of [{uses:current.uses},{usageRule:{mode:'repeat'}}])expect(()=>parsePacket(JSON.stringify({...pack,offers:[{...offer,...fake}]}))).toThrow();
+});
+it('orders by cash reward, rate, deadline, category priority, missing values last, without filtering',()=>{
+  const a={...fixed,merchant:'Baccarat',end:'2026-12-22'};
+  const b={...source,merchant:'Sephora',terms:'Earn 50% back on purchases, up to a total of $30',end:'2026-12-21'};
+  const c={...pct,end:'2026-12-23'};
+  const rows=[points,b,c,a];
+  expect(orderOffers(rows,day,'','amount')).toEqual([c,b,a,points]);
+  expect(orderOffers(rows,day,'','rate')).toEqual([b,c,a,points]);
+  expect(orderOffers(rows,day,'','soon')).toEqual([b,a,c,points]);
+  expect(orderOffers(rows,day,'餐饮','soon')).toEqual([c,points,b,a]);
+  expect(orderOffers(rows,day,'奢侈品','rate')).toEqual([a,b,c,points]);
+  expect(orderOffers(rows,day,'','late')).toEqual([c,a,b,points]);
+});

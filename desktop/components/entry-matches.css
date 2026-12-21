@@ -1,0 +1,17 @@
+.hk-entry-matches {
+  border:1px solid color-mix(in srgb, var(--hk-warning,#f7be63) 38%,transparent);
+  background:color-mix(in srgb, var(--hk-warning,#f7be63) 6%,transparent);
+  color:inherit; padding:12px 14px; border-radius:12px; font-size:14px; line-height:1.5;
+}
+.hk-entry-matches>strong,.hk-entry-matches>label,.hk-entry-matches li,.hk-entry-matches li button,.hk-entry-confirm {
+  display:flex; align-items:center; gap:8px;
+}
+.hk-entry-matches ul {list-style:none; padding:0; margin:6px 0 0; max-height:180px; overflow:auto;}
+.hk-entry-matches li {padding:6px 0;justify-content:space-between; flex-wrap:wrap;}
+.hk-entry-matches li+li {border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);}
+.hk-entry-matches li div {flex:1 1 140px; min-width:0; overflow-wrap:anywhere;}
+.hk-entry-matches li div span,.hk-entry-matches li div small {font-size:13px; display:block;}
+.hk-entry-matches li button {padding:6px 9px; border-radius:8px; background:color-mix(in srgb,currentColor 9%,transparent); color:inherit; gap:4px;}
+.hk-entry-matches li button:hover {background:color-mix(in srgb,currentColor 15%,transparent);}
+.hk-entry-matches>label,.hk-entry-confirm {padding-block:6px; cursor:pointer;}
+.hk-entry-matches>label>input[type=checkbox],.hk-entry-confirm>input[type=checkbox] {width:16px; height:16px; flex:none; accent-color:var(--hk-accent,#4fcab4);}

@@ -1,0 +1,142 @@
+.af-workspace .fm-scroll{min-width:0;min-height:0;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-gutter:stable;display:flex;flex-direction:column}
+.af-workspace .fm-flow{display:grid;grid-template-columns:clamp(394px,25%,548px) minmax(0,1fr);gap:clamp(22px,1.9cqi,46px);align-items:start;align-content:start}
+.fm-flow .nf{--mint:var(--aw-mint);--red:var(--aw-rose);--line:var(--aw-line);color:var(--aw-text);min-width:0}
+.nf .nf-in{color:var(--aw-mint)}.nf .nf-out{color:var(--aw-rose)}
+.nf .nf-wires path.nf-in{color:var(--aw-mint)}.nf .nf-wires path.nf-out{color:var(--aw-rose)}
+.nf .nf-head h3{color:var(--aw-text)}.nf .nf-head small{color:var(--aw-sub);font-weight:450;font-size:12px}
+.af-workspace .fm-flow .af-toolbar{display:flex;align-items:center;gap:8px 13px;flex-wrap:wrap;justify-content:start;border:0;padding:0;min-height:38px;margin:0}
+.fm-flow .af-toolbar-controls{margin-left:auto;flex-wrap:wrap}
+.af-workspace .fm-flow .af-period button{min-height:27px;padding:3px 10px}
+.fm-flow select{max-width:205px;border:1px solid var(--aw-line);background:var(--aw-soft);border-radius:8px;font-size:13px;padding:6px 8px;color:var(--aw-text)}
+.nf .nf-detail{min-width:0}.nf .nf-cat{min-width:0;overflow-wrap:anywhere}.nf .nf-amt{max-width:65%;overflow-wrap:anywhere;white-space:normal}
+.nf .nf-parts{min-width:0}.nf .nf-cat svg{flex-shrink:0}
+.nf .nf-head button,.nf .nf-cat small,.nf .nf-sum span,.nf .nf-net span{color:var(--aw-sub)}
+.nf .nf-amt:hover{color:var(--aw-text)}
+.nf .nf-head button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.nf .nf-head button svg{width:14px;height:14px}
+.nf-ledger{max-height:65vh;overflow:auto;font-size:14px;font-variant-numeric:tabular-nums}
+.nf-ledger small{color:var(--hk-muted);font-size:12px}
+.nf .nf-warning{font-size:13px;color:var(--aw-gold)}
+.fm-breakdown{padding-block:12px;color:var(--aw-sub);font-size:13px}
+.fm-breakdown summary{cursor:pointer;width:max-content}
+.fm-breakdown .af-period-summary{position:static;max-width:100%;width:auto}
+.hk-assets .ah-credit .cm-paint.fm-edit{right:60px}
+.hk-assets .ah-credit .cm-paint.fm-setup{right:94px}
+.hk-assets .pv-cell .cm-paint.fm-edit{right:45px}
+.hk-assets .pv-cell:has(.pv-pinned) .cm-paint.fm-edit{right:calc(5% + 70px)}
+@container ahcards (min-width:980px) and (max-width:1260px){
+ .hk-assets .ah-board>.ah-tools{gap:6px}
+ .hk-assets .ah-tools .ah-switch button{padding-inline:6px;gap:4px}
+ .hk-assets .ah-tools label input[type=search]{max-width:140px}
+ .hk-assets .ah-tools select{padding-inline:6px}
+}
+.ub-modal:has(> .asset-manager.hk-direct-edit){width:min(540px,100%)}
+.asset-manager.hk-direct-edit{display:block;min-height:0;max-height:75vh;overflow:auto}
+.asset-manager.hk-direct-edit>.asset-account-form{height:auto;min-height:0;width:100%;border:none}
+.aw-wallet-grid .wallet-detail .wallet-rail .tabs{flex-wrap:wrap;display:flex}
+.aw-wallet-grid .wallet-detail .tabs button{flex:1 0 104px;font-size:14px;min-height:36px}
+.aw-wallet-grid .aw-card-hero .aw-identity dl{display:flex;gap:12px;flex-wrap:wrap}
+.af-workspace .fm-flow.af-main{display:block;overflow:auto}
+.aw-wallet-grid .wallet-detail .wallet-rail[data-pinned]:has([data-wallet-tab=flow]) {
+  background:var(--aw-panel,#101929);
+  backdrop-filter:blur(22px);
+}
+.aw-wallet-grid .wallet-detail .fm-single-card .nf-map {
+  scroll-margin-block-start:calc(var(--wallet-offset) + 7px);
+}
+.af-workspace .wallet-detail .fm-flow.fm-single-card{display:block;min-width:0;padding:5px 2px 16px}
+.af-workspace .fm-single-card .af-toolbar button.fm-detail-open{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 10px;border:1px solid var(--aw-line);border-radius:9px;color:var(--aw-sub);font-size:13px;white-space:nowrap}
+.af-workspace .fm-single-card .af-toolbar .fm-detail-open:hover{color:var(--aw-mint);background:var(--aw-soft)}
+.aw-wallet-grid .aw-card-hero .aw-card-tools{column-gap:11px;row-gap:2px}
+.aw-wallet-grid .aw-card-hero .aw-card-tools button{white-space:nowrap;display:inline-flex;align-items:center}
+.aw-wallet-grid .wallet-detail .wallet-rail .tabs:has([data-wallet-tab=flow]) button{flex-basis:98px;white-space:nowrap}
+@container openview (max-width:635px) {
+ .aw-wallet-grid .wallet-detail .wallet-rail .tabs:has([data-wallet-tab=flow]) button{flex-basis:4.4em}
+ .aw-wallet-grid .wallet-detail .wallet-rail .tabs:has([data-wallet-tab=flow]) svg{display:none}
+}
+@container openview (max-width:420px) {
+ .aw-wallet-grid .wallet-detail .wallet-rail .tabs:has([data-wallet-tab=flow]) button{flex-basis:30%;white-space:normal}
+}
+.fm-protected{margin:auto;display:flex;flex-wrap:wrap;align-items:center;gap:15px;font-size:14px}
+.fm-protected button{color:var(--aw-mint);padding:8px}
+@container card-flow-workspace (min-width:1066px) and (max-width:1120px){
+ .af-workspace .fm-flow{grid-template-columns:350px minmax(0,1fr);gap:16px}
+}
+@container card-flow-workspace (max-width:1065px){
+ .af-workspace .fm-flow{grid-template-columns:minmax(0,1fr)}
+ .fm-flow .nf{grid-row:1}
+}
+@container card-flow-workspace (max-width:650px){
+ .af-workspace[data-asset-view] .af-view-tabs{width:100%;display:flex;flex-wrap:wrap;justify-content:center}
+ .af-workspace[data-asset-view] .af-view-tabs button{font-size:12px;white-space:normal;min-width:0}
+}
+
+.af-workspace .af-view-tabs{max-width:100%;flex-wrap:wrap}
+.af-workspace[data-asset-view] .af-view-tabs button[data-asset-tab=best] svg{color:var(--aw-gold)}
+.af-workspace .fm-best[hidden]{display:none!important}
+/* Large zoom can leave less room than the two finance toolbars occupy.
+   Let the outer finance page scroll instead of collapsing the whole view. */
+.finance-page-scroll .cf-workspace.af-workspace[data-asset-view]{min-height:310px}
+/* Points and Planning own their scrollbars. Avoid reserving space twice.
+   The Best Card view uses the same scroll area even on short windows. */
+.af-workspace .fm-scroll:has(>.rp-page,>.ap-planner){scrollbar-gutter:auto}
+.af-workspace .fm-scroll>:is(.rp-page,.ap-planner){scrollbar-width:thin;scrollbar-gutter:stable}
+.af-workspace .fm-best .best-card-view{
+  grid-area:auto;align-self:stretch;flex:none;min-width:0;overflow:visible;max-height:none;
+  padding:clamp(4px,.9cqw,14px);background:transparent;border:none;
+}
+.fm-best .wo-flex>p.wo-scope{color:var(--aw-sub);font-size:14px;margin-left:6px}
+.fm-best .wo-compare>header{flex-wrap:wrap}
+.fm-best .wo .wo-empty{padding:clamp(18px,2.4cqw,40px) 12px;gap:8px}
+.fm-best .wo .wo-empty svg{color:var(--aw-mint)}
+.fm-best .wo .wo-picks{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 18px;color:var(--aw-sub);font-size:.9em}
+.fm-best .wo-picks span{margin-right:4px}
+.fm-best .wo-picks button{min-height:32px;padding:5px 12px;border:1px solid var(--aw-line);border-radius:10px;
+  background:var(--aw-soft);color:var(--aw-text);max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.fm-best .wo-picks button:hover,.fm-best .wo-picks button[aria-pressed=true]{
+  background:var(--aw-selected);border-color:color-mix(in srgb,var(--aw-mint) 48%,transparent);color:var(--aw-mint)}
+@container card-flow-workspace (max-width:650px) {
+  .af-workspace[data-asset-view] .af-view-tabs button{flex:1 0 auto;white-space:nowrap;padding:5px 6px}
+}
+@container card-flow-workspace (max-width:525px) {
+  .af-workspace[data-asset-view] .af-view-tabs svg{display:none}
+}
+@container card-flow-workspace (max-width:390px) {
+  .af-workspace[data-asset-view] .af-view-tabs button{flex-basis:30%}
+}
+
+/* Keep the asset tab strip in place when Flow has more tools than its peers. */
+@container card-flow-workspace (max-width:1140px) {
+  .af-workspace[data-asset-view] .cf-workspace-heading .af-view-tabs button{padding-inline:7px}
+  .af-workspace[data-asset-view=flow] .cf-workspace-tools button{padding-inline:7px;gap:4px}
+}
+@container card-flow-workspace (max-width:1030px) {
+  .af-workspace[data-asset-view] .cf-workspace-heading .af-view-tabs svg{display:none}
+}
+@container card-flow-workspace (max-width:920px) {
+  .af-workspace[data-asset-view=flow] .cf-workspace-tools :is(button:not([aria-label]),.cf-template) svg{display:none}
+  .af-workspace[data-asset-view=flow] .cf-workspace-tools{gap:4px}
+  .af-workspace[data-asset-view=flow] .cf-workspace-tools button{padding-inline:5px;font-size:12px}
+  .af-workspace[data-asset-view] .cf-workspace-heading{column-gap:6px}
+  .af-workspace[data-asset-view] .cf-workspace-heading .af-view-tabs button{padding-inline:4px;font-size:13px}
+}
+@container card-flow-workspace (max-width:810px) {
+  .af-workspace .cf-template span span{display:none}
+}
+
+/* The day view uses the same date controls and track as weekly summaries.
+   On wide screens put the optional range in the central gap. */
+.af-workspace .fm-scroll.fm-flow .af-period-range[aria-hidden=true]{visibility:hidden}
+.af-workspace .fm-scroll.fm-flow .af-period-range{white-space:nowrap}
+@container flow (min-width:930px) {
+  .af-workspace .fm-scroll.fm-flow .af-period-range{order:-1}
+}
+@container flow (max-width:1100px) {
+  .af-workspace .fm-scroll.fm-flow .af-toolbar select{order:1}
+}
+@container flow (max-width:929px) {
+  .af-workspace .fm-scroll.fm-flow .af-toolbar-controls{margin-inline-start:0}
+}
+@container flow (max-width:400px) {
+  .af-workspace .fm-scroll.fm-flow .af-period-range[aria-hidden=true]{display:none}
+}

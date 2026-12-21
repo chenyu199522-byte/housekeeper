@@ -1,0 +1,124 @@
+.todo-page { color: var(--hk-text); }
+
+.todo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--hk-field);
+  border: 1px solid var(--hk-line);
+  border-radius: 13px;
+}
+.todo-tab, .todo-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.todo-tab { color: var(--hk-muted); }
+.todo-tab:hover { color: var(--hk-text); }
+.todo-tab[aria-pressed='true'] {
+  background: var(--hk-panel);
+  color: var(--hk-accent-ink);
+  box-shadow: 0 0 0 1px var(--hk-line), 0 1px 3px #0001;
+}
+.todo-action {
+  border: 1px solid var(--hk-line);
+  background: var(--hk-panel);
+  color: var(--hk-text);
+}
+.todo-action:hover { background: var(--hk-raised); }
+.todo-delete-action:hover { color: var(--hk-negative); }
+
+.todo-composer, .todo-list-composer {
+  background: var(--hk-panel);
+  border: 1px solid var(--hk-line);
+}
+.todo-composer { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.todo-list-composer:focus-within {
+  border-color: var(--hk-accent-ink);
+}
+.todo-page :is(.todo-composer, .todo-list-composer, .todo-checklist) :is(input, textarea)::placeholder {
+  color: var(--hk-muted);
+  opacity: 1;
+}
+.todo-swatch {
+  border: 1px solid #19243640;
+  box-shadow: inset 0 1px #fff7;
+}
+.todo-swatch:hover, .todo-swatch:focus-visible {
+  outline: 2px solid var(--hk-accent-ink);
+  outline-offset: 2px;
+}
+.todo-canvas {
+  border: 1px solid var(--hk-line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  background-color: var(--hk-field);
+  background-image: radial-gradient(circle, var(--hk-line) .8px, transparent 1px);
+  background-size: 18px 18px;
+}
+.hk-app[data-wallpaper='image'] .todo-canvas { background-color: var(--hk-glass-panel); }
+.todo-empty, .todo-muted { color: var(--hk-muted); }
+.todo-checklist-entry { border-color: var(--hk-line); }
+.todo-edit-field { color: var(--hk-text); background: var(--hk-field); border-color: var(--hk-line); }
+.todo-confirm { color: var(--hk-positive); }
+.todo-add { background: rgb(var(--color-primary)); color: var(--hk-on-accent); }
+.todo-checklist {
+  border: 1px solid var(--hk-line);
+  border-top: 3px solid var(--todo-category);
+  background: var(--hk-panel);
+  color: var(--hk-text);
+}
+@media (max-width: 450px) {
+  .todo-tab { padding-inline: 7px; font-size: 13px; }
+}
+
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .todo-page {
+  --board-toolbar-space:var(--studio-gap,var(--hk-display-gap,14px));
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .todo-page :is(.todo-tab,.todo-action) {
+  font-size:max(13px,calc(var(--hk-display-body,15px) - 1px));
+  min-height:max(34px,calc(20px + var(--hk-display-space,16px)));
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .todo-page .todo-checklist-grid {
+  --grid-gutter:var(--hk-display-gap,14px);
+  gap:var(--card-gap,var(--grid-gutter));
+}
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .todo-page .todo-checklist {
+  padding:var(--hk-display-space,16px);
+}
+
+/* Preserve the absolute board's saved geometry and drag behavior. Only the automatic grid can reflow. */
+.ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .todo-page [data-todo-board][data-fit=true] {
+  padding:var(--hk-display-space,16px);gap:var(--hk-display-gap,14px);
+}
+@media(max-width:1000px) {
+  .ve-surface[data-density]:where(:not([data-density=custom])):where(:not([data-ve-custom-main])) .todo-page .todo-unified-board .todo-canvas:has([data-fit=true]) {
+    max-height:none; overflow:visible;
+  }
+}
+
+/* The usable checklist width changes independently of the app's sidebar. */
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .todo-page .todo-checklists .todo-checklist-grid {
+  --grid-card-min:calc(15rem + 3 * var(--hk-display-space,16px));
+  grid-template-columns:var(--grid-custom-columns,repeat(auto-fill,minmax(min(100%,var(--grid-card-min)),1fr)));
+  align-items:start;
+}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .todo-checklist .todo-checklist-items {
+  max-height:none;
+  overflow:visible;
+  font-size:var(--hk-display-body,15px);
+}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .todo-checklist-items button.text-sm {font-size:inherit;overflow-wrap:anywhere}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .todo-checklist > div:first-child {flex-wrap:wrap}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .todo-checklist > div:first-child > button {flex-basis:7rem;overflow-wrap:anywhere}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .reminder-home {container:reminders/inline-size}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .reminder-home-header {flex-wrap:wrap;margin-bottom:var(--hk-display-gap,14px)}
+.ve-surface[data-density]:where(:not([data-density=custom], [data-ve-custom-main])) .reminder-amount {min-width:0;overflow-wrap:anywhere}
+

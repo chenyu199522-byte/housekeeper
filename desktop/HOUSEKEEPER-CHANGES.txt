@@ -1,0 +1,130 @@
+Housekeeper · Independent adaptation by YU
+
+1.0.0 Stable · First public release by YU
+Public version numbers start at 1.0.0. The 2.x history below documents
+earlier private builds. The public application uses a separate installation
+identity. The assistant protocol and backup schema retain their own versions.
+The Windows installer omits the unused optional elevation helper.
+
+Modified from KatanOS 1.0.9 by Kevin Ricchiuto (Katania91).
+Upstream revision b4baa77851d393690b8671cda9770de52329e2d8
+https://github.com/Katania91/KatanOS
+
+KatanOS © 2020-2026 Kevin Ricchiuto
+KatanOS upstream license: Apache License, Version 2.0 (LICENSE-KatanOS)
+YU original contributions: LicenseRef-YU-NonCommercial-1.0 (LICENSE)
+
+YU developed and maintains the independent Housekeeper adaptation. Upstream
+does not publish this edition or receive sponsorship through its support page.
+
+Housekeeper changes include the Chinese desktop interface and page layout
+editor, multi-job work income, time usage, personal finance and card management,
+bank reward tracking, assistant operations and audit history, optional data
+protection, local backups and an isolated demo. Housekeeper replaces the original
+product presentation, distribution metadata and Windows launch experience.
+The build includes modified JavaScript, CSS, HTML, metadata and brand assets.
+Only the private edition retains legacy identifiers for installation compatibility.
+
+For the original license, author and notices, see LICENSE-KatanOS, AUTHORS and NOTICE
+in the source tree or LICENSE-KatanOS, AUTHORS-KatanOS.txt and NOTICE-KatanOS
+in the Windows distribution. Additional attributions are in THIRD_PARTY_NOTICES.md
+and the licenses folder. All third-party rights remain with their owners.
+
+Housekeeper 2.2.1 public edition
+The Windows executable, tray, splash screen and in-app identity carry the
+independent YU Housekeeper artwork. The public Windows identity is
+app.yu.housekeeper. Older private installations keep their own compatibility
+identifiers. The public edition uses newly drawn backgrounds, card designs,
+badges and locally generated sound. It excludes reference graphics, third-party
+card reproductions and the original Discord service identity. Public search
+and weather integrations are limited separately from the private build.
+Changes include responsive layouts, additional layout editor targets, lock
+screen input protection and the author and sponsorship screens.
+
+Housekeeper 2.2.2 public edition
+YU added a separately versioned local artwork library, preview, switching,
+offline pack tooling and compatibility checks. User packs stay outside the
+application and are excluded from the source and Windows distributions.
+
+Housekeeper 2.3.0 public edition
+YU added per-card merchant offers, confirmed proceeds, cross-card comparison,
+versioned file import and isolated demonstration records. Improved responsive
+layouts, keyboard reachability and vertical scrolling across modules. The
+browser extension is a separate optional project. This edition contains no
+personal artwork pack and does not enroll offers through a bank.
+
+2.4.0 · YU
+Added adaptive spacing, per-page density preferences and scrolling on smaller windows. Added import of confirmed offer terms with deferred channel review. No changes to financial accounts or bank connections.
+
+2.4.9 · YU
+Added account card sleeves, two card artwork styles, a separate points history, repayment and cashback details, and a 13-account demonstration. Updated cash flow, card earnings and bank activity views. Existing bank and reward records retain their original format.
+
+2.4.10 · YU
+Restored the interactive income and expense graph in the combined view, grouped category details, aligned card summaries, and restored the earlier workspace type scale and transparent surfaces. Existing card art, reward tools, saved layouts and ledger format are preserved.
+
+2.4.11 · YU
+Simplified X Money Walmart cashback to one direct line. Other wallets, channels, transactions, and recorded routing details are preserved.
+
+2.4.12 · YU
+Unified card rewards by source, added adaptive gallery rows and configurable asset cards, streamlined bank rewards and improved period checks. Local update only.
+
+2.4.13 · YU
+Finance opens to assets. Restored labeled cash flow sources, aligned wallet cards, capped debit card sizing, and updated bank reward presentation and naming. Local update only.
+
+2.4.14 - YU
+Bank rewards: six Ally slots, explicit final receipts and guarded duplicate cleanup. Local update only.
+
+2.4.15 - YU
+Bank rewards: guard actual and archived transaction references on legacy duplicate removal. Local update only.
+
+2.4.16 - YU
+Unified wallet and assets, credit history and planning, points and miles, connected income flow and annual tax reconciliation. Local update only.
+
+2.4.17 - YU
+Refreshed work overview and six non-driver workspaces, including job setup and record entry. Platform driving views unchanged. Local update only.
+
+2.4.18 - YU
+Unified wallet management and per-card flows. Independent credit and debit card sorting. Fixed work posting and classification, debt payment reconciliation, wallet archiving and rescheduled calendar alerts.
+
+2.4.19 - YU
+Combined per-card history with flow charts. Restored responsive card images, masked card suffixes and simplified profiles.
+
+2.4.20 - YU
+Show card rewards inline along the expense branches. Reflow labels on narrower displays.
+
+2.4.21 - YU
+Keep the overall flow grouped by category. Show transactions within the selected card.
+
+2.4.22 - YU
+Unify due items, search, duplicate review, book entry, and local AI export confirmation.
+
+2.4.23 - YU
+Adaptive layout, wheel time controls, assistant settings and responsive navigation.
+
+2.4.24 - YU
+Work management, themed dialogs, direct card editing and accessible offer comparison.
+
+2.4.25 - YU
+Bank posting reconciliation, compact navigation and assistant point and tax records.
+
+2.4.26 - YU
+Scoped bank settlements, pending points, stable wallet tabs and faster module navigation.
+
+2.4.27 - YU
+Credit and debit card grouping, card-specific expenses and assistant readback.
+
+2.4.28 - YU
+Bilingual user interface and card product library.
+
+2.4.29 - YU
+Bilingual user interface and card product library.
+Source distribution: use original demo card designs. Separate the YU rules,
+upstream license and third-party notices in About and the distribution files.
+Add the sql.js author list and the @types/sql.js declaration license.
+
+Housekeeper 2.4.29 r2 (YU)
+Added local display name and icon settings, co-author credits for YU and OpenAI
+Codex (AI), and YU's optional Ko-fi page and QR. New profiles get a single
+reminder after two cumulative hours of foreground use. Legacy profiles and
+preview sessions are excluded. No changes to upstream copyright notices.
+
