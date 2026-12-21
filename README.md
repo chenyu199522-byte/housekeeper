@@ -1,6 +1,6 @@
 # 个人管家 Housekeeper
 
-[English](README.en.md) · [1.0 正式版](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.0) · [桌面版源码](desktop/) · [插件源码](extension/)
+[English](README.en.md) · [1.0.1 正式版](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.1) · [桌面版源码](desktop/) · [插件源码](extension/)
 
 把银行卡、日常收支和信用卡福利放在一起看。打开卡夹查本期要还多少，沿收支流向找到具体消费，再回到那张卡核对积分、返现和还没用完的抵扣。
 
@@ -11,10 +11,16 @@
 
 | 项目 | 直接安装或加载 | 单独下载源码 | 使用与构建 |
 | --- | --- | --- | --- |
-| 个人管家 1.0.0 | [Windows x64 安装包 · EXE](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Housekeeper-1.0.0-Windows-x64.exe) | [桌面软件源码 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Housekeeper-1.0.0-source.zip) | [桌面版说明](desktop/README.md) |
+| 个人管家 1.0.1 | [Windows x64 安装包 · EXE](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-Windows-x64.exe) | [桌面软件源码 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-source.zip) | [桌面版说明](desktop/README.md) |
 | Card Offers 1.2.5 | [Chrome 插件 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5.zip) | [插件源码及测试 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5-source.zip) | [插件说明](extension/README.md) |
 
-桌面版可以独立使用。安装包尚未进行数字签名，下载后可用 PowerShell 的 `Get-FileHash .\Housekeeper-1.0.0-Windows-x64.exe` 对照 [SHA-256 校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/SHA256SUMS.txt)。切换中英文只需点击侧栏的语言按钮。
+桌面版可以独立使用。安装包尚未进行数字签名，下载后可用 PowerShell 的 `Get-FileHash .\Housekeeper-1.0.1-Windows-x64.exe` 对照 [SHA-256 校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/SHA256SUMS.txt)。切换中英文只需点击侧栏的语言按钮。
+
+## 1.0.1 新增统一备份
+
+打开 **设置 → 自动备份 → 文件夹备份**，选择本地文件夹、Google Drive 或 OneDrive 的同步文件夹，或可移动盘上的文件夹。可备份全部资料或当前用户的资料，每隔 1–168 小时备份一次，保留 1–100 份。你可以暂停定时备份、立即备份，或从历史记录恢复。
+
+**升级会保留原有本地定时设置。** 旧版云端自动交付已停用，积压的备份不会自动补传。如有待交付文件，可点「另存最新备份」手动保存最新一份。管家只把文件写入所选文件夹，云同步由你配置并在网盘客户端核实。
 
 ## 我的卡夹
 

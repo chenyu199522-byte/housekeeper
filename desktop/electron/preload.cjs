@@ -155,10 +155,8 @@ contextBridge.exposeInMainWorld('katanos', {
   decryptSecret: (value) => ipcRenderer.invoke('katanos:decryptSecret', value),
   signalReady: () => ipcRenderer.invoke('katanos:signalReady'),
   driveBackupStatus: () => ipcRenderer.invoke('katanos:driveBackupStatus'),
-  setDriveBackupEnabled: enabled => ipcRenderer.invoke('katanos:setDriveBackupEnabled',enabled),
-  prepareDriveBackup: (payload,force=true) => ipcRenderer.invoke('katanos:prepareDriveBackup',payload,force),
-  retryDriveBackup: () => ipcRenderer.invoke('katanos:retryDriveBackup'),
-  // Backup system APIs
+  exportQueuedBackup: () => ipcRenderer.invoke('katanos:exportQueuedBackup'),
+  readListedBackup: file => ipcRenderer.invoke('katanos:readListedBackup',file),
   selectBackupFolder: () => ipcRenderer.invoke('katanos:selectBackupFolder'),
   writeBackupFile: (options) => ipcRenderer.invoke('katanos:writeBackupFile', options),
   listBackupFiles: (folderPath) => ipcRenderer.invoke('katanos:listBackupFiles', folderPath),

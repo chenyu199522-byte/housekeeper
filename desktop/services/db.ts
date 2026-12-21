@@ -390,6 +390,16 @@ export const db = {
       // Only the responsible repositories can update receipts and module-owned state.
       delete patch.assistantEntries; delete patch.moduleData; delete patch.workIncome; delete patch.financeModules;
       delete patch.cardFlow;
+      // An open settings draft may predate an automatic backup. Its stale
+      // timestamp must not trigger a second copy on the next launch.
+      const plan = patch.backupSettings;
+      const savedPlan = previous.backupSettings;
+      if (plan && savedPlan?.lastBackupAt && plan.folderPath === savedPlan.folderPath &&
+          (plan.scope ?? 'user') === (savedPlan.scope ?? 'user') &&
+          Date.parse(savedPlan.lastBackupAt) <= Date.now() &&
+          !(Date.parse(plan.lastBackupAt ?? '') >= Date.parse(savedPlan.lastBackupAt))) {
+        patch.backupSettings = {...plan, lastBackupAt:savedPlan.lastBackupAt, lastBackupStatus:savedPlan.lastBackupStatus};
+      }
       if (typeof patch.apiKey === 'string') patch.apiKey = patch.apiKey.trim() ? await encryptSecretValue(patch.apiKey.trim()) : undefined;
       const profile = { ...previous, ...patch, id: userId };
       const writes: [string, string][] = [
@@ -824,15 +834,19 @@ export const db = {
         const local = new Map(get<User>(COLLECTION_KEYS.users).map(user => [user.id,user]));
         const current = getCurrentUserValue();
         if (current && !local.has(current.id)) local.set(current.id,current);
-        const retainLocalKey = (profile: User) => {
-          const key = local.get(profile.id)?.apiKey;
+        const retainLocalSettings = (profile: User) => {
+          const saved = local.get(profile.id);
+          const key = saved?.apiKey;
           delete profile.apiKey;
           if (isEncryptedSecret(key)) profile.apiKey = key;
+          // A portable file never authorizes a backup destination or cleanup on this device.
+          delete profile.backupSettings;
+          if (saved?.backupSettings) profile.backupSettings = structuredClone(saved.backupSettings);
         };
         // Staged imports and dump share the verified private clone. Retained
         // profiles outside a scoped restore are deliberately left untouched.
-        for (const profile of data.users ?? []) retainLocalKey(profile);
-        if (dump.currentUser) retainLocalKey(dump.currentUser);
+        for (const profile of data.users ?? []) retainLocalSettings(profile);
+        if (dump.currentUser) retainLocalSettings(dump.currentUser);
       }
       if (dump.currentUser) {
         const users = (staged.get(COLLECTION_KEYS.users) || get<User>(COLLECTION_KEYS.users)) as User[];

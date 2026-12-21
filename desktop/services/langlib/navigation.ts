@@ -8,6 +8,10 @@ export function weekLabels(language: string | undefined, mondayFirst = true, pre
 
 // Exact strings in the desktop UI. Keep text entered by the user intact.
 export const navigation: Record<string,string> = {
+  "已写入文件夹": "Saved to folder",
+  "写入文件夹失败": "Could not save to folder",
+  "已设置定时备份": "Backups scheduled",
+  "备份 · 汇总时状态": "Backup at daily close",
   "下次移出": "Next card drops off",
   "硬查询": "Hard inquiry",
   "软查询": "Soft inquiry",

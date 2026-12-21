@@ -1,4 +1,4 @@
-Housekeeper 1.0.0 Stable · Windows x64 · English / 简体中文
+Housekeeper 1.0.1 Stable · Windows x64 · English / 简体中文
 
 Getting started
 Open Housekeeper from the Start menu. For a new profile the installer sets the
@@ -16,6 +16,16 @@ Open 体验模式.cmd in the installation folder for an isolated demo. Demo chan
 reset next time. The regular app stores data on this computer. Moving the app
 does not transfer your records. Keep a separate backup.
 
+Folder backups
+Go to Settings > Auto Backup > Folder backups. Choose a local folder, a synced
+Google Drive or OneDrive folder, or a folder on a removable drive. Select all
+profiles or the current user, set a 1–168 hour interval and keep 1–100 copies.
+Select Save Changes. Pause the schedule, back up now or restore from history.
+Your existing local schedule is preserved. Legacy cloud delivery is disabled.
+Pending backups will not upload automatically. Use Save latest copy to save
+the newest pending file manually. Housekeeper writes to the folder you choose.
+Set up sync in your cloud client and check there that files have uploaded.
+
 Security
 Choose a protection mode under Settings. The default mode stores records and
 backups without encryption. Keep your password safe if you turn on protection.
@@ -29,7 +39,7 @@ and benefits. Check issuer terms and eligibility. Enter personalized offers sepa
 Adding a card does not link a bank. Public builds use built-in artwork. You can
 import your own artwork under Settings. Keep the included notices and licenses.
 
-个人管家 1.0 正式版 · Windows x64
+个人管家 1.0.1 正式版 · Windows x64
 
 从开始菜单打开 Housekeeper。新建资料默认使用安装时选择的语言，已有资料沿用原设置。
 点击侧栏设置上方的「中文 / English」随时切换。窗口较窄时先打开侧栏。
@@ -37,6 +47,12 @@ import your own artwork under Settings. Keep the included notices and licenses.
 
 在「设置 → 个性化 → 应用名称与图标」修改后点「应用更改」，可随时重置。
 侧栏「赞助开发」提供 YU 的 Ko-fi 链接与二维码。新用户在前台累计使用两小时后只自动提醒一次。赞助完全自愿。
+
+文件夹备份
+在「设置 → 自动备份 → 文件夹备份」选择本地文件夹、Google Drive 或 OneDrive 的同步文件夹，或可移动盘上的文件夹。
+可备份全部资料或当前用户的资料，间隔为 1–168 小时，保留 1–100 份。设置后点「保存更改」。可暂停定时备份、立即备份或从历史记录恢复。
+升级保留原有本地定时设置。旧版云端自动交付已停用，不自动补传。若有待交付文件，点「另存最新备份」可手动保存最新一份。
+管家将文件写入所选文件夹。请自行配置云同步，并在网盘客户端确认上传结果。
 
 安装目录中的「体验模式.cmd」使用隔离的示例，重新打开后还原。
 请另行备份个人资料。自由模式默认不加密本机记录与备份，可以在设置中选择保护模式。

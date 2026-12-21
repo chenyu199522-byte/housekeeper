@@ -1,6 +1,6 @@
 # Housekeeper for Windows
 
-[简体中文](README.md) · [1.0 Stable](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.0) · [Desktop source](desktop/) · [Extension source](extension/)
+[简体中文](README.md) · [1.0.1 Stable](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.1) · [Desktop source](desktop/) · [Extension source](extension/)
 
 See what you owe, follow a purchase back to the card you used, and check which credits you can still use this month. Housekeeper combines a personal ledger with a card wallet, a rewards tracker and tools for organizing everyday work.
 
@@ -11,10 +11,16 @@ Use the language switch in the sidebar. Open **Demo mode** to explore a sample p
 
 | Product | Install | Source code | Documentation |
 | --- | --- | --- | --- |
-| Housekeeper 1.0.0 | [Windows x64 installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Housekeeper-1.0.0-Windows-x64.exe) | [Desktop ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Housekeeper-1.0.0-source.zip) | [Build instructions](desktop/README.md) |
+| Housekeeper 1.0.1 | [Windows x64 installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-Windows-x64.exe) | [Desktop ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-source.zip) | [Build instructions](desktop/README.md) |
 | Card Offers 1.2.5 | [Chrome extension ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5.zip) | [Extension ZIP with tests](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5-source.zip) | [Extension guide in Chinese](extension/README.md) |
 
-The extension is optional. The Windows installer is unsigned. To verify your download, run `Get-FileHash .\Housekeeper-1.0.0-Windows-x64.exe` in PowerShell and compare the result with the [SHA-256 checksums](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/SHA256SUMS.txt).
+The extension is optional. The Windows installer is unsigned. To verify your download, run `Get-FileHash .\Housekeeper-1.0.1-Windows-x64.exe` in PowerShell and compare the result with the [SHA-256 checksums](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/SHA256SUMS.txt).
+
+## Unified backups in 1.0.1
+
+Open **Settings → Auto Backup → Folder backups**. Choose a local folder, a synced Google Drive or OneDrive folder, or a folder on a removable drive. Back up all profiles or just the current user every 1–168 hours and keep 1–100 copies. You can pause the schedule, back up now, or restore a copy from history.
+
+**Your existing local schedule is preserved.** The previous cloud delivery service is disabled. Pending backups will not upload automatically. Use **Save latest copy** to save the most recent pending backup manually. Housekeeper writes to the selected folder. Set up sync in your cloud client and check there that each file has uploaded.
 
 ## Wallet
 

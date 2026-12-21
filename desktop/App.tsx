@@ -17,7 +17,6 @@ import { getLastProfileTheme, setLastProfileTheme } from './services/localSettin
 import {modulesService, loaderForRoute, type ModuleLoader} from './services/modules';
 import {installAssistantEntryBridge} from './services/assistantListener';
 import {startArrivalScheduler} from './services/ub-ledger/arrivalScheduler';
-import {startDriveBackupWorker} from './services/driveBackup';
 import {startDailyClose} from './services/dailyClose';
 import {useLocalToday} from './services/useLocalToday';
 import {usePageNavigation} from './services/usePageNavigation';
@@ -170,7 +169,6 @@ function App() {
   },[user?.id]);
   useEffect(()=>!demo&&user?.id&&timersAllowed?startArrivalScheduler(user.id,()=>!closingRef.current):undefined,[user?.id,timersAllowed]);
   useEffect(()=>!demo&&user?.id?installAssistantEntryBridge(user.id):undefined,[user?.id]);
-  useEffect(()=>!demo&&user?.id&&timersAllowed?startDriveBackupWorker():undefined,[user?.id,timersAllowed]);
   useEffect(()=>!demo&&user?.id&&timersAllowed?startDailyClose(user.id,()=>!closingRef.current):undefined,[user?.id,timersAllowed]);
   useEffect(()=>{
     if(requestedPage!=='finance'||!user?.financeAccounts?.length)return;

@@ -8,6 +8,8 @@ interface BackupFileInfo {
   path: string;
   size: number;
   mtime: number;
+  scope: 'all' | 'user';
+  legacy?: boolean;
   userId?: string;
 }
 
@@ -124,15 +126,13 @@ declare global {
       driveBackupStatus: () => Promise<{
         enabled:boolean;connected:boolean;account:string;folderUrl:string;transport?:string;syncDirectory?:string;
         intervalHours?:number;needsFreshBackup?:boolean;lastDeliveredAt?:string|null;lastPreparedAt:string|null;
-        lastUploadedAt:string|null;pending:boolean;error:string|null;pendingCount?:number;
+        lastUploadedAt:string|null;pending:boolean;error:string|null;pendingCount?:number;latestSize?:number;
         lastAttemptAt?:string|null;lastAttemptKind?:'prepare'|'handoff'|'upload'|null;lastSuccessAt?:string|null;attemptFromReceipt?:boolean;
         runState?:'paused'|'processing'|'offline'|'action'|'failed'|'queued'|'idle';
         cloudState?:'none'|'waiting'|'unverified'|'verified';
       }>;
-      setDriveBackupEnabled: (enabled:boolean) => ReturnType<NonNullable<Window['katanos']>['driveBackupStatus']>;
-      prepareDriveBackup: (payload:unknown,force?:boolean) => Promise<{prepared:boolean;path?:string}>;
-      retryDriveBackup: () => ReturnType<NonNullable<Window['katanos']>['driveBackupStatus']>;
-      // Backup system APIs
+      exportQueuedBackup: () => Promise<{ canceled: boolean; path?: string }>;
+      readListedBackup: (filePath:string) => Promise<unknown>;
       selectBackupFolder: () => Promise<{ canceled: boolean; path: string | null }>;
       writeBackupFile: (options: {
         folderPath: string;

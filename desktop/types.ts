@@ -55,6 +55,10 @@ export type BackupInterval = '30m' | '1h' | '6h' | '12h' | '24h' | 'daily' | 'we
 export interface BackupSettings {
   enabled: boolean;
   folderPath: string;
+  /** Existing profiles and new folders both default to the current profile. */
+  scope?: 'user' | 'all';
+  /** Whole hours, 1–168. Omit to retain legacy intervals such as 30m and monthly. */
+  intervalHours?: number;
   interval: BackupInterval;
   retentionMode: 'count' | 'days';
   retentionValue: number;

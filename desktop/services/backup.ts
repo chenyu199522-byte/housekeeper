@@ -31,6 +31,8 @@ export interface BackupFileInfo {
   path: string;
   size: number;
   mtime: number;
+  scope: 'all' | 'user';
+  legacy?: boolean;
   userId?: string;
 }
 
@@ -68,6 +70,36 @@ const normalizeInterval = (interval: string): BackupInterval => {
   return '24h';
 };
 
+const defaults: BackupSettings = {
+  enabled: false, folderPath: '', scope: 'user', interval: '24h',
+  retentionMode: 'count', retentionValue: 10, runOnStartup: true,
+  lastBackupAt: null, lastBackupStatus: null,
+};
+
+function normalizeSettings(input: Partial<BackupSettings> & {maxBackups?: number} = {}): BackupSettings {
+  const count = Number.isFinite(input.retentionValue) ? input.retentionValue : input.maxBackups;
+  const days = input.retentionMode === 'days';
+  return {
+    enabled: input.enabled === true,
+    folderPath: typeof input.folderPath === 'string' && input.folderPath.trim() ? input.folderPath : '',
+    scope: input.scope === 'all' ? 'all' : 'user',
+    interval: normalizeInterval(input.interval ?? defaults.interval),
+    ...(Number.isFinite(input.intervalHours)
+      ? {intervalHours: Math.min(168, Math.max(1, Math.floor(input.intervalHours!)))} : {}),
+    retentionMode: days ? 'days' : 'count',
+    retentionValue: Number.isFinite(count)
+      ? Math.min(days ? Number.MAX_SAFE_INTEGER : 100, Math.max(1, Math.floor(count!))) : defaults.retentionValue,
+    runOnStartup: input.runOnStartup ?? defaults.runOnStartup,
+    lastBackupAt: input.lastBackupAt && Number.isFinite(Date.parse(input.lastBackupAt)) ? input.lastBackupAt : null,
+    lastBackupStatus: input.lastBackupStatus === 'success' || input.lastBackupStatus === 'failed'
+      ? input.lastBackupStatus : null,
+  };
+}
+
+function sameDestination(a: BackupSettings, b: BackupSettings) {
+  return a.folderPath === b.folderPath && (a.scope ?? 'user') === (b.scope ?? 'user');
+}
+
 const generateBackupId = (): string => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 8)}`;
 };
@@ -79,45 +111,44 @@ const formatTimestamp = (date: Date): string => {
 
 class BackupScheduler {
   private intervalId: number | null = null;
-  private startupId: number | null = null;
   private generation = 0;
   private userId: string | null = null;
   private settings: BackupSettings | null = null;
 
-  start(userId: string, settings: BackupSettings) {
+  start(userId: string, input: BackupSettings) {
     this.stop();
+    const settings = normalizeSettings(input);
+    if (!userId || !settings.enabled || !settings.folderPath) return;
     this.userId = userId;
     this.settings = settings;
 
-    if (!settings.enabled || !settings.folderPath) {
-      return;
+    // Layout drafts can predate a completed manual or scheduled backup.
+    const current = db.profile.getCurrentUser();
+    if (current?.id === userId && current.backupSettings?.lastBackupAt) {
+      this.recordSuccess(userId, current.backupSettings, current.backupSettings.lastBackupAt);
     }
+    const intervalMs = settings.intervalHours ? settings.intervalHours * INTERVAL_MS['1h'] : INTERVAL_MS[settings.interval];
+    const now = Date.now();
+    const last = Date.parse(settings.lastBackupAt ?? '');
+    const due = last <= now ? last + intervalMs : NaN;
+    const deadline = due > now ? due : now + (settings.runOnStartup ? 5000 : intervalMs);
+    this.schedule(deadline, intervalMs, this.generation);
+  }
 
-    // Check if backup needed on startup
-    if (settings.runOnStartup && settings.lastBackupAt) {
-      const lastBackup = new Date(settings.lastBackupAt).getTime();
-      const intervalMs = INTERVAL_MS[normalizeInterval(settings.interval)];
-      const elapsed = Date.now() - lastBackup;
-
-      if (elapsed > intervalMs) {
-        // Run backup after a short delay to let app fully initialize
-        this.startupId = window.setTimeout(() => { this.startupId = null; void this.runBackup(); }, 5000);
-      }
-    } else if (settings.runOnStartup && !settings.lastBackupAt) {
-      // Never backed up, run on startup
-      this.startupId = window.setTimeout(() => { this.startupId = null; void this.runBackup(); }, 5000);
-    }
-
-    // Schedule recurring backups
-    const intervalMs = INTERVAL_MS[normalizeInterval(settings.interval)];
-    this.schedule(Date.now() + intervalMs, intervalMs, this.generation);
+  recordSuccess(userId: string, settings: BackupSettings, timestamp: string) {
+    if (this.userId !== userId || !this.settings || !sameDestination(this.settings, settings)) return;
+    const last = Date.parse(this.settings.lastBackupAt ?? '');
+    if (!(last >= Date.parse(timestamp) && last <= Date.now())) this.settings.lastBackupAt = timestamp;
   }
 
   private schedule(deadline: number, intervalMs: number, generation: number) {
     // Browsers clamp delays above 2^31-1 to almost zero (a month exceeds it).
     this.intervalId = window.setTimeout(async () => {
       if (generation !== this.generation) return;
-      if (Date.now() < deadline) { this.schedule(deadline, intervalMs, generation); return; }
+      // A manual backup may have succeeded since this timer was armed.
+      const last = Date.parse(this.settings?.lastBackupAt ?? '');
+      const next = last <= Date.now() ? Math.max(deadline, last + intervalMs) : deadline;
+      if (Date.now() < next) { this.schedule(next, intervalMs, generation); return; }
       try { await this.runBackup(); }
       finally {
         if (generation === this.generation) this.schedule(Date.now() + intervalMs, intervalMs, generation);
@@ -127,10 +158,8 @@ class BackupScheduler {
 
   stop() {
     this.generation++;
-    if (this.startupId !== null) window.clearTimeout(this.startupId);
-    this.startupId = null;
-    if (this.intervalId) {
-      clearTimeout(this.intervalId);
+    if (this.intervalId !== null) {
+      window.clearTimeout(this.intervalId);
       this.intervalId = null;
     }
     this.userId = null;
@@ -138,7 +167,7 @@ class BackupScheduler {
   }
 
   async runBackup(): Promise<BackupResult> {
-    if (!this.userId || !this.settings?.folderPath) {
+    if (!this.userId || !this.settings?.enabled || !this.settings.folderPath) {
       return {
         success: false,
         timestamp: new Date().toISOString(),
@@ -146,7 +175,8 @@ class BackupScheduler {
       };
     }
 
-    return backupService.triggerBackupNow(this.userId, this.settings);
+    const generation = this.generation;
+    return backupService.triggerBackupNow(this.userId, this.settings, () => generation === this.generation);
   }
 
   isRunning(): boolean {
@@ -182,37 +212,30 @@ export const backupService = {
    * Get default backup settings
    */
   getDefaultSettings(): BackupSettings {
-    return {
-      enabled: false,
-      folderPath: '',
-      interval: '24h',
-      retentionMode: 'count',
-      retentionValue: 10,
-      runOnStartup: true,
-      lastBackupAt: null,
-      lastBackupStatus: null,
-    };
+    return {...defaults};
   },
+  normalizeSettings,
 
   /**
    * Trigger an immediate backup
    */
-  triggerBackupNow(userId: string, settings: BackupSettings): Promise<BackupResult> {
-    const key = JSON.stringify([userId, settings.folderPath]);
+  triggerBackupNow(userId: string, input: BackupSettings, active?: () => boolean): Promise<BackupResult> {
+    const settings = normalizeSettings(input);
+    const key = JSON.stringify([userId, settings.scope, settings.folderPath]);
     const pending = pendingBackups.get(key);
     if (pending) return pending;
-    const task = this.performBackup(userId, {...settings}).finally(() => pendingBackups.delete(key));
+    const task = this.performBackup(userId, settings, active).finally(() => pendingBackups.delete(key));
     pendingBackups.set(key, task);
     return task;
   },
 
-  async performBackup(userId: string, settings: BackupSettings): Promise<BackupResult> {
+  async performBackup(userId: string, settings: BackupSettings, active: () => boolean = () => true): Promise<BackupResult> {
     const timestamp = new Date();
     const isoTimestamp = timestamp.toISOString();
-    const retentionValue = Number.isFinite(settings.retentionValue) ? settings.retentionValue : 10;
-    const retentionMode = settings.retentionMode || 'count';
+    const scope = settings.scope === 'all' ? 'all' : 'user';
+    const paused = {success: false, timestamp: isoTimestamp, error: 'Backup paused'};
 
-    if (!settings.folderPath) {
+    if (!userId || !settings.folderPath) {
       return {
         success: false,
         timestamp: isoTimestamp,
@@ -224,6 +247,7 @@ export const backupService = {
       // Check if folder is writable
       if (window.katanos?.checkFolderWritable) {
         const { writable } = await window.katanos.checkFolderWritable(settings.folderPath);
+        if (!active()) return paused;
         if (!writable) {
           await this.updateBackupStatus(userId, settings, isoTimestamp, 'failed');
           this.notifyBackupFailure('backupFolderNotWritable');
@@ -237,22 +261,26 @@ export const backupService = {
 
       // Build backup payload
       await flushPendingEdits();
-      const userPayload = await financeWrite(async () => db.createUserBackupPayload(userId));
+      const userPayload = await financeWrite(async () =>
+        scope === 'all' ? db.createFullBackupPayload() : db.createUserBackupPayload(userId));
+      if (!active()) return paused;
+      if (userPayload.currentUser?.id !== userId) throw new Error('Backup profile changed');
       const manifest = await sealPortableBackup({
         schemaVersion: '2.0',
         archivesVersion: userPayload.archivesVersion,
         appVersion: appVersion,
         timestamp: isoTimestamp,
         backupId: generateBackupId(),
-        scope: 'user',
-        userId,
+        scope,
+        userId: scope === 'all' ? null : userId,
         currentUser: userPayload.currentUser,
         data: userPayload.data,
         extras: userPayload.extras || {},
       }, appVersion);
 
       // Generate filename
-      const shortUserId = userId.substring(0, 6);
+      if (!active()) return paused;
+      const shortUserId = scope === 'all' ? 'all' : userId.slice(0, 6).replace(/[^\w-]/g, '_');
       const fileName = `katanos-backup-${formatTimestamp(timestamp)}_${shortUserId}_${manifest.backupId}.json`;
 
       // Write backup file atomically
@@ -274,12 +302,7 @@ export const backupService = {
         }
 
         // Never prune history without a positively identified new copy.
-        if (result.path) await this.applyRetentionPolicy({
-          ...settings,
-          retentionMode,
-          retentionValue,
-          interval: normalizeInterval(settings.interval) as BackupInterval,
-        }, userId, result.path);
+        if (result.path && active()) await this.applyRetentionPolicy(settings, userId, result.path);
 
         await this.updateBackupStatus(userId, settings, isoTimestamp, 'success');
         // Notify success
@@ -325,8 +348,9 @@ export const backupService = {
   /**
    * Apply retention policy - delete old backups
    */
-  async applyRetentionPolicy(settings: BackupSettings, userId?: string, writtenPath?: string): Promise<string[]> {
-    if (!settings.folderPath || !window.katanos?.listBackupFiles) {
+  async applyRetentionPolicy(input: BackupSettings, userId?: string, writtenPath?: string): Promise<string[]> {
+    const settings = normalizeSettings(input);
+    if (!settings.folderPath || !writtenPath || !window.katanos?.listBackupFiles) {
       return [];
     }
 
@@ -334,26 +358,20 @@ export const backupService = {
       const files = await window.katanos.listBackupFiles(settings.folderPath);
       if (!files || files.length === 0) return [];
 
-      // Sort by modification time, newest first
-      const sorted = files.filter(f => userId && f.userId === userId).sort((a, b) => b.mtime - a.mtime);
-
-      if (writtenPath && !sorted.some(file=>file.path===writtenPath)) return [];
-      let toDelete: BackupFileInfo[] = [];
-
-      const retentionValue = Number.isFinite(settings.retentionValue) ? Math.max(1, Math.floor(settings.retentionValue)) : 10;
-      if (settings.retentionMode === 'count') {
-        // Keep last N backups
-        toDelete = sorted.slice(retentionValue);
-      } else {
-        // Keep backups from last N days
-        const cutoff = Date.now() - retentionValue * 24 * 60 * 60 * 1000;
-        toDelete = sorted.slice(1).filter((f) => f.mtime < cutoff);
-      }
+      // Only prune the destination just written. Unknown ownership or legacy cloud
+      // copies are never candidates, even if they share a filename prefix.
+      const owned = files.filter(file => !file.legacy && file.scope === settings.scope &&
+        (file.scope === 'all' ? !file.userId : userId && file.userId === userId) &&
+        Number.isFinite(file.mtime));
+      if (!owned.some(file => file.path === writtenPath)) return [];
+      // Reserve a slot for the new file even after clock corrections.
+      const older = owned.filter(file => file.path !== writtenPath).sort((a, b) => b.mtime - a.mtime);
+      const toDelete = settings.retentionMode === 'count'
+        ? older.slice(settings.retentionValue - 1)
+        : older.filter(file => file.mtime < Date.now() - settings.retentionValue * INTERVAL_MS.daily);
 
       const deletedPaths: string[] = [];
       for (const file of toDelete) {
-        // System clock changes can place the new backup below an older one.
-        if (file.path === writtenPath) continue;
         if (window.katanos?.deleteBackupFile) {
           try {
             if (await window.katanos.deleteBackupFile(file.path)) deletedPaths.push(file.path);
@@ -372,17 +390,15 @@ export const backupService = {
   /**
    * Get list of existing backup files
    */
-  async getBackupHistory(folderPath: string): Promise<BackupFileInfo[]> {
+  async getBackupHistory(folderPath: string, userId?: string): Promise<BackupFileInfo[]> {
     if (!folderPath || !window.katanos?.listBackupFiles) {
       return [];
     }
 
-    try {
-      const files = await window.katanos.listBackupFiles(folderPath);
-      return [...files].sort((a, b) => b.mtime - a.mtime);
-    } catch {
-      return [];
-    }
+    // Let the panel distinguish an unavailable disk from a genuinely empty folder.
+    const files = await window.katanos.listBackupFiles(folderPath);
+    return files.filter(file => userId === undefined || file.scope === 'all' ||
+      (file.scope === 'user' && !!userId && file.userId === userId)).sort((a, b) => b.mtime - a.mtime);
   },
 
   /**
@@ -410,14 +426,25 @@ export const backupService = {
     isoTimestamp: string,
     status: 'success' | 'failed'
   ) {
+    if (status === 'success') backupScheduler.recordSuccess(userId, settings, isoTimestamp);
     try {
-      await db.profile.updateSettings(userId, previous => ({
-        backupSettings: previous.backupSettings && previous.backupSettings.folderPath !== settings.folderPath ? previous.backupSettings : {
-          ...(previous.backupSettings || settings),
-          lastBackupAt: status === 'success' ? isoTimestamp : previous.backupSettings?.lastBackupAt ?? settings.lastBackupAt,
+      const saved = await db.profile.updateSettings(userId, previous => {
+        const current = previous.backupSettings;
+        // A delayed IPC reply must not reactivate a removed plan or overwrite a new target.
+        if (!current || !sameDestination(current, settings)) return {};
+        return {backupSettings: {
+          ...current,
+          lastBackupAt: status === 'success' ? isoTimestamp : current.lastBackupAt,
           lastBackupStatus: status,
-        },
-      }));
+        }};
+      });
+      const plan = saved.backupSettings;
+      if (plan && sameDestination(plan, settings)) {
+        window.dispatchEvent(new CustomEvent('katanos:backup-status', {detail: {
+          userId, folderPath: plan.folderPath, scope: plan.scope ?? 'user',
+          lastBackupAt: plan.lastBackupAt, lastBackupStatus: plan.lastBackupStatus,
+        }}));
+      }
     } catch (error) {
       console.warn('Failed to persist backup status', error);
     }

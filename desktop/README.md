@@ -1,4 +1,4 @@
-# 个人管家 Housekeeper 1.0.0
+# 个人管家 Housekeeper 1.0.1
 
 由 YU 独立维护，基于 Kevin Ricchiuto（Katania91）的 [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) 修改。与原项目及所列金融机构无隶属或背书关系。
 
@@ -10,15 +10,29 @@ YU 原创部分按[使用守则与许可](LICENSE)提供源码，限非商业用
 
 YU’s original contributions are available under the [noncommercial use rules and license](LICENSE). See Settings → About & support → Usage rules & license. Upstream and third-party licenses remain in effect.
 
-## Housekeeper 1.0 Stable
+## Housekeeper 1.0.1 Stable
 
 Housekeeper is a bilingual Windows app for managing cards, income, spending, work and daily plans. The first public version starts at 1.0.0. Older 2.x entries in the change log describe private development builds. Switch between English and Simplified Chinese from the sidebar. Open Preview for an isolated sample profile. Personalization changes the local name and icon. The optional Ko-fi reminder appears once after two hours of foreground use on new profiles.
 
 For Windows x64, use Node.js 24, npm and .NET Framework 4.x. Run the commands below from this directory. Use `npm run build:installer` for the bilingual installer. Keep all notices. Read the [distribution checklist](docs/RELEASE-CHECKLIST-YU.md) before redistributing binaries.
 
+### Folder backups
+
+Open **Settings → Auto Backup → Folder backups** and select **Choose folder**. Use a local folder, a folder synced by Google Drive or OneDrive, or a folder on a removable drive. Choose all profiles or the current user, set the interval to 1–168 hours and keep 1–100 copies. Select **Save Changes**. Pause the schedule when needed, use **Back up now**, or restore a previous copy from history or a file.
+
+Upgrading preserves your local schedule. The old cloud delivery service is disabled and pending backups will not upload automatically. **Save latest copy** lets you save the newest pending file manually. Housekeeper writes files locally. Configure sync and verify uploads in your cloud client.
+
 ## Windows 用户
 
 本仓库提供源码。自行构建 Windows x64 便携包后，保留整个目录。先双击「体验模式.cmd」查看独立示例。日常使用启动 Housekeeper.exe，资料以当前 Windows 用户为单位保存。使用和备份说明见 [开始使用](distribution/开始使用.txt)。无需提供作者的账号或服务凭据。
+
+### 文件夹备份
+
+1. 打开「设置 → 自动备份 → 文件夹备份」，点「选择文件夹」。可以用本地文件夹、Google Drive 或 OneDrive 的同步文件夹，也可以用可移动盘上的文件夹。
+2. 选择全部资料或当前用户，设置备份间隔（1–168 小时）和保留份数（1–100 份），点「保存更改」。
+3. 需要时可以暂停定时备份，或点「立即备份」。要找回旧记录，可从备份历史中选一份恢复，也可以点「从文件恢复」。
+
+升级会保留原有的本地定时设置。旧版云端自动交付已停用，待交付的文件不会自动补传。可点「另存最新备份」手动保存最新一份。管家只负责写入文件，云同步需自行设置，并在网盘客户端检查上传结果。
 
 ## 专属优惠与最佳用卡
 
@@ -42,7 +56,7 @@ npm run check:licenses
 npm run build:portable
 ```
 
-构建双语安装包可执行 `npm run build:installer`。便携版输出目录为 release-portable-1.0.0/win-unpacked，重复打包请提供新的空位置，例如 `node scripts/build-portable.cjs ./release-next`。本地构建不会自动准备 FFmpeg 对应源码。分发 Windows 二进制前请先完成[分发核查](docs/RELEASE-CHECKLIST-YU.md)，并保留整个目录和许可文件。生成的程序没有数字签名。开发调试可运行 `npm run electron:dev`，建议先将 KATANOS_DATA_DIR 指向单独的空目录（绝对路径）。本快照仅附合成样例的基础回归测试，不含维护方机器上的集成测试、维护工具、环境变量或历史数据。
+构建双语安装包可执行 `npm run build:installer`。便携版输出目录为 release-portable-1.0.1/win-unpacked，重复打包请提供新的空位置，例如 `node scripts/build-portable.cjs ./release-next`。本地构建不会自动准备 FFmpeg 对应源码。分发 Windows 二进制前请先完成[分发核查](docs/RELEASE-CHECKLIST-YU.md)，并保留整个目录和许可文件。生成的程序没有数字签名。开发调试可运行 `npm run electron:dev`，建议先将 KATANOS_DATA_DIR 指向单独的空目录（绝对路径）。本快照仅附合成样例的基础回归测试，不含维护方机器上的集成测试、维护工具、环境变量或历史数据。
 
 ## 独立素材包
 

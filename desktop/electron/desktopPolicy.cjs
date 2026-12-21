@@ -80,6 +80,7 @@ function backupSelection() {
     remember(file,stat) {
       if (stat.isFile() && /^katanos-backup-[\w.-]+\.json$/.test(path.basename(file))) listed.set(file,fingerprint(stat));
     },
+    matches(file,stat) {return stat.isFile() && listed.get(file)===fingerprint(stat);},
     consume(file,stat) {
       const previous=listed.get(file);
       listed.delete(file);

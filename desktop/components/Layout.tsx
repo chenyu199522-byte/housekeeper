@@ -13,10 +13,10 @@ import SponsorDialog from './SponsorDialog';
 import { DisplayDensityContext, normalizeDensity } from '../services/displayDensity';
 import SettingsSelect from "./SettingsSelect";
 import { bankRewardsName, defaultBankRewardsName, financeButtons, buttonPalette, financeButtonStyle } from '../services/financeButtonAppearance';
-import {ProtectionSettings,useProtection,useTimersAllowed,readProtectedBackup} from './Protection';
+import {ProtectionSettings,useProtection,useTimersAllowed} from './Protection';
 import { Heart, Info, ShieldCheck, PlayCircle as DemoIcon } from 'lucide-react';
 import React, { Suspense, lazy, startTransition, useState, useRef, useEffect, useMemo } from 'react';
-import { Calendar, CheckSquare, Wallet, Users, Settings, X, Coins, Languages, Camera, Upload, Save, Bell, Menu, Search, RefreshCw, Database, Sparkles, ChevronRight, Timer, Plus, Trash2, Tag, Palette, Puzzle, HardDrive, FolderOpen, Clock, Play, BookOpen, ChevronDown } from 'lucide-react';
+import { Calendar, CheckSquare, Wallet, Users, Settings, X, Coins, Languages, Camera, Upload, Save, Bell, Menu, Search, Database, Sparkles, ChevronRight, Timer, Plus, Trash2, Tag, Palette, Puzzle, HardDrive, BookOpen } from 'lucide-react';
 import defaultLogo from '../assets/yu/home.svg';
 import { useArtwork, useArtworkStartup } from '../services/artwork';
 const ArtworkSettings = lazy(() => import('./ArtworkSettings'));
@@ -51,7 +51,7 @@ const AIWorkspace = lazy(() => import('./AIWorkspace'));
 const AssistantHome = lazy(() => import('./AssistantHome'));
 const AppearancePicker = lazy(() => import('./AppearancePicker'));
 const StorageUsagePanel = lazy(() => import('./StorageUsagePanel'));
-const DriveBackupPanel = lazy(() => import('./DriveBackupPanel'));
+const FolderBackupPanel = lazy(() => import('./FolderBackupPanel'));
 const EmojiGlyph = lazy(() => import('./EmojiGlyph'));
 const EmojiPicker = lazy(() => import('./EmojiPicker'));
 const FinanceCatalogManager = lazy(() => import('./FinanceCatalogManager'));
@@ -151,13 +151,7 @@ const Layout: React.FC<LayoutProps> = ({
     const [newJournalMoodEmoji, setNewJournalMoodEmoji] = useState('');
     const [emojiPickerTarget, setEmojiPickerTarget] = useState<'new' | string | null>(null);
     const [journalEmojiPickerTarget, setJournalEmojiPickerTarget] = useState<'new' | string | null>(null);
-    const [backupFolderPath, setBackupFolderPath] = useState<string | null>(null);
-    const [backupHistory, setBackupHistory] = useState<{ name: string; mtime: number; size: number }[]>([]);
-    const [backupStatus, setBackupStatus] = useState<'idle' | 'running' | 'success' | 'error'>('idle');
-    const [lastBackupTime, setLastBackupTime] = useState<Date | null>(null);
     const [storageStatus, setStorageStatus] = useState({ ready: false, idbAvailable: false, migrated: false });
-    const [isBackupIntervalOpen, setIsBackupIntervalOpen] = useState(false);
-    const [restoreBusy, setRestoreBusy] = useState(false);
     const showWindowBar = !isFullscreen;
 
     const [draftUser, setDraftUser] = useState<User | null>(user);
@@ -165,8 +159,6 @@ const Layout: React.FC<LayoutProps> = ({
     const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const savingSettings = useRef(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const restoreFileInputRef = useRef<HTMLInputElement>(null);
-    const backupIntervalRef = useRef<HTMLDivElement>(null);
     const originalOpenRef = useRef<typeof window.open | null>(null);
 
     useEffect(() => {
@@ -216,44 +208,16 @@ const Layout: React.FC<LayoutProps> = ({
 
 
     const timersAllowed=useTimersAllowed();
-    // Backup scheduler initialization
+    // A saved schedule follows the signed-in profile. Drafts never start a timer.
     useEffect(() => {
-        if (!timersAllowed || !user || !user.backupSettings?.enabled || !user.backupSettings?.folderPath) return;
-
-        // Initialize backup state from user settings
-        if (user.backupSettings?.folderPath) {
-            setBackupFolderPath(user.backupSettings.folderPath);
-        }
-        if (user.backupSettings?.lastBackupAt) {
-            setLastBackupTime(new Date(user.backupSettings.lastBackupAt));
-        }
-
-        // Start backup scheduler
-        backupScheduler.start(user.id, user.backupSettings);
-
-        return () => {
-            backupScheduler.stop();
-        };
-    }, [timersAllowed, user?.id, user?.backupSettings?.enabled, user?.backupSettings?.interval, user?.backupSettings?.folderPath, user?.backupSettings?.runOnStartup, user?.backupSettings?.retentionMode, user?.backupSettings?.retentionValue]);
-
-    // Load backup history when backup tab is opened
-    useEffect(() => {
-        if (!isSettingsOpen || settingsTab !== 'backup') return;
-        const currentUser = db.profile.getCurrentUser();
-        if (currentUser?.backupSettings?.lastBackupAt) {
-            setLastBackupTime(new Date(currentUser.backupSettings.lastBackupAt));
-        }
-        if (!user?.backupSettings?.folderPath) return;
-
-        let current = true;
-        const loadBackupHistory = async () => {
-            const history = await backupService.getBackupHistory(user.backupSettings?.folderPath || '');
-            if (current) setBackupHistory(history);
-        };
-
-        loadBackupHistory();
-        return () => { current = false; };
-    }, [isSettingsOpen, settingsTab, user?.backupSettings?.folderPath]);
+        if (demo || !timersAllowed || !user?.backupSettings?.enabled || !user.backupSettings.folderPath) return;
+        const current = db.profile.getCurrentUser();
+        backupScheduler.start(user.id, current?.id === user.id && current.backupSettings
+            ? current.backupSettings : user.backupSettings);
+        return () => backupScheduler.stop();
+    }, [demo, timersAllowed, user?.id, user?.backupSettings?.enabled, user?.backupSettings?.interval,
+        user?.backupSettings?.intervalHours, user?.backupSettings?.scope, user?.backupSettings?.folderPath,
+        user?.backupSettings?.runOnStartup, user?.backupSettings?.retentionMode, user?.backupSettings?.retentionValue]);
 
     const profileAvatar = (() => {
         if (!draftUser) return '';
@@ -294,19 +258,6 @@ const Layout: React.FC<LayoutProps> = ({
         'Symbols': t('emojiCategorySymbols', lang),
         'Flags': t('emojiCategoryFlags', lang),
     }), [lang]);
-    const resolvedBackupSettings = useMemo(() => {
-        const base = backupService.getDefaultSettings();
-        const fromUser = (draftUser?.backupSettings || {}) as typeof base & { maxBackups?: number };
-        const legacyMax = typeof fromUser.maxBackups === 'number' ? fromUser.maxBackups : null;
-        const retentionValue = Number.isFinite(fromUser.retentionValue)
-            ? fromUser.retentionValue
-            : (legacyMax ?? base.retentionValue);
-        return {
-            ...base,
-            ...fromUser,
-            retentionValue,
-        };
-    }, [draftUser?.backupSettings]);
     const storageStatusLabel = useMemo(() => {
         if (!storageStatus.ready) return t('storageMigrationPending', lang);
         if (!storageStatus.idbAvailable) return t('storageMigrationUnavailable', lang);
@@ -319,30 +270,6 @@ const Layout: React.FC<LayoutProps> = ({
         if (storageStatus.migrated) return t('storageMigrationDoneDesc', lang);
         return t('storageMigrationReadyDesc', lang);
     }, [storageStatus, lang]);
-    const backupIntervalOptions = useMemo(() => (['30m', '1h', '6h', '12h', '24h', 'weekly', 'monthly'] as const), []);
-    const backupIntervalValue = useMemo(() => {
-        const interval = resolvedBackupSettings.interval || '24h';
-        return (interval === 'daily' ? '24h' : interval) as typeof backupIntervalOptions[number];
-    }, [resolvedBackupSettings.interval, backupIntervalOptions]);
-
-    useEffect(() => {
-        if (!isBackupIntervalOpen) return;
-        const handleClick = (event: MouseEvent) => {
-            if (!backupIntervalRef.current) return;
-            if (!backupIntervalRef.current.contains(event.target as Node)) {
-                setIsBackupIntervalOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClick);
-        return () => document.removeEventListener('mousedown', handleClick);
-    }, [isBackupIntervalOpen]);
-
-    useEffect(() => {
-        if (!resolvedBackupSettings.enabled && isBackupIntervalOpen) {
-            setIsBackupIntervalOpen(false);
-        }
-    }, [resolvedBackupSettings.enabled, isBackupIntervalOpen]);
-
     // Get nav items filtered by enabled modules (must be before conditional return)
     const navItems = useMemo(() => {
         if (!user) return [];
@@ -604,96 +531,6 @@ const Layout: React.FC<LayoutProps> = ({
         });
     };
 
-    // Backup folder selection handler
-    const handleSelectBackupFolder = async () => {
-        const folderPath = await backupService.selectBackupFolder();
-        if (folderPath) {
-            setBackupFolderPath(folderPath);
-            handleDraftChange('backupSettings', {
-                ...resolvedBackupSettings,
-                folderPath
-            });
-        }
-    };
-
-    // Backup now handler
-    const handleBackupNow = async () => {
-        if (!user || !resolvedBackupSettings.folderPath) return;
-        setBackupStatus('running');
-        try {
-            const result = await backupService.triggerBackupNow(user.id, resolvedBackupSettings);
-            if (!result.success) {
-                setBackupStatus('error');
-                setTimeout(() => setBackupStatus('idle'), 3000);
-                return;
-            }
-            setBackupStatus('success');
-            setLastBackupTime(new Date(result.timestamp));
-
-            // Refresh history
-            const history = await backupService.getBackupHistory(resolvedBackupSettings.folderPath || '');
-            setBackupHistory(history);
-            setTimeout(() => setBackupStatus('idle'), 3000);
-        } catch (error) {
-            setBackupStatus('error');
-            window.dispatchEvent(new CustomEvent('katanos:notify', {
-                detail: {
-                    title: t('error', lang),
-                    message: String(error),
-                    type: 'error',
-                }
-            }));
-            setTimeout(() => setBackupStatus('idle'), 3000);
-        }
-    };
-
-    const handleManualRestore = async () => {
-        if (restoreBusy) return;
-        restoreFileInputRef.current?.click();
-    };
-
-    const handleRestoreFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-        setRestoreBusy(true);
-        const reader = new FileReader();
-        reader.onload = async (readerEvent) => {
-            try {
-                const json = await readProtectedBackup(JSON.parse(readerEvent.target?.result as string));
-                if (json===undefined) {setRestoreBusy(false);return;}
-                if (!json.data || !json.timestamp) {
-                    throw new Error('Invalid Backup Format');
-                }
-                await db.restore(json);
-                window.dispatchEvent(new CustomEvent('katanos:notify', {
-                    detail: {
-                        title: t('success', lang),
-                        message: t('restoreSuccess', lang),
-                        type: 'success',
-                    }
-                }));
-                setTimeout(() => window.location.reload(), 1500);
-            } catch {
-                window.dispatchEvent(new CustomEvent('katanos:notify', {
-                    detail: {
-                        title: t('error', lang),
-                        message: t('invalidBackup', lang),
-                        type: 'error',
-                    }
-                }));
-                setRestoreBusy(false);
-            }
-        };
-        reader.onerror = () => {
-            setRestoreBusy(false);
-            window.dispatchEvent(new CustomEvent('katanos:notify', {
-                detail: { title: t('error', lang), message: t('invalidBackup', lang), type: 'error' }
-            }));
-        };
-        reader.readAsText(file);
-        event.target.value = '';
-    };
-
     const handleEmojiSelect = (emoji: string) => {
         if (emojiPickerTarget === 'new') {
             setNewCalendarCategoryEmoji(emoji);
@@ -727,12 +564,17 @@ const Layout: React.FC<LayoutProps> = ({
                 const name = bankRewardsName(draftUser);
                 settingsToSave.bankRewardsName = name === defaultBankRewardsName ? undefined : name;
             }
-            if (settingsToSave.backupSettings) {
-                const merged = { ...resolvedBackupSettings, ...settingsToSave.backupSettings } as typeof resolvedBackupSettings & { maxBackups?: number };
-                delete merged.maxBackups;
-                settingsToSave.backupSettings = merged;
-            }
-            const updatedUser = await db.profile.updateSettings(user.id, settingsToSave);
+            const updatedUser = await db.profile.updateSettings(user.id, previous => {
+                if (!settingsToSave.backupSettings) return settingsToSave;
+                const next = backupService.normalizeSettings(settingsToSave.backupSettings);
+                const current = previous.backupSettings;
+                const same = current && current.folderPath === next.folderPath &&
+                    (current.scope ?? 'user') === (next.scope ?? 'user');
+                // A scheduled backup can finish while the settings draft is open.
+                next.lastBackupAt = same ? current.lastBackupAt : null;
+                next.lastBackupStatus = same ? current.lastBackupStatus : null;
+                return { ...settingsToSave, backupSettings: next };
+            });
             onUserUpdate(updatedUser);
             setSettingsBase(updatedUser);
             setDraftUser(latest => latest && latest !== draftUser
@@ -939,7 +781,7 @@ const Layout: React.FC<LayoutProps> = ({
                             <img src={appLogo} alt="" width={40} height={40} />
                             <div className="hk-sidebar-brand-copy">
                                 <h1 id="hk-sidebar-brand" translate="no" title={identity.name} className="hk-wordmark truncate font-display font-bold text-2xl tracking-tight">{identity.name}</h1>
-                                <span className="hk-sidebar-version">v{appVersion.split('.').slice(0,2).join('.')} {lang==='en'?'Stable':'正式版'}</span>
+                                <span className="hk-sidebar-version">v{appVersion} {lang==='en'?'Stable':'正式版'}</span>
                             </div>
                         </div>, isFullscreen && isSidebarWide)}
                     </div>
@@ -1510,194 +1352,23 @@ const Layout: React.FC<LayoutProps> = ({
                                     <div className="space-y-8">
                                         <div>
                                             <h2 className="text-2xl font-bold text-white mb-1">{t('autoBackupTitle', lang)}</h2>
-                                            <p className="text-slate-300 text-sm">{t('autoBackupDesc', lang)}</p>
+                                            <p className="text-slate-300 text-sm">{lang==='en'
+                                                ? 'Manage local storage, scheduled backups and recovery.'
+                                                : '管理本机存储、定时备份与资料恢复。'}</p>
                                         </div>
 
                                         <StorageUsagePanel />
-                                        <DriveBackupPanel />
-                                        {/* Enable Auto Backup */}
-                                        <div className="p-6 bg-white/5 rounded-2xl border border-white/10">
-                                            <div className="flex items-start justify-between gap-4 mb-4">
-                                                <div>
-                                                    <label className="text-sm font-medium text-slate-300 flex items-center gap-2">
-                                                        <HardDrive size={16} className="text-cyan-400" /> {t('autoBackupEnable', lang)}
-                                                    </label>
-                                                    <p className="text-xs text-slate-300 mt-1">{t('autoBackupEnableDesc', lang)}</p>
-                                                </div>
-                                                <label className="flex items-center gap-3 cursor-pointer select-none">
-                                                    <div className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${draftUser?.backupSettings?.enabled ? 'bg-primary border-primary' : 'border-slate-600 bg-slate-900/50 hover:border-slate-500'}`}>
-                                                        {draftUser?.backupSettings?.enabled && <CheckSquare size={14} className="text-white" />}
-                                                    </div>
-                                                    <input
-                                                        type="checkbox"
-                                                        className="hidden"
-                                                        checked={resolvedBackupSettings.enabled === true}
-                                                        onChange={(e) => handleDraftChange('backupSettings', {
-                                                            ...resolvedBackupSettings,
-                                                            enabled: e.target.checked
-                                                        })}
-                                                    />
-                                                </label>
-                                            </div>
+                                        <FolderBackupPanel key={user.id} lang={lang} userId={user.id}
+                                            saved={user.backupSettings} draft={draftUser.backupSettings}
+                                            saving={saveStatus === 'saving'}
+                                            dirty={!!draftChanges.backupSettings}
+                                            onChange={value => handleDraftChange('backupSettings', value)} />
 
-                                            {resolvedBackupSettings.enabled && (
-                                                <div className="space-y-4 animate-fade-in">
-                                                    {/* Folder Selection */}
-                                                    <div>
-                                                        <label className="text-xs text-slate-300 mb-2 block">{t('backupFolder', lang)}</label>
-                                                        <div className="flex gap-2">
-                                                            <div className="flex-1 bg-slate-900/50 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-slate-300 truncate">
-                                                                {backupFolderPath || resolvedBackupSettings.folderPath || t('backupFolderNotSet', lang)}
-                                                            </div>
-                                                            <button
-                                                                onClick={handleSelectBackupFolder}
-                                                                className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-bold transition-colors flex items-center gap-2"
-                                                            >
-                                                                <FolderOpen size={16} /> {t('browse', lang)}
-                                                            </button>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Backup Interval */}
-                                                    <div>
-                                                        <label className="text-xs text-slate-300 mb-2 block">{t('backupInterval', lang)}</label>
-                                                        <div ref={backupIntervalRef} className="relative">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setIsBackupIntervalOpen((prev) => !prev)}
-                                                                className="w-full bg-slate-900/50 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-primary flex items-center justify-between gap-3"
-                                                                aria-expanded={isBackupIntervalOpen}
-                                                            >
-                                                                <span>{backupService.getIntervalLabel(backupIntervalValue, lang)}</span>
-                                                                <ChevronDown size={16} className={`text-slate-400 transition-transform ${isBackupIntervalOpen ? 'rotate-180' : ''}`} />
-                                                            </button>
-                                                            {isBackupIntervalOpen && (
-                                                                <div className="absolute z-20 mt-2 w-full rounded-xl bg-slate-950/95 border border-white/10 shadow-xl overflow-hidden">
-                                                                    {backupIntervalOptions.map((option) => (
-                                                                        <button
-                                                                            key={option}
-                                                                            type="button"
-                                                                            onClick={() => {
-                                                                                setIsBackupIntervalOpen(false);
-                                                                                handleDraftChange('backupSettings', {
-                                                                                    ...resolvedBackupSettings,
-                                                                                    interval: option
-                                                                                });
-                                                                            }}
-                                                                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${option === backupIntervalValue
-                                                                                ? 'bg-primary/20 text-white'
-                                                                                : 'text-slate-200 hover:bg-white/5'
-                                                                                }`}
-                                                                        >
-                                                                            {backupService.getIntervalLabel(option, lang)}
-                                                                        </button>
-                                                                    ))}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Retention */}
-                                                    <div>
-                                                        <div className="flex justify-between items-center mb-2">
-                                                            <label className="text-xs text-slate-300">{t('backupRetention', lang)}</label>
-                                                            <span className="text-xs text-slate-300 font-bold">
-                                                                {resolvedBackupSettings.retentionValue || 10} {t('backupFiles', lang)}
-                                                            </span>
-                                                        </div>
-                                                        <input
-                                                            type="range"
-                                                            min="3"
-                                                            max="30"
-                                                            step="1"
-                                                            value={resolvedBackupSettings.retentionValue || 10}
-                                                            onChange={(e) => handleDraftChange('backupSettings', {
-                                                                ...resolvedBackupSettings,
-                                                                retentionMode: 'count',
-                                                                retentionValue: parseInt(e.target.value, 10)
-                                                            })}
-                                                            className="w-full accent-primary h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer"
-                                                        />
-                                                        <div className="flex justify-between text-xs text-slate-500 mt-2">
-                                                            <span>3</span>
-                                                            <span>30</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Backup Status & Actions */}
-                                        <div className="p-6 bg-white/5 rounded-2xl border border-white/10">
-                                            <div className="flex items-center justify-between mb-4">
-                                                <div>
-                                                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                                                        <Clock size={16} className="text-emerald-400" /> {t('backupStatus', lang)}
-                                                    </h4>
-                                                    {lastBackupTime ? (
-                                                        <p className="text-xs text-slate-300 mt-1">
-                                                            {t('lastBackup', lang)}: {lastBackupTime.toLocaleString(lang)}
-                                                        </p>
-                                                    ) : (
-                                                        <p className="text-xs text-slate-400 mt-1">{t('noBackupYet', lang)}</p>
-                                                    )}
-                                                </div>
-                                                <button
-                                                    onClick={handleBackupNow}
-                                                    disabled={backupStatus === 'running' || !resolvedBackupSettings.folderPath}
-                                                    className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 ${backupStatus === 'running'
-                                                        ? 'bg-yellow-500/20 text-yellow-300 cursor-wait'
-                                                        : backupStatus === 'success'
-                                                            ? 'bg-emerald-500/20 text-emerald-300'
-                                                            : 'bg-primary hover:bg-indigo-600 text-white disabled:opacity-50 disabled:cursor-not-allowed'
-                                                        }`}
-                                                >
-                                                    {backupStatus === 'running' ? (
-                                                        <><RefreshCw size={16} className="animate-spin" /> {t('backupRunning', lang)}</>
-                                                    ) : backupStatus === 'success' ? (
-                                                        <><CheckSquare size={16} /> {t('backupDone', lang)}</>
-                                                    ) : (
-                                                        <><Play size={16} /> {t('backupExportNow', lang)}</>
-                                                    )}
-                                                </button>
-                                            </div>
-
-                                            {/* Backup History */}
-                                            {backupHistory.length > 0 && (
-                                                <div className="mt-4 pt-4 border-t border-white/10">
-                                                    <h5 className="text-xs text-slate-400 uppercase tracking-wider mb-3">{t('backupHistory', lang)}</h5>
-                                                    <div className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar">
-                                                        {backupHistory.slice(0, 5).map((backup, idx) => (
-                                                            <div key={idx} className="flex items-center justify-between text-xs bg-slate-900/50 rounded-lg px-3 py-2">
-                                                                <span className="text-slate-300 truncate">{backup.name}</span>
-                                                                <span className="text-slate-500">{new Date(backup.mtime).toLocaleDateString(lang)}</span>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <section aria-label="AI 阅读资料" className="p-5 bg-white/5 rounded-2xl border border-white/10 space-y-3">
-                                            <h4 className="text-base font-bold text-white">导出给 AI 分析</h4>
-                                            <p className="text-sm text-slate-300">生成当前用户的本机阅读资料，确认范围后再导出。恢复软件请使用完整备份。</p>
+                                        <section aria-label={lang==='en'?'AI reading export':'AI 阅读资料'} className="p-5 bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                                            <h4 className="text-base font-bold text-white">{lang==='en'?'Export for AI analysis':'导出给 AI 分析'}</h4>
+                                            <p className="text-sm text-slate-300">{lang==='en'?'Export a readable copy for the current profile after reviewing its scope. Use a full backup for recovery.':'生成当前用户的本机阅读资料，确认范围后再导出。恢复软件请使用完整备份。'}</p>
                                             {user && <AIExportButton user={user} className="ub-button ub-primary"/>}
                                         </section>
-                                        {/* Manual Backup Link */}
-                                        <div className="p-4 bg-white/5 rounded-2xl border border-white/10 flex items-center justify-between">
-                                            <div>
-                                                <h4 className="text-sm font-bold text-white">{t('manualBackup', lang)}</h4>
-                                                <p className="text-xs text-slate-300 mt-1">{t('manualBackupDesc', lang)}</p>
-                                            </div>
-                                            <button
-                                                onClick={handleManualRestore}
-                                                disabled={restoreBusy}
-                                                className="bg-white/10 hover:bg-white/20 disabled:opacity-60 disabled:cursor-not-allowed text-white px-4 py-2 rounded-xl text-sm font-bold transition-colors"
-                                            >
-                                                {restoreBusy ? t('loading', lang) : t('openBackupRestore', lang)}
-                                            </button>
-                                        </div>
-
                                         <div className="p-6 bg-white/5 rounded-2xl border border-white/10">
                                             <div className="flex items-start justify-between gap-4">
                                                 <div>
@@ -1767,14 +1438,6 @@ const Layout: React.FC<LayoutProps> = ({
                     />
                 </Suspense>
             )}
-
-            <input
-                type="file"
-                ref={restoreFileInputRef}
-                className="hidden"
-                accept=".json"
-                onChange={handleRestoreFileChange}
-            />
 
             <FloatingPomodoro activePage={activePage} onNavigate={onNavigate} lang={lang} uiScale={uiScale} />
 

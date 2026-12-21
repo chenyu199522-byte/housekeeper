@@ -170,21 +170,22 @@ function SettingsForm({state}:{state:ProtectionState;key?:number}){
  * not change this machine's settings or grant an assistant access. */
 export async function readProtectedBackup(data:any):Promise<any|undefined>{
   if(!data||typeof data!=='object'||!Object.hasOwn(data,'housekeeperEncryption'))return data
+  const en=document.documentElement.lang.startsWith('en')
   const api=window.katanos
-  if(!api?.openProtectedBackup||data.kind!=='backup')throw Error('请选择完整的加密备份。')
+  if(!api?.openProtectedBackup||data.kind!=='backup')throw Error(en?'Select a complete encrypted backup.':'请选择完整的加密备份。')
   return new Promise((resolve)=>{
     const dialog=document.createElement('dialog')
     dialog.className='hk-backup-password hk-protection'
-    dialog.setAttribute('aria-label','解密备份')
+    dialog.setAttribute('aria-label',en?'Unlock backup':'解密备份')
     const form=document.createElement('form'),title=document.createElement('h2'),hint=document.createElement('p')
-    title.textContent='解密备份'
-    hint.textContent='请使用创建这份备份时设置的密码。'
+    title.textContent=en?'Unlock backup':'解密备份'
+    hint.textContent=en?'Enter the password used when this backup was created.':'请使用创建这份备份时设置的密码。'
     const pwd=document.createElement('input')
     pwd.type='password';pwd.autocomplete='off';pwd.maxLength=256;pwd.required=true
-    pwd.setAttribute('aria-label','备份密码')
+    pwd.setAttribute('aria-label',en?'Backup password':'备份密码')
     const cancel=document.createElement('button'),ok=document.createElement('button')
-    cancel.type='button';cancel.textContent='取消'
-    ok.type='submit';ok.className='hk-protect-primary';ok.textContent='解密并恢复'
+    cancel.type='button';cancel.textContent=en?'Cancel':'取消'
+    ok.type='submit';ok.className='hk-protect-primary';ok.textContent=en?'Unlock and review':'解密并查看'
     const actions=document.createElement('div')
     actions.className='hk-protect-actions'
     actions.append(cancel,ok);form.append(title,hint,pwd,actions)
@@ -203,7 +204,7 @@ export async function readProtectedBackup(data:any):Promise<any|undefined>{
       ok.disabled=true
       const credential=pwd.value;pwd.value=''
       try{finish(await api.openProtectedBackup!(data,credential))}
-      catch{hint.setAttribute('role','alert');hint.textContent='密码不正确或备份损坏，未修改当前资料。';pwd.focus()}
+      catch{hint.setAttribute('role','alert');hint.textContent=en?'Incorrect password or damaged backup. Your data is unchanged.':'密码不正确或备份损坏，未修改当前资料。';pwd.focus()}
       finally{ok.disabled=false}
     }
     dialog.showModal();pwd.focus()

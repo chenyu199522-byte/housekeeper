@@ -16,7 +16,7 @@ let displayLanguage = initialLanguage;
 const nativeText = (zh, en) => displayLanguage === 'en' ? en : zh;
 const dialog = localizeDialogs(nativeDialog, () => displayLanguage);
 const { createWindowReveal, watchWindowStartup } = require('./window-startup.cjs');
-const {atomicJson, readJson:readBackupJson, createDriveBridge} = require('./backup-files.cjs');
+const {atomicJson, readJson:readBackupJson, queuedBackups, backupDirectory, folderBackups} = require('./backup-files.cjs');
 const backupFormat = () => import('./backup-format.mjs');
 
 // contacts is an opaque legacy file; no contact UI or CRUD remains.
@@ -32,7 +32,7 @@ const applyArtworkTray = value => {
 let assistantLauncher;
 let assistantSpeech;
 let mainWindow = null;
-const {localFileName, desktopPolicy, externalTarget, diagnostic, backupSelection} = require('./desktopPolicy.cjs');
+const {localFileName, desktopPolicy, externalTarget, diagnostic} = require('./desktopPolicy.cjs');
 const rendererPath = path.join(__dirname, '../dist/index.html');
 const devServerUrl = app.isPackaged ? null : process.env.VITE_DEV_SERVER_URL || 'http://localhost:3000';
 const policy = desktopPolicy(rendererPath, devServerUrl);
@@ -133,7 +133,6 @@ if (!app.isPackaged) {
   app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', 'file://*');
 }
 
-const driveBridge = createDriveBridge(app.getPath('userData'), app.getVersion());
 const getAppDir = () => path.join(app.getPath('userData'), 'katanos');
 const getUsersDir = () => path.join(getAppDir(), 'users');
 const getUserDir = (userId) => path.join(getUsersDir(), localFileName(userId));
@@ -528,10 +527,7 @@ const createWindow = () => {
 };
 
 const mirrorDecoders = new WeakMap();
-const autosaveQueue = createAutosaveQueue((...args)=>serialize(()=>writeAutosave(...args)), async payload => {
-  if(!timersAllowed())return;
-  try { await driveBridge.stage(payload); } catch(error) { await driveBridge.recordError(error).catch(()=>{}); }
-});
+const autosaveQueue = createAutosaveQueue((...args)=>serialize(()=>writeAutosave(...args)), () => {});
 ipcMain.handle('katanos:saveSnapshot', async (event, payload, options) => {
   let reference;
   // Decode synchronously before enqueueing to preserve ordering with explicit saves and close.
@@ -777,88 +773,67 @@ ipcMain.handle('katanos:importUserFolder', async () => {
 
 
 // === BACKUP SYSTEM IPC HANDLERS ===
-ipcMain.handle('katanos:driveBackupStatus', () => driveBridge.status());
-ipcMain.handle('katanos:setDriveBackupEnabled', (_event,enabled) => driveBridge.setEnabled(enabled));
-ipcMain.handle('katanos:prepareDriveBackup', async (_event,payload,force=true) => driveBridge.stage(payload,force!==false));
-ipcMain.handle('katanos:retryDriveBackup', () => driveBridge.retry());
-
-
-ipcMain.handle('katanos:selectBackupFolder', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog({
-    title: '选择备份文件夹',
-    properties: ['openDirectory', 'createDirectory'],
+const oldBackups=queuedBackups(dataRoot);
+const folderStore=folderBackups(dataRoot);
+function requireUnlocked() {
+  if(lock.check()||lock.state().migrating)throw Error(nativeText('请先解锁管家。','Unlock Housekeeper first.'));
+}
+ipcMain.handle('katanos:driveBackupStatus', () => {
+  requireUnlocked();
+  return oldBackups.status();
+});
+ipcMain.handle('katanos:exportQueuedBackup', async event => {
+  requireUnlocked();
+  const latest=await oldBackups.latest();
+  const {canceled,filePath}=await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender),{
+    title:nativeText('另存最新一份旧备份','Save a copy of the latest queued backup'),
+    // Let the OS choose its last save location even if Documents is offline.
+    defaultPath:latest.name,
+    filters:[{name:'JSON',extensions:['json']}]
   });
-  return { canceled, path: filePaths?.[0] || null };
+  if(canceled||!filePath)return {canceled:true};
+  requireUnlocked();
+  const dir=await backupDirectory(path.dirname(filePath),dataRoot);
+  const dest=path.join(dir,path.basename(filePath));
+  const existing=await fs.lstat(dest).catch(err=>{if(err.code==='ENOENT')return null;throw err;});
+  if(existing)throw Error(nativeText('文件已存在，请另选文件名。','Choose a new filename to keep the existing file.'));
+  await atomicJson(dest,latest.data,{compact:true,existingDirectory:true});
+  return {canceled:false,path:dest};
 });
-
-ipcMain.handle('katanos:writeBackupFile', async (_event, { folderPath, fileName, data }) => {
-  try {
-    if (!folderPath || typeof fileName !== 'string' || path.basename(fileName)!==fileName || !/^katanos-backup-[\w.-]+\.json$/.test(fileName)) throw new Error(nativeText('备份文件名无效。', 'Invalid backup filename.'));
-    await (await backupFormat()).verifyBackup(data,{requireSeal:true});
-    const finalPath = path.join(folderPath,fileName);
-    await atomicJson(finalPath,sealJson(data,'backup'));
-    return {success:true,path:finalPath,sizeBytes:(await fs.lstat(finalPath)).size};
-  } catch(error) { return {success:false,error:error.message}; }
+ipcMain.handle('katanos:selectBackupFolder', async event => {
+  requireUnlocked();
+  const {canceled,filePaths}=await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender),{
+    title:nativeText('选择备份文件夹','Choose backup folder'),properties:['openDirectory','createDirectory']
+  });
+  if(canceled||!filePaths?.length)return {canceled:true,path:null};
+  return {canceled:false,path:await backupDirectory(filePaths[0],dataRoot)};
 });
-
-const listedBackups = backupSelection();
-ipcMain.handle('katanos:listBackupFiles', async (_event, folderPath) => {
-  listedBackups.begin();
+ipcMain.handle('katanos:writeBackupFile', async (_event,{folderPath,fileName,data})=>{
   try {
-    const files = await fs.readdir(folderPath);
-    const backups = files.filter(
-      (f) => f.startsWith('katanos-backup-') && f.endsWith('.json')
-    );
-
-    const results = [];
-    for (const f of backups) {
-      try {
-        const filePath = path.join(folderPath, f);
-        const stat = await fs.lstat(filePath);
-        if (!stat.isFile()) continue;
-        const backup = openJson(await readBackupJson(filePath,null));
-        if (backup?.scope === 'user' && backup.userId) listedBackups.remember(filePath,stat);
-        results.push({
-          name: f,
-          path: filePath,
-          size: stat.size,
-          mtime: stat.mtimeMs,
-          userId: backup?.scope === 'user' ? backup.userId : undefined,
-        });
-      } catch {
-        // Skip files we can't stat
-      }
-    }
-
-    return results;
-  } catch (error) {
-    return [];
-  }
+    if(!timersAllowed())return {success:false};
+    return await folderStore.write(folderPath,fileName,data);
+  } catch(error){return {success:false,error:error.message};}
 });
-
-ipcMain.handle('katanos:deleteBackupFile', async (_event, filePath) => {
-  try {
-    if (typeof filePath !== 'string' || !listedBackups.consume(filePath, await fs.lstat(filePath))) return false;
-    await fs.unlink(filePath);
-    return true;
-  } catch {
-    return false;
-  }
+ipcMain.handle('katanos:listBackupFiles', async (_event,folder)=>{
+  if(!timersAllowed())return [];
+  return folderStore.list(folder);
 });
-
-ipcMain.handle('katanos:checkFolderWritable', async (_event, folderPath) => {
-  try {
-    // Ensure folder exists
-    await fs.mkdir(folderPath, { recursive: true });
-
-    // Try to write a test file
-    const testFile = path.join(folderPath, `.katanos_write_test_${require('node:crypto').randomUUID()}`);
-    await fs.writeFile(testFile, 'test', 'utf8');
-    await fs.unlink(testFile);
-    return { writable: true };
-  } catch {
-    return { writable: false };
-  }
+ipcMain.handle('katanos:readListedBackup', async (_event,file)=>{
+  requireUnlocked();
+  const raw=await folderStore.read(file);
+  requireUnlocked();
+  return raw;
+});
+ipcMain.handle('katanos:deleteBackupFile', async (_event,file)=>{
+  if(!timersAllowed())return false;
+  try{return await folderStore.remove(file);}catch{return false;}
+});
+ipcMain.handle('katanos:checkFolderWritable', async (_event,folder)=>{
+  try{
+    const dir=await backupDirectory(folder,dataRoot);
+    await fs.access(dir,require('node:fs').constants.W_OK);
+    return {writable:true};
+  }catch{return {writable:false};}
 });
 
 ipcMain.handle('katanos:logError', async (_event, payload) => {

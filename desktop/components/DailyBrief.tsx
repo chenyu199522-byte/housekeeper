@@ -10,7 +10,7 @@ import './daily-brief.css';
 const usd=new Intl.NumberFormat('zh-CN',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol'});
 const money=(v:number|null)=>v===null?'—':usd.format(v);
 const duration=(n:number|null)=>n===null?'—':Math.floor(n/60)+' 小时'+(n%60?' '+n%60+' 分钟':'');
-const drive:Record<string,string>={paused:'已暂停',none:'未上传',waiting:'等待上传',failed:'上传失败',unverified:'未获云端确认',verified:'云端已验证'};
+const drive:Record<string,string>={folderSaved:'已写入文件夹',folderFailed:'写入文件夹失败',folderScheduled:'已设置定时备份',paused:'已暂停',none:'未上传',waiting:'等待上传',failed:'上传失败',unverified:'未获云端确认',verified:'云端已验证'};
 
 function RecordView({row}:{row:DailyClose}) {
   const covered=row.workMinutes+row.homeMinutes+row.sleepMinutes;
@@ -34,7 +34,7 @@ function RecordView({row}:{row:DailyClose}) {
         <div><dt>生活开销折合工时</dt><dd>{duration(row.livingMinutes)}</dd></div>
         <div><dt>银行待核对 · 汇总时存量</dt><dd>{row.review} 笔</dd></div>
         <div><dt>待入账 · 汇总时存量</dt><dd>{row.pending} 笔</dd></div>
-        <div><dt>云备份 · 汇总时状态</dt><dd>{drive[row.backup]??'未知'}</dd></div>
+        <div><dt>备份 · 汇总时状态</dt><dd>{drive[row.backup]??'未知'}</dd></div>
       </dl>
     </details>
   </>;

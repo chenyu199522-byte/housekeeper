@@ -67,10 +67,10 @@ function due(state:CloseState,now:Date,date:string,manual:Trigger){
 }
 
 async function loadInputs(){
-  const [{readLifeTime},drive]=await Promise.all([
-    import('./lifeTime'),Promise.resolve().then(()=>window.katanos?.driveBackupStatus?.()).catch(()=>undefined)
-  ]);
-  const backup=!drive?'unknown':!drive.enabled?'paused':drive.runState==='failed'?'failed':drive.cloudState||'unknown';
+  const {readLifeTime}=await import('./lifeTime');
+  const settings=getCurrentUserValue()?.backupSettings;
+  const backup=!settings?.enabled?'paused':settings.lastBackupStatus==='failed'?'folderFailed':
+    settings.lastBackupStatus==='success'?'folderSaved':'folderScheduled';
   return {readLifeTime,backup};
 }
 function calculate(userId:string,date:string,{readLifeTime,backup}:Awaited<ReturnType<typeof loadInputs>>){

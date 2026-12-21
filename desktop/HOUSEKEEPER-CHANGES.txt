@@ -1,5 +1,13 @@
 Housekeeper · Independent adaptation by YU
 
+1.0.1 Stable · YU
+Unified folder backups for all profiles or the current user. Choose a local,
+Google Drive, OneDrive or removable drive folder and keep 1–100 copies at
+intervals of 1–168 hours. Pause the schedule or restore from backup history.
+Existing local schedules are preserved. Legacy cloud delivery is disabled.
+Pending files are not sent automatically. Users may save the latest pending
+copy manually and manage cloud synchronization in their own sync client.
+
 1.0.0 Stable · First public release by YU
 Public version numbers start at 1.0.0. The 2.x history below documents
 earlier private builds. The public application uses a separate installation
