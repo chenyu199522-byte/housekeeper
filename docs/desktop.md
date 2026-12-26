@@ -8,7 +8,7 @@
 
 1. 原电脑打开「设置 → 自动备份 → 文件夹备份」，选择一个能写入的文件夹。范围选「所有资料」，点「保存更改」，再点「立即备份」。
 2. 确认备份历史中有刚才的文件。将该 JSON 文件私下传到另一台电脑。如果用了云盘，请先确认同步完成。文件可能包含个人资料、财务明细、图片和路径，请勿上传到公开仓库。
-3. 目标电脑打开「设置 → 自动备份 → 备份历史 → 从文件恢复」。核对用户、时间、范围和校验结果，再点「覆盖并恢复」。受保护的备份需要创建时的密码。
+3. 目标电脑打开「设置 → 自动备份 → 备份历史 → 从文件恢复」。核对用户、时间、范围和校验结果，再点「确认覆盖并恢复」。受保护的备份需要创建时的密码。
 4. 重启后核对资料数量、卡片尾号、最近一笔收支、积分余额、日记和待办。在新电脑重新设置密钥、资料保护、备份位置和计划。连接外部服务前检查账户绑定和授权。外部文件、链接指向的内容及系统权限需要单独处理。
 
 两端共用数据库结构和备份格式。磁盘上的运行目录还含有系统专用文件，迁移时请使用备份。两台电脑独立保存数据，同步备份文件不会把两份账本合并。
@@ -41,6 +41,6 @@ Only the external assistant CLI needs a separate Node.js installation. The Mac p
 
 `main` is the shared development branch. The desktop version comes from [package.json](../desktop/package.json). [Desktop](../.github/workflows/desktop.yml) exchanges synthetic JSON files between Windows and macOS, builds each package on its native platform and tests a fresh, isolated profile. Checks include opening the app from the unpacked installer or mounted image, switching languages, navigating, reading licenses, querying assistant capabilities, restoring data through Settings and checking it again after restart.
 
-The release check compares two profiles, an embedded image, a debit account, credit card, account bindings, rewards, bilingual journal and task data, and a $1,234.56 income with a $41.69 expense. The expected net is $1,192.87. A modified amount must fail integrity verification. No live bank, cloud account or private ledger is needed.
+The release check compares two profiles, an embedded image, a debit account, credit card, account bindings, rewards, bilingual journal and task data, and a $1,234.56 income with a $41.69 expense. The expected net is $1,192.87. A modified amount must fail integrity verification. A second restore uses a protected file. The test submits an incorrect password first, checks that the destination is untouched, then restores with the correct password. No live bank, cloud account or private ledger is needed.
 
 Manual checks before wider distribution include first opening a downloaded build on a separate Mac, macOS permissions, screen scaling across displays, sleep and wake, login items, keychain access, Windows installer dialogs, and optional external integrations. These require separate testing on the intended machines.

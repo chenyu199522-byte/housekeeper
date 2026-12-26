@@ -2,9 +2,29 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
+// electron-builder excludes extraResources/extraFiles sources from the ASAR.
+// Export the exact same modules from the final ASAR to the standalone CLI.
+function installSharedModules(context) {
+  const mac = context.electronPlatformName === "darwin";
+  const folder = mac
+    ? path.join(context.appOutDir, context.packager.appInfo.productFilename + ".app", "Contents", "Resources")
+    : context.appOutDir;
+  const archive = mac ? path.join(folder,"app.asar") : path.join(folder,"resources","app.asar");
+  const destination = path.join(folder, "assistant", "electron");
+  const asar = require("@electron/asar");
+  fs.mkdirSync(destination, {recursive:true});
+  for (const name of ["storage-paths.cjs","control-version.cjs","assistant-protocol.mjs","demo-launch.cjs","demo-isolation.cjs"]) {
+    const source = path.join("electron",name);
+    const bytes = asar.extractFile(archive,source);
+    if (!bytes.equals(fs.readFileSync(path.resolve(__dirname,"../..",source)))) throw Error("Unexpected packaged module: "+source);
+    fs.writeFileSync(path.join(destination,name),bytes,{flag:"wx"});
+  }
+}
+
 // Offline Windows resource editing: reuse the existing electron-builder cache.
 // This does not sign the executable; no certificate or network request is used.
 module.exports = async function afterPack(context) {
+  if (["win32","darwin"].includes(context.electronPlatformName)) installSharedModules(context);
   if (context.electronPlatformName !== "win32") return;
   const cache = path.join(
     process.env.LOCALAPPDATA || "",

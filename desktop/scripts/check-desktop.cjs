@@ -16,8 +16,11 @@ assert(path.basename(image).includes('-'+pkg.version+'-'));
 const canonical = path.join(root,'../LICENSE');
 const license = file => fs.readFileSync(file, 'utf8').replaceAll('\r','').trim();
 if(fs.existsSync(canonical)) assert.equal(license(canonical),license(path.join(root,'LICENSE')));
-for(const file of ['LICENSE','LICENSE-KatanOS','NOTICE','THIRD_PARTY_NOTICES.md','electron/storage-paths.cjs']) {
+for(const file of ['LICENSE','LICENSE-KatanOS','NOTICE','THIRD_PARTY_NOTICES.md']) {
   assert(fs.statSync(path.join(root,file)).isFile());
   for(const list of [pkg.build.extraFiles,mac.extraResources]) assert(list.some(item=>item.from===file), file);
+}
+for(const mapping of [...pkg.build.extraFiles,...mac.extraResources]) {
+  assert(!mapping.from.startsWith('electron/'),'Do not exclude app modules from the archive: '+mapping.from);
 }
 console.log('PASS desktop version, application identity, shared sources and notices',pkg.version);

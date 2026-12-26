@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: sample-${{ matrix.platform }}
-          path: desktop/migration-out/katanos-backup-migration.json
+          path: desktop/migration-out/**/katanos-backup-migration.json
           retention-days: 2
           if-no-files-found: error
 
@@ -64,9 +64,10 @@ jobs:
     needs: exchange
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
-          - {os: macos-latest, platform: macOS, arch: arm64, source: Windows}
+          - {os: macos-26, platform: macOS, arch: arm64, source: Windows}
           - {os: windows-2022, platform: Windows, arch: x64, source: macOS}
           - {os: macos-15-intel, platform: macOS, arch: x64, source: Windows}
     runs-on: ${{ matrix.os }}
@@ -110,6 +111,10 @@ jobs:
           npm run build:mac
           npm run test:mac
       - name: Restore the other platform's data in the packaged desktop app
+        run: node scripts/test-installed-restore.cjs migration-in
+      - name: Restore protected backup and reject a wrong password without changing data
+        env:
+          HK_PROTECTED_TEST: '1'
         run: node scripts/test-installed-restore.cjs migration-in
       - name: Run desktop regression tests
         run: npm test

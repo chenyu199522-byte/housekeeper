@@ -15,7 +15,7 @@
     "build:installer": "node scripts/build-installer.cjs",
     "build:mac": "node scripts/build-mac.cjs",
     "test:mac": "node scripts/test-mac.cjs",
-    "test": "node --test electron/app-identity.test.cjs electron/backup-files.test.cjs electron/desktop-language.test.cjs electron/login-start.test.cjs electron/mac-desktop.test.cjs tests/artwork/storage.test.cjs tests/mac/storage.test.cjs && vitest run --maxWorkers=2 --testTimeout=30000 --hookTimeout=30000",
+    "test": "node --test electron/app-identity.test.cjs electron/backup-files.test.cjs electron/desktop-language.test.cjs electron/login-start.test.cjs electron/mac-desktop.test.cjs electron/window-startup.test.cjs tests/artwork/storage.test.cjs tests/mac/storage.test.cjs && vitest run --maxWorkers=2 --testTimeout=30000 --hookTimeout=30000",
     "artwork": "node scripts/artwork.cjs",
     "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:3000 && electron .\"",
     "typecheck": "tsc --noEmit",
@@ -104,24 +104,12 @@
         ]
       },
       {
-        "from": "electron/storage-paths.cjs",
-        "to": "assistant/electron/storage-paths.cjs"
-      },
-      {
         "from": "scripts/assistant-tools",
         "to": "assistant",
         "filter": [
           "housekeeper.cmd",
           "install-skill.cmd"
         ]
-      },
-      {
-        "from": "electron/control-version.cjs",
-        "to": "assistant/electron/control-version.cjs"
-      },
-      {
-        "from": "electron/assistant-protocol.mjs",
-        "to": "assistant/electron/assistant-protocol.mjs"
       },
       {
         "from": "docs/assistant-entry/housekeeper-records",
@@ -185,14 +173,6 @@
       {
         "from": "scripts/portable-demo.cjs",
         "to": "assistant/scripts/portable-demo.cjs"
-      },
-      {
-        "from": "electron/demo-launch.cjs",
-        "to": "assistant/electron/demo-launch.cjs"
-      },
-      {
-        "from": "electron/demo-isolation.cjs",
-        "to": "assistant/electron/demo-isolation.cjs"
       },
       {
         "from": "distribution/体验模式.cmd",

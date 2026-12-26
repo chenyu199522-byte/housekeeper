@@ -663,6 +663,7 @@ ipcMain.handle('katanos:confirmClose', async (event, behavior) => {
   }
   await maintenance.stop();
   await assistantLauncher?.flush();
+  if (process.platform === 'win32') await revealMainWindow?.prepareToQuit();
   isQuitting = true;
   app.quit();
   return true;

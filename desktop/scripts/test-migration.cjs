@@ -8,6 +8,8 @@ const path = require('node:path');
 const { folderBackups } = require('../electron/backup-files.cjs');
 const { version } = require('../package.json');
 const filename = 'katanos-backup-migration.json';
+const {createKeys,setProtection,isSealed,openPortable}=require('../electron/protected-json.cjs');
+const fixturePassword='Migration sample 模拟资料';
 const date = '2026-03-08'; // local business date at the US daylight saving boundary
 const userId = 'migration-fixture';
 const secret = 'fixture-value-never-export';
@@ -58,6 +60,16 @@ async function exportFixture(dir) {
   assert(!JSON.stringify(copy).includes(secret),'Export included a profile API key');
   await fs.mkdir(dir,{recursive:true});
   await withHistory(history=>history.write(dir,filename,copy));
+  const keys=await createKeys(fixturePassword);
+  const encrypted=path.join(dir,'protected');
+  await fs.mkdir(encrypted,{recursive:true});
+  try {
+    setProtection('standard',keys);
+    await withHistory(history=>history.write(encrypted,filename,copy));
+  } finally {
+    setProtection('free');
+    keys.key.fill(0);
+  }
   console.log('PASS portable export',process.platform,process.arch,filename);
 }
 
@@ -71,6 +83,11 @@ async function importFixture(dir) {
     return history.read(entry.path);
   });
   await verifyBackup(copy,{requireSeal:true});
+  const encrypted=JSON.parse(await fs.readFile(path.join(dir,'protected',filename),'utf8'));
+  assert(isSealed(encrypted));
+  await assert.rejects(openPortable(encrypted,'incorrect fixture password'));
+  assert.deepEqual(await openPortable(encrypted,fixturePassword),copy);
+  console.log('PASS password-protected backup and rejection of incorrect password');
   assert.equal(copy.scope,'all');
   assert.equal(copy.appVersion,version);
   const source = copy.currentUser.backupSettings.folderPath.startsWith('C:') ? 'win32' : 'darwin';
@@ -135,7 +152,19 @@ async function restorePage(page,dir) {
   await click(page.locator('.hk-sidebar-footer .hk-shell-control'));
   await click(page.locator('.hk-settings-rail nav button').filter({hasText:/自动备份|Auto Backup/i}));
   const panel=page.locator('.hk-fb');
-  await panel.locator('input[type=file]').setInputFiles({name:filename,mimeType:'application/json',buffer});
+  const protectedTest=process.env.HK_PROTECTED_TEST==='1';
+  await panel.locator('input[type=file]').setInputFiles({name:filename,mimeType:'application/json',
+    buffer:protectedTest?await fs.readFile(path.resolve(dir,'protected',filename)):buffer});
+  if(protectedTest) {
+    const dialog=page.locator('dialog[open].hk-backup-password');
+    const password=dialog.locator('input[type=password]');
+    await password.fill('incorrect fixture password');
+    await click(dialog.locator('button[type=submit]'));
+    await dialog.locator('[role=alert]').waitFor();
+    assert.deepEqual(await readPage(page),empty,'Invalid password changed the destination');
+    await password.fill(fixturePassword);
+    await click(dialog.locator('button[type=submit]'));
+  }
   await panel.locator('dialog[open] .fb-confirm-info small').filter({hasText:/完整性校验通过|Checksum verified/}).waitFor();
   await Promise.all([
     page.waitForEvent('framenavigated',frame=>frame===page.mainFrame()),

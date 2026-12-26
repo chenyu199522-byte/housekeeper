@@ -1,20 +1,35 @@
+async function withFrameDeadline(frame) {
+  let timeout;
+  try {
+    await Promise.race([
+      frame,
+      new Promise(resolve => { timeout = setTimeout(resolve, 1500); }),
+    ]);
+  } catch {
+    // A failed compositor readback must not block opening or quitting.
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function createWindowReveal(win, prepareFirstFrame) {
-  let pending;
+  let pending, capture;
+  let quitting = false;
   function activate() {
     win.show();
     win.focus();
   }
   async function revealFirstFrame() {
-    let timeout;
     let mapped = false;
     let finished = false;
     async function capturePresentedPage() {
       // The now-mapped renderer can paint. An immediate copy request can reuse
       // a previously submitted loading frame or a partly updated tiled surface.
       await win.webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
-      if (finished || win.isDestroyed()) return;
+      if (finished || quitting || win.isDestroyed()) return;
       const [width, height] = win.getContentSize();
-      await win.webContents.capturePage({x: 0, y: 0, width, height}, {stayHidden: true, stayAwake: true});
+      capture = win.webContents.capturePage({x: 0, y: 0, width, height}, {stayHidden: true, stayAwake: true});
+      try { await capture; } finally { capture = undefined; }
     }
     try {
       // Windows can show Chromium's clear color as soon as the HWND is mapped.
@@ -22,28 +37,32 @@ function createWindowReveal(win, prepareFirstFrame) {
       win.setOpacity(0);
       win.showInactive();
       mapped = true;
-      await Promise.race([
-        capturePresentedPage(),
-        new Promise(resolve => { timeout = setTimeout(resolve, 1500); }),
-      ]);
+      await withFrameDeadline(capturePresentedPage());
     } catch {
       // Recovery and error pages must still open if compositor readback fails.
     } finally {
       finished = true;
-      clearTimeout(timeout);
-      if (!win.isDestroyed()) {
+      if (!quitting && !win.isDestroyed()) {
         win.setOpacity(1);
         if (!mapped || (win.isVisible() && !win.isMinimized())) activate();
       }
     }
   }
-  return () => {
+  function reveal() {
+    if (quitting) return;
     if (pending) return pending;
     if (!prepareFirstFrame) return activate();
     prepareFirstFrame = false;
     pending = revealFirstFrame().finally(() => { pending = undefined; });
     return pending;
+  }
+  // Destroying the HWND during Chromium's GPU readback can crash on Windows.
+  // The reveal deadline can expire before the native capture has completed.
+  reveal.prepareToQuit = () => {
+    quitting = true;
+    if (capture) return withFrameDeadline(capture);
   };
+  return reveal;
 }
 
 // A first paint can be the loading placeholder. A committed React page can

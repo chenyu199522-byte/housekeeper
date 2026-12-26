@@ -27,7 +27,7 @@ async function startApp(executablePath,env,temp,data) {
   async function close() {
     try {
       if(page && !page.isClosed() && alive()) {
-        await page.evaluate(()=>{void window.katanos.confirmClose('quit')}).catch(()=>{});
+        await page.evaluate(()=>window.dispatchEvent(new Event('katanos:openExitPrompt'))).catch(()=>{});
         const timer=setTimeout(()=>{if(alive())child.kill('SIGKILL')},18000);
         try {assert.equal(await exited,0,'App did not quit cleanly')} finally {clearTimeout(timer)}
       }

@@ -126,8 +126,12 @@ async function withWindowsInstaller(outDir,callback) {
   let current;
   async function close() {
     if(!current) return;
+    const child=current.process();
+    const exit=child.exitCode===null && !child.signalCode
+      ? new Promise(resolve=>child.once('exit',resolve)) : child.exitCode;
     await current.close();
     current=undefined;
+    assert.equal(await exit,0,'Windows process did not close cleanly');
   }
   async function launch() {
     assert(!current,'Close the previous test instance before restarting');
