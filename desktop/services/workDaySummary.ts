@@ -172,7 +172,7 @@ export function workDaySummary(user: User, date: string, transactions: Transacti
     ? platforms.reduce((sum, p) => sum + (p.outstandingCents || 0), 0) : null
   return {
     id: date, date, hourlyGrossCents, hourlyMinutes, platformRecordedCents, platformMinutes,
-    timeReview: shiftTimeReview(state, date, platformMinutes),
+    timeReview: shiftTimeReview(state, date, platformMinutes, driver?.daily),
     businessGrossCents, businessKnownNetCents, businessNetCents, businessJobs, salaryJobs,
     combinedCents: hourlyGrossCents + platformRecordedCents + businessKnownNetCents,
     linkedPayReceivedCents, cashTipsCents, platformOutstandingCents, hourlyJobs, platforms, payReceipts, needsReview,

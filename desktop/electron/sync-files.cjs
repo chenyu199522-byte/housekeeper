@@ -186,6 +186,72 @@ function duplicateCharges(heads,history,origins){
 }
 // Each record tracks its own causal parents. Nothing relies on wall-clock ordering.
 // Concurrent edits remain different heads until an explicit, version-bound resolution.
+// Work is still one validated profile field. Two devices can independently
+// report work against the same confirmed jobs. Reconstruct their common
+// snapshot from the actual parent packets, never from timestamps or names.
+// Only aggregate wholly disjoint jobs. Ambiguity leaves the normal conflict.
+function parallelWork(heads,archive){
+  let versions=[...heads.values()],base
+  const layers=[],visited=new Set()
+  for(;;){
+    const unique=new Map(versions.map(v=>[v.fp,v]))
+    if(unique.size===1){base=versions[0].value;break}
+    const parents=[...versions[0].parents].sort()
+    if(!parents.length||versions.some(v=>canonical([...v.parents].sort())!==canonical(parents)))return
+    for(const id of parents){
+      if(visited.has(id)||!archive.has(id))return
+      visited.add(id)
+    }
+    layers.push([...unique.values()].map(v=>v.value))
+    versions=parents.map(id=>archive.get(id))
+  }
+  while(layers.length){
+    if(!base || base.version!==1 || !Array.isArray(base.jobs) || !Array.isArray(base.entries) ||
+       !Array.isArray(base.links) || !Array.isArray(base.payroll) || !Number.isSafeInteger(base.revision))return
+    const {entries,revision,...settings}=base
+    const template=canonical(settings)
+    const jobs=new Map(base.payroll.filter(v=>v&&['hourly','business'].includes(v.kind)).map(v=>[v.jobId,v.kind]))
+    const locked=new Set(base.links.flatMap(l=>[l.entryId,...(l.allocations||[]).map(a=>a.entryId)]))
+    const original=new Map(entries.map(row=>[row.id,row])),rows=new Map(original)
+    const touched=new Set(),windows=[]
+    let nextRevision=revision
+    for(const snapshot of layers.pop()){
+      if(!snapshot||snapshot.revision<=revision||!Number.isSafeInteger(snapshot.revision)||!Array.isArray(snapshot.entries))return
+      const {entries:incoming,revision:incomingRevision,...config}=snapshot
+      if(canonical(config)!==template)return
+      const seen=new Set(),owned=new Set()
+      for(const row of incoming){
+        if(!row||typeof row.id!=='string'||!row.id||seen.has(row.id))return
+        seen.add(row.id)
+        const old=original.get(row.id)
+        if(old&&canonical(old)===canonical(row))continue
+        if(!jobs.has(row.jobId)||touched.has(row.jobId)||locked.has(row.id)||(!old&&rows.has(row.id))||
+           (old&&(old.jobId!==row.jobId||old.date!==row.date||old.values?.paid!=='待收款'))||
+           !row.values||row.values.paid!=='待收款')return
+        if(jobs.get(row.jobId)==='hourly'&&row.values.netMinutes===undefined){
+          const {start,end}=row.values
+          if(![start,end].every(s=>typeof s==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s)))return
+          const from=Date.parse(row.date+'T'+start+':00Z')
+          const to=Date.parse(row.date+'T'+end+':00Z')+(end<start?86400000:0)
+          if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return
+          windows.push([from,to])
+        }
+        owned.add(row.jobId)
+        rows.set(row.id,row)
+      }
+      if(!owned.size||entries.some(row=>!seen.has(row.id)))return
+      for(const id of owned)touched.add(id)
+      nextRevision+=incomingRevision-revision
+    }
+    if(!Number.isSafeInteger(nextRevision))return
+    windows.sort((a,b)=>a[0]-b[0])
+    if(windows.some(([start],i)=>i>0&&start<windows[i-1][1]))return
+    const additions=[...rows.keys()].filter(id=>!original.has(id)).sort()
+    base={...base,revision:nextRevision,entries:[...original.keys(),...additions].map(id=>rows.get(id))}
+  }
+  return base
+}
+
 async function exchange(ctx,input,dir,secret,previous){
   const local=cleanRecords(input.records,ctx.scope)
   const known=new Set(previous.seen||[])
@@ -221,6 +287,7 @@ async function exchange(ctx,input,dir,secret,previous){
   }
   for(const id of [...known,...required])requireThat(history.has(id),missing)
   const edits=[],issues=[],next=new Map(base)
+  const workArchive=new Map(heads.get('p/workIncome'))
   const examined=new Map(previous.review||[])
   const signature=choices=>hash([...choices.keys()].sort())
   for(const [key,versions] of heads){
@@ -273,6 +340,7 @@ async function exchange(ctx,input,dir,secret,previous){
       const versions=heads.get(key)||new Map()
       for(const parent of parents)versions.delete(parent)
       const fp=fingerprint(key,value)
+      if(key==='p/workIncome')workArchive.set(id,{fp,value,parents})
       versions.set(id,{fp,value,parents})
       heads.set(key,versions)
       next.set(key,{heads:[id],fp})
@@ -283,6 +351,17 @@ async function exchange(ctx,input,dir,secret,previous){
   for(const [key,versions] of heads){
     const unique=new Set([...versions.values()].map(v=>v.fp))
     const current=fingerprint(key,local.get(key)??null)
+    if(unique.size>1&&key==='p/workIncome'){
+      const joined=parallelWork(versions,workArchive)
+      if(joined){
+        const fp=fingerprint(key,joined)
+        if(current!==fp)patch.push([key,joined])
+        // Keep real parents in the acknowledgement. Nothing is accepted
+        // until the renderer validates workRows, backups and all other keys.
+        accepted.set(key,{heads:[...versions.keys()].sort(),fp})
+        continue
+      }
+    }
     if(unique.size!==1||suspected.has(key)){
       review.push([key,[signature(versions),current]])
       issues.push(key)

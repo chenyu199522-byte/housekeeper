@@ -325,6 +325,97 @@ function timeAndCostChecks() {
   console.log('PASS add a missing cost to one existing sale, replays preserve the edit and stale revisions cannot overwrite it');
 }
 
+function platformWindows(){
+  const d=profile('work-windows');
+  const date='2024-03-12';
+  const id=d.action('store',['payroll','--mode','hourly','--name','Store','--rate','20','--effective',date]).targets[0].id;
+  d.action('store-shift',['shift','--id',id,'--date',date,'--start','17:00','--end','19:00']);
+  const data={date,platform:'uber',totalIncome:70,departureTime:'18:30',arrivalTime:'21:30'};
+  const report=['json','--operations',JSON.stringify([{module:'workIncome',action:'create',data}])];
+  d.action('window-report',report);
+  assert.equal(d.action('window-report',report).applied,0);
+  const [day]=d.query('workDaySummary',{date});
+  assert.equal(day.hourlyMinutes,120);
+  assert.equal(day.platformMinutes,180);
+  assert.equal(day.combinedCents,11000);
+  assert.equal(day.timeReview.status,'overlap');
+  const [pair]=day.timeReview.overlaps;
+  assert.equal(pair.overlapMinutes,30);
+  assert.equal(pair.includesPlatformWindow,true);
+  assert.equal(d.query('transactions').length,1);
+  console.log('PASS 30-minute reported Uber / store window overlap, both earnings retained, no invented elapsed hours');
+}
+function independentShiftEdits() {
+  const folder=path.join(dir,'shift-independent');
+  fs.mkdirSync(folder);
+  const peers=['a','b','c'].map(name=>profile('independent-'+name));
+  const [a]=peers;
+  const {key}=a.run(['sync','create',...a.user,'--scope','finance','--folder',folder],credentials);
+  for(const peer of peers.slice(1)) peer.run(['sync','join',...peer.user,'--scope','finance','--folder',folder],{...credentials,key});
+  const date='2024-10-01',next='2024-10-02';
+  const jobs=[['仓库','23'],['前台','21'],['便利店','19']].map(([name,rate])=>
+    a.action('independent-job-'+name,['payroll','--mode','hourly','--effective',date,'--name',name,'--rate',rate,
+      '--normal-hours','8','--factor','1.5','--cycle','weekly']).targets[0].id);
+  for(const peer of peers) peer.sync();
+  const versions=a.query('payroll',{date});
+  assert.equal(versions.length,3);
+  for(const peer of peers) assert.deepEqual(peer.query('payroll',{date}),versions);
+  const requests=[],expected=new Map();
+  // A revision identifies the current work state on each replica. All other
+  // shift fields, including IDs, assignments, minutes and cents must survive.
+  const fields=({revision,...row})=>row;
+  function localWrite(index,source,args,minutes,cents,previousId) {
+    const peer=peers[index];
+    const result=peer.action(source,args);
+    assert.equal(result.applied,1);
+    const id=result.targets[0].id;
+    if(previousId) assert.equal(id,previousId);
+    else assert.ok(!expected.has(id));
+    const [row]=peer.query('payrollShifts',{id});
+    assert.equal(row.versionId,jobs[index]);
+    assert.equal(row.minutes,minutes);
+    assert.equal(row.grossCents,cents);
+    expected.set(id,fields(row));
+    requests.push([source,args]);
+  }
+  function checkRound(total,minutes) {
+    for(const peer of [...peers,...peers]) peer.sync();
+    for(const peer of peers) {
+      for(const [source,args] of requests) assert.equal(peer.action(source,args).applied,0);
+      const rows=peer.query('payrollShifts');
+      assert.equal(rows.length,expected.size);
+      assert.equal(new Set(rows.map(r=>r.id)).size,expected.size);
+      for(const row of rows) assert.deepEqual(fields(row),expected.get(row.id));
+      const [summary]=peer.query('workDaySummary',{date});
+      assert.equal(summary.hourlyJobs.length,3);
+      assert.equal(summary.hourlyGrossCents,total);
+      assert.equal(summary.hourlyMinutes,minutes);
+      assert.equal(summary.combinedCents,total);
+      assert.deepEqual(peer.query('payroll',{date}),versions);
+      assert.equal(peer.query('transactions').length,0);
+    }
+  }
+  // No sync between writes. Each device has only its own new shift.
+  for(const [i,amount] of [6900,4200,1900].entries()) {
+    localWrite(i,'independent-new-'+i,['shift','--id',jobs[i],'--date',date,'--hours',String(3-i)],(3-i)*60,amount);
+    assert.equal(peers[i].query('payrollShifts').length,1);
+  }
+  checkRound(13000,360);
+  // Edit two separate shifts from the shared baseline while the third
+  // replica records another day. Neither edit may erase the other change.
+  for(const i of [0,1]) {
+    const old=peers[i].query('payrollShifts',{date}).find(r=>r.versionId===jobs[i]);
+    localWrite(i,'independent-fix-'+i,['shift','--id',jobs[i],'--date',date,'--shift-id',old.id,
+      '--revision',String(old.revision),...(i===0?['--hours','4','--overtime','1','--factor','1.5']:['--hours','2.5'])],
+      i===0?300:150,i===0?12650:5250,old.id);
+  }
+  localWrite(2,'independent-next',['shift','--id',jobs[2],'--date',next,'--net-hours','1.5'],90,2850);
+  assert.equal(expected.size,4);
+  checkRound(19800,510);
+  for(const peer of peers) assert.equal(peer.query('workDaySummary',{date:next})[0].combinedCents,2850);
+  console.log('PASS three independent offline shifts, two distinct edits plus a new shift merge on every replica without duplicate entries');
+}
+
 function concurrentShiftEdits() {
   const folder=path.join(dir,'shift-conflicts');
   fs.mkdirSync(folder);
@@ -410,6 +501,8 @@ try {
   parallelJobs();
   payChanges();
   timeAndCostChecks();
+  platformWindows();
+  independentShiftEdits();
   concurrentShiftEdits();
   fs.mkdirSync(exchange);
   const a=profile('one'),b=profile('two'),c=profile('three');

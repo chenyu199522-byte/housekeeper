@@ -46,7 +46,8 @@ node luna.cjs sync disable --user "$profile"
 
 ## 合并与恢复
 
-- 日程、打卡、提醒、日记、书籍、档案、财务流水、账户、积分、银行活动及工作数据都可以同步。按记录合并，复杂关联表（如积分、工作账本）整体比较。同一习惯的并发编辑可能需要人工核对。密码库、桌面登录配置、AI 密钥、银行任务开关、界面布局、外部文件本体和本机备份目录不随同步迁移。不要在日记或备注中保存密钥。
+- 日程、打卡、提醒、日记、书籍、档案、财务流水、账户、积分、银行活动及工作数据都可以同步。按记录合并，积分等复杂关联表整体比较。同一习惯的并发编辑可能需要人工核对。密码库、桌面登录配置、AI 密钥、银行任务开关、界面布局、外部文件本体和本机备份目录不随同步迁移。不要在日记或备注中保存密钥。
+- 多端请都更新至 test.6 或更新版本。各端从同一份已同步资料出发，只新增或更正不同岗位的待收款时薪班次、经营记录时，程序可以合并。需保留原有岗位、工资条款和到账关联。相同岗位同时修改、不同版本、删除记录或新时段交叉时仍需核对。确认前不应用部分数据。
 - 每个来源事件始终沿用同一批次编号及原参数，不要用新编号重试。历史回执会一起同步，撤销需要在原提交设备操作。不同 ID 的离线交易若账户、日期、方向、金额和说明完全一致会暂停核对。仅凭商家或相同金额不能识别所有重复消费。银行流水、人工记账使用不同编号或不同说明时请核对来源关联。
 - 合并前先保存并验证本机快照。摘要不符、历史文件缺失、币种不符或存在冲突时，暂停接收，不按时间戳覆盖。共享目录中可能已写入本机变更。请勿删除、更名或编辑其中的变更文件。新设备首次加入仍应核对完整性，尤其是尚在传输的文件。
 - 用 `sync status` 核对冲突条目，在有正确版本的设备检查原始记录。只有明确希望采用该设备的全部冲突版本时，使用 `sync resolve-local --user "$profile" --confirm`，或在桌面确认采用本机版本。再让其他端同步。若版本已改变，请重新核对。疑似重复流水、同一批次指向不同记录时，先在来源设备更正或撤销错误记录，不允许强行合并。
@@ -57,6 +58,8 @@ node luna.cjs sync disable --user "$profile"
 Preview the scope with `node luna.cjs sync scope` before pairing. Create and join both require the same explicit selection. Choose `--scope finance` for financial records and work income, `--scope journal` for diaries and moods, or `--scope all` to include both plus supported calendar entries, reminders, habits, books and archives. Device settings, secrets and Luna alert acknowledgements stay local. Notes within selected records are included.
 
 Restricted spaces use minimal in-scope receipts for retry protection. Mixed batches retain only their batch identity and fingerprint, so retries on other devices are rejected. Use a separate local profile and a new space to change scope. Legacy spaces pause on upgrade. Update all clients, save the pairing key while still available, then rejoin with the original credentials and explicit `--scope all`. Earlier history remains in the old space. Legacy clients cannot join new spaces.
+
+All devices should use test.6 or later for offline shift reconciliation. Automatic reconciliation is limited to disjoint jobs with the same previously synchronized job definitions, payroll settings, links and parent versions. Concurrent changes to the same job, schedule overlaps between devices, deletions or differing parents remain subject to review. No job is chosen by amount or date.
 
 Sync is off by default. Choose a private shared folder outside each local data directory. The folder must be independently available on all devices. Create one space, save its pairing key privately and join from each other device with the same account, password and key. The local profile ID is device-specific. Authentication is verified locally, with no central identity provider or email recovery. A name alone cannot grant access. Use a unique password and trusted devices.
 

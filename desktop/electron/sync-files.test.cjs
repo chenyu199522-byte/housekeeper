@@ -280,3 +280,181 @@ test('two offline clients cannot post a matching expense twice under different I
   assert.equal((await sync(b,[left,correction,third])).conflicts,0)
   assert.deepEqual((await sync(a,[left,correction])).changes,[third])
 })
+
+const workKey='p/workIncome'
+const workRecords=work=>[[workKey,work]]
+const shift=(id,jobId,start,end,date='2026-01-04')=>({
+  id,jobId,date,title:id,values:{start,end,rate:'23.00',factor:'1.5',paid:'待收款',payrollPeriod:'2026-01-01'}
+})
+const report=(base,...entries)=>({...base,revision:base.revision+1,entries:[...base.entries,...entries]})
+const correct=(base,id,patch)=>({...base,revision:base.revision+1,
+  entries:base.entries.map(row=>row.id===id?{...row,values:{...row.values,...patch}}:row)})
+const morning=shift('z-morning','warehouse','08:00','12:00')
+const afternoon=shift('a-afternoon','shop','12:00','16:00')
+const packetCount=async dir=>(await fs.readdir(dir)).filter(name=>name.endsWith('.hks')).length
+
+function workBase(){
+  const ids=['warehouse','shop','studio']
+  return {version:1,revision:5,links:[],
+    jobs:ids.map(id=>({id,name:id,kind:'hourly',config:{rate:'23.00',factor:'1.5',cycle:'每月'}})),
+    payroll:ids.map(id=>({id,jobId:id,trackId:id,kind:'hourly',effectiveDate:'2026-01-01',rateCents:2300,cycle:'monthly'})),
+    entries:[shift('z-old',ids[0],'09:00','11:00','2026-01-01'),shift('a-old',ids[1],'09:00','11:00','2026-01-02')]}
+}
+
+async function workPair(t) {
+  const {pair,folder,device}=await fixture(t)
+  const {a,b,dir}=await pair()
+  const original=workBase()
+  assert.equal((await sync(a,workRecords(original))).sent,1)
+  assert.deepEqual((await sync(b,[])).changes,workRecords(original))
+  return {a,b,dir,folder,device,original}
+}
+
+test('parallel reports replay from real parents after an interrupted acknowledgement and a rejected update',async t=>{
+  const {a,b,dir,original}=await workPair(t)
+  const left=report(original,morning),right=report(original,afternoon)
+  await sync(a,workRecords(left))
+  const pending=await b('exchange',{records:workRecords(right)})
+  const joined={...original,revision:7,entries:[...original.entries,afternoon,morning]}
+  assert.equal(pending.conflicts,0)
+  assert.deepEqual(pending.changes,workRecords(joined))
+  // The renderer saved the combined result but quit before acknowledging it.
+  const retry=await sync(b,workRecords(joined))
+  assert.deepEqual([retry.sent,retry.received,retry.conflicts],[0,0,0])
+  assert.deepEqual((await sync(a,workRecords(left))).changes,workRecords(joined))
+  assert.equal(await packetCount(dir),3)
+
+  // Both second-round edits reference the same two real first-round packets.
+  const revisedLeft=correct(joined,morning.id,{extraMinutes:'60'})
+  const revisedRight=correct(joined,afternoon.id,{extraMinutes:'30'})
+  const final=correct(revisedLeft,afternoon.id,{extraMinutes:'30'})
+  await sync(a,workRecords(revisedLeft))
+  const rejected=await b('exchange',{records:workRecords(revisedRight)})
+  assert.deepEqual(rejected.changes,workRecords(final))
+  await b('finish',{token:rejected.token,error:'simulated pre-sync backup failure'})
+  const reapplied=await sync(b,workRecords(revisedRight))
+  assert.equal(reapplied.sent,0)
+  assert.deepEqual(reapplied.changes,workRecords(final))
+  assert.deepEqual((await sync(a,workRecords(revisedLeft))).changes,workRecords(final))
+  for(const client of [a,b]){
+    const settled=await sync(client,workRecords(final))
+    assert.deepEqual([settled.sent,settled.received,settled.conflicts],[0,0,0])
+  }
+  assert.equal(await packetCount(dir),5)
+})
+
+test('a late third report based on the same jobs advances the prior two-way revision',async t=>{
+  const {a,b,dir,folder,device,original}=await workPair(t)
+  const c=await device('third')
+  await c('join',{...credentials,folder,key:(await a('export-key')).key})
+  assert.deepEqual((await sync(c,[])).changes,workRecords(original))
+  const left=report(original,morning)
+  await sync(a,workRecords(left))
+  const two=await sync(b,workRecords(report(original,afternoon)))
+  assert.deepEqual((await sync(a,workRecords(left))).changes,two.changes)
+  const evening=shift('m-evening','studio','16:00','20:00')
+  const three=await sync(c,workRecords(report(original,evening)))
+  assert.deepEqual(three.changes,workRecords({...original,revision:8,
+    entries:[...original.entries,afternoon,evening,morning]}))
+  for(const client of [a,b]){
+    const applied=await sync(client,two.changes)
+    assert.equal(applied.sent,0)
+    assert.deepEqual(applied.changes,three.changes)
+  }
+  assert.equal(await packetCount(dir),4)
+})
+
+test('incompatible work branches never partially deliver another record or silently resolve on retry',async t=>{
+  const cases=[
+    ['unequal direct parents',base=>report(base,afternoon),true],
+    ['delete alongside addition',base=>report({...base,entries:base.entries.slice(1)},afternoon)],
+    ['deleted work profile',()=>null],
+    ['same job even on another date',base=>report(base,shift('other','warehouse','16:00','20:00','2026-01-05'))],
+    ['same id with another job and content',base=>report(base,{...afternoon,id:morning.id})],
+    ['overlapping clock times across jobs',base=>report(base,shift('overlap','shop','11:59','14:00'))],
+    ['overnight overlap',base=>report(base,shift('night','shop','23:00','08:01','2026-01-03'))],
+    ['changed payment links',base=>({...report(base,afternoon),
+      links:[{id:'pay',type:'income',cents:4600,entryId:'a-old',allocations:[{entryId:'a-old',cents:4600}]}]})],
+    ['changed employment terms',base=>({...report(base,afternoon),
+      payroll:base.payroll.map(v=>v.jobId==='shop'?{...v,normalMinutes:480}:v)})],
+    ['changed job settings',base=>({...report(base,afternoon),
+      jobs:base.jobs.map(v=>v.id==='shop'?{...v,name:'different'}:v)})],
+    ['moved an old entry to another job',base=>({...base,revision:6,
+      entries:base.entries.map(v=>v.id==='a-old'?{...v,jobId:'studio'}:v)})],
+    ['already received',base=>report(base,{...afternoon,values:{...afternoon.values,paid:'已到账'}})],
+    ['no revision advance',base=>({...report(base,afternoon),revision:base.revision})],
+    ['merged revision would overflow',base=>({...report(base,afternoon),revision:Number.MAX_SAFE_INTEGER})],
+  ]
+  for(const [name,branch,extraEdit] of cases)await t.test(name,async t=>{
+    const {a,b,dir,original}=await workPair(t)
+    let left=report(original,morning)
+    await sync(a,workRecords(left))
+    if(extraEdit){
+      left=correct(left,morning.id,{extraMinutes:'10'})
+      await sync(a,workRecords(left))
+    }
+    const right=branch(original)
+    const remote=[...(right?workRecords(right):[]),['c/todos/side',{id:'side',text:'must stay pending'}]]
+    const first=await sync(b,remote)
+    assert.deepEqual(first.details,[workKey])
+    assert.deepEqual(first.changes,[])
+    const count=await packetCount(dir)
+    for(const [client,records] of [[a,workRecords(left)],[b,remote]]){
+      const retry=await sync(client,records)
+      assert.deepEqual([retry.sent,retry.received,retry.conflicts],[0,0,1])
+      assert.deepEqual(retry.changes,[])
+    }
+    assert.equal(await packetCount(dir),count)
+  })
+})
+
+test('identically named jobs without a common packet cannot implicitly pair two work profiles',async t=>{
+  const {a,b}=await (await fixture(t)).pair()
+  const base=workBase()
+  await sync(a,workRecords(report(base,morning)))
+  const independent=await sync(b,workRecords(report(base,afternoon)))
+  assert.deepEqual(independent.details,[workKey])
+  assert.deepEqual(independent.changes,[])
+})
+
+test('a shift in a shared deposit allocation remains protected even when the links did not change',async t=>{
+  const {a,b,original}=await workPair(t)
+  const linked={...report(original,shift('a-old-2','shop','11:00','12:00','2026-01-02')),
+    links:[{id:'pay',type:'income',entryId:'a-old',cents:6900,
+      allocations:[{entryId:'a-old',cents:4600},{entryId:'a-old-2',cents:2300}]}]}
+  await sync(a,workRecords(linked))
+  assert.deepEqual((await sync(b,workRecords(original))).changes,workRecords(linked))
+  await sync(a,workRecords(report(linked,morning)))
+  const correction=await sync(b,workRecords(correct(linked,'a-old-2',{extraMinutes:'15'})))
+  assert.deepEqual(correction.details,[workKey])
+  assert.deepEqual(correction.changes,[])
+})
+
+test('a previously paid shift cannot silently become unpaid during independent offline work',async t=>{
+  const {a,b,original}=await workPair(t)
+  const paid=correct(original,'a-old',{paid:'已收款'})
+  await sync(a,workRecords(paid))
+  assert.deepEqual((await sync(b,workRecords(original))).changes,workRecords(paid))
+  await sync(a,workRecords(report(paid,morning)))
+  const review=await sync(b,workRecords(correct(paid,'a-old',{paid:'待收款'})))
+  assert.deepEqual(review.details,[workKey])
+  assert.deepEqual(review.changes,[])
+})
+
+test('resolving a separate reviewed item does not discard either unreviewed work report',async t=>{
+  const {a,b,original}=await workPair(t)
+  const todo=text=>['c/todos/shared',{id:'shared',text}]
+  const left=[...workRecords(report(original,morning)),todo('left')]
+  const right=[...workRecords(report(original,afternoon)),todo('right')]
+  await sync(a,left)
+  const review=await sync(b,right)
+  assert.deepEqual(review.details,['c/todos/shared'])
+  assert.deepEqual(review.changes,[])
+  const accepted=await b('exchange',{records:right,resolveLocal:true})
+  assert.equal(accepted.conflicts,0)
+  const joined={...original,revision:7,entries:[...original.entries,afternoon,morning]}
+  assert.deepEqual(accepted.changes,workRecords(joined))
+  await b('finish',{token:accepted.token})
+  const pulled=await sync(a,left)
+  assert.deepEqual(new Map(pulled.changes),new Map([...workRecords(joined),todo('right')]))
+})

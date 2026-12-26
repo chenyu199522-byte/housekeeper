@@ -259,3 +259,58 @@ it('两份工作同日同时段同额各计一次，净工时不猜时间范围'
     timeReview: { status: 'unverified', durationOnlyShiftIds: ['shift2'], overlaps: [] },
   }])
 })
+
+it('仓库17:00至19:00，Uber 18:30至21:30，只提示30分钟窗口交集，不折减工资和平台收入', async () => {
+  const state = hourly()
+  state.entries = [{ id: 'evening', date, jobId: 'wh', title: 'Evening',
+    values: { start: '17:00', end: '19:00', rate: '23', factor: '1.5', paid: '待收款', payrollPeriod: date } }]
+  const engine = new LedgerEngine({ ...emptyUBState(owner), mode: 'unified' })
+  const { record } = engine.saveDaily(prepareAssistantWorkDraft({
+    date, platform: 'uber', totalIncome: 70, departureTime: '18:30', arrivalTime: '21:30',
+  }, undefined, engine.state))
+  save('ub_ledger', [engine.state])
+  expect(await query(state, { date })).toMatchObject([{
+    hourlyGrossCents: 4600, platformRecordedCents: 7000, combinedCents: 11600, hourlyMinutes: 120, platformMinutes: 180,
+    timeReview: { status: 'overlap', windowOnly: true, overlaps: [{ firstJob: 'Warehouse', secondJob: 'Uber',
+      secondShiftId: 'workIncome:' + record.id, secondJobId: 'platform:uber', includesPlatformWindow: true,
+      overlapStart: date + 'T18:30', overlapEnd: date + 'T19:00', overlapMinutes: 30 }] },
+  }])
+  state.entries[0].values.end = '18:30'
+  expect(await query(state, { date })).toMatchObject([{ timeReview: { status: 'clear', overlaps: [] } }])
+})
+
+it('跨午夜的平台与平台、平台与次日时薪分别提示，手填时长不替代出发和返回时间', async () => {
+  const state = hourly()
+  state.entries = [{ id: 'morning', date: tomorrow, jobId: 'wh', title: 'Morning',
+    values: { start: '01:15', end: '03:15', rate: '23', factor: '1.5', paid: '待收款', payrollPeriod: date } }]
+  const engine = new LedgerEngine({ ...emptyUBState(owner), mode: 'unified' })
+  engine.saveDaily(prepareAssistantWorkDraft({ date, platform: 'uber', departureTime: '22:00', arrivalTime: '02:00',
+    workTimeManuallyAdjusted: true, workTime: '1.15', totalIncome: 80 }, undefined, engine.state))
+  engine.saveDaily(prepareAssistantWorkDraft({ date: tomorrow, platform: 'lyft', departureTime: '00:10',
+    arrivalTime: '01:00', totalIncome: 20 }, undefined, engine.state))
+  save('ub_ledger', [engine.state])
+  const overlaps = [
+    { firstJob: 'Uber', secondJob: 'Lyft', overlapMinutes: 50, includesPlatformWindow: true },
+    { firstJob: 'Uber', secondJob: 'Warehouse', overlapMinutes: 45, includesPlatformWindow: true },
+  ]
+  expect(await query(state, { date })).toMatchObject([{
+    combinedCents: 8000, platformMinutes: 75, timeReview: { status: 'overlap', windowOnly: true, overlaps },
+  }])
+  expect(await query(state, { date: tomorrow })).toMatchObject([{
+    combinedCents: 6600, platformMinutes: 50, hourlyMinutes: 120, timeReview: { status: 'overlap', overlaps },
+  }])
+})
+
+it('平台起止缺一项，或仅有时长，不反推另一时刻', async () => {
+  for (const times of [{ departureTime: '18:30' }, { arrivalTime: '21:30' }, {}]) {
+    const engine = new LedgerEngine({ ...emptyUBState(owner), mode: 'unified' })
+    const { record } = engine.saveDaily(prepareAssistantWorkDraft({
+      date, platform: 'uber', totalIncome: 70, workTimeManuallyAdjusted: true, workTime: '3.00', ...times,
+    }, undefined, engine.state))
+    save('ub_ledger', [engine.state])
+    expect(await query(initialWork(), { date })).toMatchObject([{
+      combinedCents: 7000, platformMinutes: 180,
+      timeReview: { status: 'unverified', durationOnlyShiftIds: ['workIncome:' + record.id], overlaps: [] },
+    }])
+  }
+})
