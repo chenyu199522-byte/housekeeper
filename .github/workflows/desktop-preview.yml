@@ -1,0 +1,71 @@
+name: Prepare desktop preview
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        type: string
+        required: true
+        description: Successful Desktop run for this exact main commit
+permissions:
+  contents: read
+concurrency:
+  group: desktop-draft
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      # No package scripts or downloaded binaries run in this privileged job.
+      - name: Check revision and signed-in maintainer's selected run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          version=$(jq -er .version desktop/package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag=v$version
+          test -s "docs/releases/$tag.md"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .conclusion=="success" and .event=="push" and .head_sha==$sha
+              and .head_repository.full_name==$repo and .path==".github/workflows/desktop.yml"'
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Verify installers and stage a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          for os in Windows-x64 macOS-arm64 macOS-x64; do
+            ext=dmg
+            if [[ "$os" == Windows-* ]]; then ext=exe; fi
+            file="Housekeeper-$VERSION-$os.$ext"
+            dir="$RUNNER_TEMP/$os"
+            gh run download "$RUN" --name "Housekeeper-$os" --dir "$dir"
+            mapfile -t paths < <(find "$dir" -type f -name "$file")
+            test "${#paths[@]}" = 1
+            target="${paths[0]}"
+            digest=$(sha256sum "$target" | cut -d' ' -f1)
+            test "$(tr -d '\r' < "$target.sha256")" = "$digest  $file"
+            cp "$target" "$RUNNER_TEMP/out/$file"
+          done
+          git archive --format=zip --prefix="Housekeeper-$VERSION/" \
+            -o "$RUNNER_TEMP/out/Housekeeper-$VERSION-source.zip" "$GITHUB_SHA:desktop"
+          (cd "$RUNNER_TEMP/out" && sha256sum -- *.dmg *.exe *.zip | tee SHA256SUMS.txt)
+          gh release create "$TAG" --verify-tag --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Housekeeper $VERSION · Windows & macOS Preview" \
+            --notes-file "docs/releases/$TAG.md" "$RUNNER_TEMP"/out/*

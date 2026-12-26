@@ -1,13 +1,22 @@
-# Housekeeper for Windows
+# Housekeeper for Windows and Mac
 
 [简体中文](README.md) · [1.0.2 Stable](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.2) · [Desktop source](desktop/) · [Extension source](extension/)
 
 See what you owe, follow a purchase back to the card you used, and check which credits you can still use this month. Housekeeper combines a personal ledger with a card wallet, a rewards tracker and tools for organizing everyday work.
 
-**Windows x64 · English and Simplified Chinese**  
+**Windows x64 · macOS (preview) · English and Simplified Chinese**
+
 Use the language switch in the sidebar. Open **Demo mode** to explore a sample profile. All screenshots show simulated accounts, transactions, offers and dates. Select an image to see it at full size.
 
-## Downloads
+## Cross-platform preview 1.0.3
+
+[Windows installer, Mac disk images, shared source and checksums](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.3) · [Automated tests](https://github.com/chenyu199522-byte/housekeeper/actions/workflows/desktop.yml)
+
+Open Apple menu → About This Mac. Choose **arm64** for Apple silicon or **x64** for Intel. Drag Housekeeper from the disk image into Applications. This preview has an ad hoc signature only. It has no Developer ID signature or Apple notarization, so macOS may block it. Leave system security protections enabled.
+
+Both platforms use the same desktop sources on `main`, version, database schema and backup format. Back up both computers first. Export a complete JSON backup, then open Settings → Auto Backup → Restore from file on the destination. A full restore replaces existing profiles. Try an empty profile first and reconfigure credentials and backup folders locally. [Migration and tests](docs/desktop.md)
+
+## Stable downloads
 
 | Product | Install | Source code | Documentation |
 | --- | --- | --- | --- |
