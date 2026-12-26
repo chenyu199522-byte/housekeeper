@@ -108,6 +108,61 @@ function restricted(scope){
   b.join(key,false,credentials,scope);
   assert.equal(b.syncNow().received,0);
 }
+function newPolicyCases(a,b,c){
+  const who=a.sync('devices')
+  assert.equal(who.priority.deviceId,null)
+  b.run(['sync','priority',...b.identity,'--device','self'],null,true)
+  const {deviceId}=b.sync('priority','--device','self','--confirm')
+  assert.equal(c.sync('devices').priority.deviceId,deviceId)
+  const common='2024-01-01'
+  const id=a.write('warehouse','payroll',{mode:'hourly',name:'仓库',effective:common,rate:23}).targets[0].id
+  a.syncNow();b.syncNow();c.syncNow()
+  const first={id,date:'2024-01-07',start:'09:00',end:'12:00'}
+  const next={id,date:'2024-01-08',start:'13:00',end:'17:00'}
+  a.write('first','shift',first);b.write('next','shift',next)
+  b.syncNow();a.syncNow();c.syncNow();b.syncNow()
+  for(const client of [a,b,c]){
+    const shifts=client.records('payrollShifts')
+    assert.equal(shifts.length,2)
+    assert.deepEqual(shifts.map(s=>s.grossCents).sort((x,y)=>x-y),[6900,9200])
+    assert.equal(client.write('next','shift',next).applied,0)
+    assert.equal(client.write('first','shift',first).applied,0)
+  }
+  const roles=['Morning','Evening'].map(title=>a.write('test-'+title,'habit',{title}).targets[0].id)
+  a.syncNow();b.syncNow();c.syncNow()
+  for(const [index,id] of roles.entries()){
+    a.write('local-'+index,'checkin',{id,date:common,status:'missed'})
+    b.write('cloud-'+index,'checkin',{id,date:common,status:'skipped'})
+  }
+  a.syncNow()
+  assert.equal(b.sync('run').conflicts,2)
+  assert.equal(a.sync('run').conflicts,2)
+  const {reviewId,items}=a.sync('review')
+  assert.equal(items.length,2)
+  const choices=roles.map((id,index)=>{
+    const key='c/habits/'+encodeURIComponent(id)
+    const item=items.find(x=>x.key===key)
+    assert.equal(item.choices.filter(v=>v.preferred).length,1)
+    assert.ok(item.choices.every(v=>v.value===undefined))
+    const detail=a.sync('review','--key',key)
+    assert.equal(detail.reviewId,reviewId)
+    assert.equal(detail.items[0].choices[0].value.id,id)
+    return {key,versionId:item.choices.find(v=>v.preferred===Boolean(index)).versionId}
+  })
+  const resolve=['sync','resolve',...a.identity]
+  a.run(resolve,{reviewId,choices},true)
+  a.run([...resolve,'--confirm'],{reviewId,choices:choices.slice(1)},true)
+  const resolved=a.run([...resolve,'--confirm'],{reviewId,choices})
+  assert.equal(resolved.conflicts,0)
+  assert.equal(resolved.received>0,true)
+  for(const client of [b,c,a]){
+    client.syncNow()
+    assert.deepEqual(client.records('habits').find(h=>h.id===roles[0]).misses,[common])
+    assert.deepEqual(client.records('habits').find(h=>h.id===roles[1]).skips,[common])
+  }
+  assert.equal(a.sync('priority','--device','off','--confirm').priority.deviceId,null)
+  assert.equal(c.sync('devices').priority.deviceId,null)
+}
 function test(){
   restricted('finance');
   restricted('journal');
@@ -184,6 +239,7 @@ function test(){
   assert.equal(b.sync('resolve-local','--confirm').conflicts,0);
   a.syncNow();c.syncNow();
   assert.deepEqual(a.records('habits')[0].skips,[date]);
+  newPolicyCases(a,b,c);
   const auto=c.sync('auto','on');
   assert.equal(Date.parse(auto.nextDue)-Date.parse(auto.lastSuccess),86400000);
   assert.equal(c.sync('due').skipped,true);
@@ -213,7 +269,8 @@ function test(){
   assert.equal(accountId,b.join(key).accountId);
   assert.equal(b.syncNow().received,0);
   console.log(JSON.stringify({ok:true,calls,profiles:7,checks:['scopes','scope mismatch','domain receipts','mixed batches','login','logout','same account only','opt-in','pairing','expenses','replay','independent cards',
-    'calendar','journal','check-ins','offline edits','conflicts','manual review','24h gate','tamper','missing file','disable']}));
+    'calendar','journal','check-ins','offline edits','conflicts','manual review','24h gate','tamper','missing file','disable',
+    'same hourly job across days','paired primary','mixed explicit decisions','reset priority']}));
 }
 try{test()}finally{fs.rmSync(root,{recursive:true,force:true})}
 

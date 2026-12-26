@@ -162,9 +162,9 @@ function sourceBatchId(source) {
   return 'luna-' + createHash('sha256').update(source).digest('hex');
 }
 
-function shiftHours(text, option) {
+function shiftHours(text, option, max = 1439) {
   const minutes = Number(text) * 60;
-  if (!/^\d+(?:\.\d+)?$/.test(text) || minutes >= 1440 || Math.abs(minutes - Math.round(minutes)) > 1e-8)
+  if (!/^\d+(?:\.\d+)?$/.test(text) || minutes > max || Math.abs(minutes - Math.round(minutes)) > 1e-8)
     throw Error(option + ' 请使用可换算成整分钟的小时数 / use hours yielding whole minutes');
   return Math.round(minutes);
 }
@@ -200,9 +200,19 @@ function shiftTerms(take, template, correction = false) {
   if (template) {
     const normal = take('normal-hours');
     if (normal !== undefined) result.normalMinutes = shiftHours(normal, '--normal-hours');
+    const mode = take('overtime-mode'), weekly = take('weekly-hours'), startDay = take('week-start');
+    if (mode !== undefined) result.overtimeMode = choice(mode, {
+      shift:'单班 每班',daily:'每日 按天 按日',weekly:'每周 按周',manual:'手工 手动'
+    }, '--overtime-mode');
+    if (weekly !== undefined) result.weeklyMinutes = shiftHours(weekly, '--weekly-hours',10080);
+    if (startDay !== undefined) result.weekStart = Number(choice(startDay, {
+      0:'sunday sun 周日',1:'monday mon 周一',2:'tuesday tue 周二',3:'wednesday wed 周三',
+      4:'thursday thu 周四',5:'friday fri 周五',6:'saturday sat 周六',
+    }, '--week-start'));
   } else {
     const overtime = take('overtime');
-    if (overtime !== undefined) result.overtimeHours = shiftHours(overtime, '--overtime') / 60;
+    if (overtime === 'auto' || overtime === '自动') result.autoOvertime = true;
+    else if (overtime !== undefined) result.overtimeHours = shiftHours(overtime, '--overtime') / 60;
   }
   return result;
 }
@@ -302,7 +312,8 @@ function buildAction(argv, context = {}) {
           data.salaryCents = money(need('salary'));
           data.basis = choice(need('basis'), { monthly: '月薪', annual: '年薪' }, '--basis');
         } else if (kind === 'hourly') {
-          data.rateCents = money(need('rate'));
+          const rate = take('rate', !replaces);
+          if (rate !== undefined) data.rateCents = money(rate);
           const reset = take('reset-terms');
           if (reset) {
             if (reset !== 'true' || !replaces) throw Error('仅在替换时薪岗位时使用 --reset-terms 和 --replace');
@@ -337,9 +348,13 @@ function buildAction(argv, context = {}) {
         if (cost !== undefined) data.costCents = money(cost, true);
         return change('payroll', data, 'business');
       }
-      case 'payroll-link': return change('payroll', {
-        date: day(), transactionId: need('transaction'), expectedAmountCents: money(need('amount')),
-      }, 'link');
+      case 'payroll-link': {
+        const splits = take('splits');
+        return change('payroll', {
+          date: day(), transactionId: need('transaction'), expectedAmountCents: money(need('amount')),
+          ...(splits === undefined ? {} : { splits: JSON.parse(splits) }),
+        }, 'link');
+      }
       case 'expense':
       case 'income': {
         const data = { type: action, date: day(), description: need('description'), category: need('category'),
@@ -418,6 +433,23 @@ async function resolveAction(rt, argv, context) {
   const get=key=>has(key)?args[args.indexOf('--'+key)+1]:undefined;
   const remove=key=>args.splice(args.indexOf('--'+key),2);
   if(action==='shift')await resolveShift(rt,args,get,remove,context);
+  // Fill only omitted arguments from a verified prior target. Explicit changes
+  // still go through the original batch digest check, never a blind success.
+  if(action==='expense' && ((!has('card')&&!has('account'))||!has('category')||!has('date'))){
+    const batchId=sourceBatchId(get('source')?.trim());
+    let batch;
+    try { ({batch}=await rt.send('result',{batchId})); }
+    catch(error){ if(!error.message.includes('该资料没有此批次'))throw error; }
+    const target=batch?.targets?.length===1&&batch.targets[0];
+    if(!batch?.undoneAt&&target?.module==='transactions'&&target.action==='create'){
+      const [first]=await rt.query('transactions',{id:target.id});
+      if(first?.id===target.id&&first.type==='expense'){
+        if(!has('date')&&first.date)args.push('--date',first.date);
+        if(!has('account')&&!has('card')&&first.assetAccountId)args.push('--account',first.assetAccountId);
+        if(!has('category')&&first.category)args.push('--category',first.category);
+      }
+    }
+  }
   if(['journal','checkin','expense','income','transfer'].includes(action)&&!has('date'))
     args.push('--date','today');
   await require('./preferences.cjs').applyDefaults(rt,action,get,args);

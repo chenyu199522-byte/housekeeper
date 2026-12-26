@@ -45,9 +45,9 @@ import {studioLimits} from './pageAppearance'
 import {financeViewModules,financeViewRows} from './assistantFinanceViews'
 const modules:Record<string,Descriptor> = {
   ...financeViewModules,
-  payroll:{source:'@payroll',fields:'jobId trackId name kind effectiveDate endDate active cycle groupingOnly basis salaryCents rateCents normalMinutes overtimeMultiplier schedule',day:'effectiveDate'},
+  payroll:{source:'@payroll',fields:'jobId trackId name kind effectiveDate endDate active cycle groupingOnly basis salaryCents rateCents normalMinutes overtimeMultiplier overtimeMode weeklyMinutes weekStart schedule',day:'effectiveDate'},
   payrollPeriods:{source:'@payroll',fields:'versionId jobId name kind date periodStart periodEnd cycle groupingOnly grossCents regularCents overtimeCents businessCostCents businessNetCents receivedCents minutes shiftCount transactionIds needsReview',day:'date'},
-  payrollShifts:{source:'@payroll',fields:'versionId jobId name revision date start end breakMinutes minutes regularMinutes overtimeMinutes overtimeHours overtimeMultiplier regularCents overtimeCents grossCents periodStart periodEnd',day:'date'},
+  payrollShifts:{source:'@payroll',fields:'versionId jobId name revision date start end breakMinutes minutes regularMinutes overtimeMinutes overtimeHours overtimeMultiplier overtimeBasis regularCents overtimeCents grossCents periodStart periodEnd',day:'date'},
   businessEntries:{source:'@payroll',fields:'versionId jobId name revision date note grossCents costCents netCents periodStart periodEnd',day:'date'},
   workDaySummary:{source:'@payroll',fields:'date hourlyGrossCents hourlyMinutes platformRecordedCents platformMinutes timeReview businessGrossCents businessNetCents businessKnownNetCents combinedCents linkedPayReceivedCents cashTipsCents platformOutstandingCents hourlyJobs platforms businessJobs salaryJobs payReceipts needsReview',day:'date'},
   appearance:{source:'@appearance',fields:'page name density controls base narrow'},
@@ -86,7 +86,7 @@ const modules:Record<string,Descriptor> = {
   dailyClose:{source:'@dailyClose',fields:'task date status open checkedAt attemptedAt attempts nextAttempt workMinutes homeMinutes sleepMinutes unknownMinutes net living hourly livingMinutes currency review pending warnings backup',day:'date'},
   timeUsageStatus:{source:'ub:timerStatus',fields:'phase canWake needsCorrection sessionId restId workDate departedAt arrivedAt sleptAt wokeAt arrivalPlan'},
   timeUsage:{source:'ub:timerHistory',fields:'kind workDate vehicleId platform departedAt arrivedAt sleptAt wokeAt homeEndedAt lastAt arrivalPlan',day:'lastAt'},
-  workIncome:{source:'ub:daily',fields:'date platform vehicleId totalIncome platformIncome baseIncome tipIncome cashTipIncome bonusIncome weeklyDriverBalance weeklyCumulative isRestDay tripCount points departureTime arrivalTime workMinutes workMiles personalMiles energyCost tollCost notes settlementStatus settledUsd remainingSettlementUsd excessSettlementUsd',day:'date'},
+  workIncome:{source:'ub:daily',fields:'date platform vehicleId totalIncome platformIncome baseIncome tipIncome cashTipIncome bonusIncome weeklyDriverBalance weeklyCumulative isRestDay tripCount points departureTime arrivalTime workMinutes rideSegments workMiles personalMiles energyCost tollCost notes settlementStatus settledUsd remainingSettlementUsd excessSettlementUsd',day:'date'},
   vehicles:{source:'ub:vehicles',fields:'model purchaseDate purchasePrice purchaseOdometer initialOdometer preRecoveredAmount currentOdometer notes',day:'purchaseDate'},
   weeklyCardIncome:{source:'ub:weeklyCardIncome',fields:'date amount platform accountId',day:'date',accounts:'accountId'},
   settlements:{source:'ub:settlements',fields:'paidOn amount platform notes allocations allocatedAmount matchedTransactionId',day:'paidOn'},
@@ -322,6 +322,7 @@ const nestedFields:Record<string,string>={base:Object.keys(studioLimits).join(' 
   offers:offerFields,offerMatches:offerFields+' cardOfferId eligible savingsCents reason',
   schedule:'start end breakMinutes',
   hourlyJobs:'jobId name shiftCount minutes grossCents',
+  rideSegments:'id start end minutes amountCents',
   timeReview:'status basis windowOnly overlaps durationOnlyShiftIds platformMinutes breakPlacementUnknown',
   overlaps:'firstShiftId secondShiftId firstJobId secondJobId firstJob secondJob firstDate secondDate overlapStart overlapEnd overlapMinutes includesPlatformWindow breakPlacementUnknown',
   businessJobs:'jobId name entryId grossCents costCents netCents',

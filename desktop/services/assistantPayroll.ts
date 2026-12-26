@@ -1,8 +1,9 @@
 import type { Transaction, User } from '../types'
+import type { UBState } from './ub-ledger/state'
 import { shiftTimeReview } from './workIntervals'
 import { localDateKey, validDate } from './localDate'
 import {
-  driverJob, initialWork, jobLabels, linkedAmount, nextPayrollVersion, platformId, reviseWork, workRows,
+  checkOvertimeRule, driverJob, initialWork, jobLabels, linkedAmount, nextPayrollVersion, platformId, reviseWork, workRows,
   payrollCycles as cycles, payrollDay as dayKey, payrollOrdinal as ordinal, payrollPeriod as period, shiftInterval as interval,
   type PayrollVersion, type WorkEntry, type WorkJob, type WorkRow, type WorkState,
 } from './workIncome'
@@ -52,10 +53,12 @@ function checkShift(d: Data) {
   const correction = d.shiftId !== undefined || d.expectedRevision !== undefined
   if (correction) check(validId(d.shiftId) && Number.isSafeInteger(d.expectedRevision) &&
     d.expectedRevision >= 0, '更正班次需指定原班次和修订号')
+  if (d.autoOvertime !== undefined) check(d.autoOvertime === true && correction && d.overtimeHours === undefined,
+    '只有更正原班次时才能重新使用自动加班口径')
   const timed = d.start !== undefined || d.end !== undefined
   const selectors = [timed, d.useSchedule === true, d.regularHours !== undefined, d.netHours !== undefined].filter(Boolean)
   check(selectors.length === 1 || (correction && selectors.length === 0 &&
-    (d.overtimeHours !== undefined || d.overtimeMultiplier !== undefined || d.breakMinutes !== undefined)),
+    (d.autoOvertime || d.overtimeHours !== undefined || d.overtimeMultiplier !== undefined || d.breakMinutes !== undefined)),
     '请选择起止时间、已确认的排班、普通小时或总净工时其中一项')
   if (d.useSchedule !== undefined) check(d.useSchedule === true, '请明确确认已按排班上班')
   if (timed) clockMinutes(d)
@@ -81,9 +84,14 @@ export function validatePayrollOp({ action, data: d }: Data) {
       fields(...common, 'cycle', 'salaryCents', 'basis')
       check(cents(d.salaryCents) && ['annual', 'monthly'].includes(d.basis), '请提供薪资分值 salaryCents 及 annual 或 monthly')
     } else {
-      fields(...common, 'cycle', 'rateCents', 'normalMinutes', 'overtimeMultiplier', 'schedule', 'resetTerms')
+      fields(...common, 'cycle', 'rateCents', 'normalMinutes', 'overtimeMultiplier', 'schedule', 'resetTerms',
+        'overtimeMode', 'weeklyMinutes', 'weekStart')
       if (d.resetTerms !== undefined) check(d.resetTerms === true && d.replaces, '重设工作约定请指定原时薪版本')
-      check(cents(d.rateCents), '请提供每小时工资 rateCents（分）')
+      check(cents(d.rateCents) || (d.rateCents === undefined && d.replaces && !d.resetTerms), '请提供每小时工资 rateCents（分）')
+      if (d.overtimeMode !== undefined) check(['shift', 'daily', 'weekly', 'manual'].includes(d.overtimeMode), '请选择加班口径')
+      if (d.weekStart !== undefined) check(Number.isSafeInteger(d.weekStart) && d.weekStart >= 0 && d.weekStart <= 6, '请核对周起始日')
+      if (d.weeklyMinutes !== undefined) check(Number.isSafeInteger(d.weeklyMinutes) && d.weeklyMinutes > 0 &&
+        d.weeklyMinutes <= 10080, '请核对每周正常净工时')
       if (d.normalMinutes !== undefined) check(Number.isSafeInteger(d.normalMinutes) && d.normalMinutes > 0 &&
         d.normalMinutes < 1440, '请核对正常净工时')
       if (d.overtimeMultiplier !== undefined) check(validFactor(d.overtimeMultiplier), '请核对加班倍率')
@@ -99,7 +107,7 @@ export function validatePayrollOp({ action, data: d }: Data) {
   check(isDay(d.date), '请提供工资周期内日期 date (YYYY-MM-DD)')
   if (action === 'shift') {
     fields('date', 'start', 'end', 'breakMinutes', 'regularHours', 'netHours', 'overtimeHours', 'overtimeMultiplier',
-      'useSchedule', 'shiftId', 'expectedRevision')
+      'useSchedule', 'shiftId', 'expectedRevision', 'autoOvertime')
     return checkShift(d)
   }
   if (action === 'business') {
@@ -114,7 +122,14 @@ export function validatePayrollOp({ action, data: d }: Data) {
     return
   }
   check(action === 'link', '工资只支持 create、shift、business、link')
-  fields('date', 'transactionId', 'expectedAmountCents')
+  fields('date', 'transactionId', 'expectedAmountCents', 'splits')
+  if (d.splits !== undefined) {
+    check(Array.isArray(d.splits) && d.splits.length >= 2 && d.splits.length <= 100 &&
+      d.splits.every((s: Data) => s && typeof s === 'object' && !Array.isArray(s) &&
+        Object.keys(s).every(k => ['versionId', 'date', 'amountCents'].includes(k)) &&
+        validId(s.versionId) && isDay(s.date) && cents(s.amountCents)) &&
+      d.splits.reduce((n: number, s: Data) => n + s.amountCents, 0) === d.expectedAmountCents, '请按工作版本、周期和实际金额分配同一笔到账，合计须与流水一致')
+  }
   check(typeof d.transactionId === 'string' && !!d.transactionId.trim() && d.transactionId.length <= 4096 &&
     cents(d.expectedAmountCents), '请核对收入流水 transactionId 和实际到账 expectedAmountCents（分）')
 }
@@ -149,9 +164,22 @@ function extend(state: WorkState, id: string, d: Data): WorkState {
   if (resetTerms) check(previous?.kind === 'hourly', '仅在变更时薪岗位时可重设约定')
   if (previous?.kind === 'hourly' && details.kind === 'hourly' && !resetTerms) {
     if (!details.cycle && !previous.groupingOnly) details.cycle = previous.cycle
-    for (const key of ['normalMinutes', 'overtimeMultiplier', 'schedule'] as const) {
+    if (!details.overtimeMode && previous.overtimeMode) details.overtimeMode = previous.overtimeMode
+    if (details.overtimeMode === 'weekly' && previous.overtimeMode === 'weekly') {
+      details.weeklyMinutes ??= previous.weeklyMinutes
+      details.weekStart ??= previous.weekStart
+    }
+    for (const key of ['rateCents', 'normalMinutes', 'overtimeMultiplier', 'schedule'] as const) {
       if (details[key] === undefined && previous[key] !== undefined) details[key] = previous[key]
     }
+  }
+  if (details.kind === 'hourly') {
+    check(cents(details.rateCents), '请提供每小时工资 rateCents（分）')
+    // Keep older jobs' per-shift behavior on a raise. A new threshold with
+    // no mode uses the start date of the shift and is visible in the preview.
+    if (!details.overtimeMode && details.normalMinutes)
+      details.overtimeMode = previous?.kind === 'hourly' && previous.normalMinutes && !resetTerms ? 'shift' : 'daily'
+    checkOvertimeRule(details as PayrollVersion)
   }
   if (details.kind !== 'driver' && !details.cycle) Object.assign(details, { cycle: 'monthly', groupingOnly: true })
   if (details.schedule) details.schedule = { breakMinutes: 0, ...details.schedule }
@@ -178,7 +206,7 @@ function extend(state: WorkState, id: string, d: Data): WorkState {
     job = { id, name: uniqueName, kind: version.kind, config: version.kind === 'salary'
       ? { payrollEstimate: '1', salary: money(d.salaryCents), basis: d.basis === 'monthly' ? '月薪' : '年薪', cycle, payday: '' }
       : version.kind === 'business' ? { mode: '经营收支', cycle }
-      : { rate: money(d.rateCents), factor: String(d.overtimeMultiplier ?? 1), cycle } }
+      : { rate: money(details.rateCents), factor: String(details.overtimeMultiplier ?? 1), cycle } }
     if (exists) job.config.payrollName = title
     if (version.groupingOnly) job.config.groupingOnly = '1'
   }
@@ -192,7 +220,7 @@ function shiftDetails(row: WorkRow, revision: number) {
   const overtimeMinutes = overtimeOf(row.values)
   return { id: row.id, date: row.date, revision, start: row.values.start || null, end: row.values.end || null,
     breakMinutes: Number(row.values.break || 0), minutes: row.minutes, regularMinutes: row.minutes - overtimeMinutes,
-    overtimeMinutes, overtimeHours: overtimeMinutes / 60, overtimeMultiplier: overtimeMinutes ? Number(row.values.factor) : null,
+    overtimeBasis: row.values.overtimeBasis || 'explicit', overtimeMinutes, overtimeHours: overtimeMinutes / 60, overtimeMultiplier: overtimeMinutes ? Number(row.values.factor) : null,
     regularCents: Math.round(Number(row.values.regularPay) * 100), overtimeCents: Math.round(Number(row.values.extraPay) * 100),
     grossCents: Math.round(row.gross * 100) }
 }
@@ -245,14 +273,20 @@ function reportShift(state: WorkState, version: PayrollVersion, entryId: string,
     delete values.netMinutes
     delete values.hoursBasis
   }
-  const explicit = specified !== undefined || (old && previous.overtimeBasis !== 'threshold' &&
+  if (d.autoOvertime) {
+    check(version.overtimeMode !== 'manual', '当前岗位为手工口径，请明确加班时长')
+    if (values.hoursBasis === 'regular') values.hoursBasis = 'net'
+    delete values.factorOverride
+  }
+  if (d.overtimeMultiplier !== undefined) values.factorOverride = '1'
+  const explicit = specified !== undefined || (!d.autoOvertime && old && previous.overtimeBasis !== 'threshold' &&
     (earlier > 0 || previous.overtimeBasis === 'explicit'))
-  const extra = specified ?? (explicit ? earlier : values.hoursBasis === 'regular' || !version.normalMinutes ?
+  const singleShift = !version.overtimeMode || version.overtimeMode === 'shift'
+  const extra = specified ?? (explicit ? earlier : !singleShift || values.hoursBasis === 'regular' || !version.normalMinutes ?
     0 : Math.max(0, net - version.normalMinutes))
   check(extra >= 0 && extra <= net, '加班不能超过总净工时')
-  const factor = d.overtimeMultiplier ?? (earlier ? Number(previous.factor) : version.overtimeMultiplier)
+  const factor = d.overtimeMultiplier ?? ((values.factorOverride || (earlier && !d.autoOvertime)) ? Number(previous.factor) : version.overtimeMultiplier)
   check(!extra || validFactor(factor), '这份工作的加班按几倍计算？')
-  check(extra || d.overtimeMultiplier === undefined, '本班没有加班时长，请核对加班小时')
   values.overtimeBasis = explicit ? 'explicit' : 'threshold'
   if (Number.isInteger(extra)) {
     values.extraMinutes = String(extra)
@@ -266,12 +300,21 @@ function reportShift(state: WorkState, version: PayrollVersion, entryId: string,
   const entry: WorkEntry = { id: old?.id || entryId, jobId: version.jobId, date: d.date,
     title: values.netMinutes ? '净工时 ' + net + ' 分钟' : values.start + ' – ' + values.end, values }
   const changed = reviseWork(state, entry)
-  const row = workRows(changed).find(e => e.id === entry.id)!
-  return { changed, before: old && shiftDetails(workRows(state).find(r => r.id === old.id)!, state.revision),
-    details: shiftDetails(row, changed.revision) }
+  const rows = workRows(changed)
+  const row = rows.find(e => e.id === entry.id)!
+  check(overtimeOf(row.values) || d.overtimeMultiplier === undefined, '本班没有加班时长，请核对加班小时')
+  const prior = new Map(workRows(state).map(r => [r.id, r]))
+  const recalculated = rows.flatMap(r => {
+    const previous = prior.get(r.id)
+    if (r.id === row.id || !previous || previous.values.extraMinutes === r.values.extraMinutes) return []
+    return [{ id: r.id, date: r.date, beforeCents: Math.round(previous.gross * 100), grossCents: Math.round(r.gross * 100),
+      overtimeMinutes: overtimeOf(r.values) }]
+  })
+  return { changed, before: old && shiftDetails(prior.get(old.id)!, state.revision),
+    details: { ...shiftDetails(row, changed.revision), ...(recalculated.length ? { recalculated } : {}) } }
 }
 
-export function applyPayroll(user: User, transactions: Transaction[], op: Op & { id: string }, entryId: string) {
+export function applyPayroll(user: User, transactions: Transaction[], op: Op & { id: string }, entryId: string, driver?: UBState) {
   check((user.currency || 'USD') === 'USD', '工资仅支持美元，请先核对当前财务币种')
   validatePayrollOp(op)
   const state = user.workIncome || initialWork()
@@ -286,7 +329,7 @@ export function applyPayroll(user: User, transactions: Transaction[], op: Op & {
     const versions = state.payroll || [], at = versions.findIndex(v => v.id === id)
     check(at >= 0, '请先查询 payroll 并指定工作版本 ID')
     const v = versions[at], next = nextPayrollVersion(versions, v)
-    const { periodStart, periodEnd, estimate } = period(v, next, d.date)
+    const { periodStart, periodEnd } = period(v, next, d.date)
     const entries = state.entries.filter(e => e.jobId === v.jobId)
     check(!state.entries.some(e => e.id === entryId), '记录编号已存在')
     if (op.action !== 'link') check(d.date <= localDateKey(), '未来的排班或经营计划不能作为已完成的工作登记')
@@ -296,7 +339,8 @@ export function applyPayroll(user: User, transactions: Transaction[], op: Op & {
       changed = result.changed
       before = result.before
       after = { ...result.details, versionId: id, name: displayName(state, v), periodStart, periodEnd,
-        timeReview: shiftTimeReview(changed, d.date) }
+        timeReview: shiftTimeReview(changed, d.date, driver?.daily.filter(r => r.date === d.date && !r.isRestDay)
+          .reduce((n, r) => n + (r.workMinutes || 0), 0) || 0, driver?.daily) }
     } else if (op.action === 'business') {
       check(v.kind === 'business', '请选择对应经营档案')
       const old = entries.find(e => e.id === d.entryId)
@@ -322,28 +366,42 @@ export function applyPayroll(user: User, transactions: Transaction[], op: Op & {
         (!tx.incomeType || ['salary', 'other_labor'].includes(tx.incomeType)),
         '请核对收入流水、日期和金额，已关联或重复的收入不可再用')
       let base = state
-      const inPeriod = entries.filter(e => e.date >= periodStart && e.date <= periodEnd)
-      check(!inPeriod.some(e => e.values.payrollPeriod !== periodStart || e.values.paid !== '待收款'),
-        '本期有手工记录，请在工作页面核对后关联')
-      if (v.kind === 'salary' && !inPeriod.length) {
-        base = reviseWork(state, { id: entryId, jobId: v.jobId, date: periodStart, title: periodStart + ' – ' + periodEnd,
-          values: { gross: money(estimate), paid: '待收款', payrollPeriod: periodStart } })
-      }
-      const rows = workRows(base).filter(e => e.jobId === v.jobId && e.values.payrollPeriod === periodStart &&
-        e.date <= tx.date.slice(0, 10))
-        .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-      let remaining = amount
+      const splits: { versionId: string; date: string; amountCents: number }[] =
+        d.splits || [{ versionId: id, date: d.date, amountCents: amount }]
+      check(splits[0].versionId === id && splits[0].date === d.date, '第一份分摊应与指定岗位版本和日期相符')
+      const used = new Set<string>()
       const allocations: { entryId: string; cents: number }[] = []
-      for (const row of rows) {
-        const available = Math.round(row.gross * 100) - linkedAmount(base, row.id, 'income')
-        const share = Math.min(available, remaining)
-        if (share > 0) allocations.push({ entryId: row.id, cents: share })
-        remaining -= share
-        if (!remaining) break
+      for (const [index, split] of splits.entries()) {
+        const target = versions.find(item => item.id === split.versionId)
+        check(target && (target.kind === 'hourly' || target.kind === 'salary'), '请选择该笔工资对应的时薪或固定工资版本')
+        const pay = period(target, nextPayrollVersion(versions, target), split.date)
+        const key = target.id + ':' + pay.periodStart
+        check(!used.has(key) && pay.periodStart <= tx.date.slice(0, 10), '请合并同一工资期的重复分配，不能关联尚未开始的工资期')
+        used.add(key)
+        const inPeriod = base.entries.filter(e => e.jobId === target.jobId && e.date >= pay.periodStart && e.date <= pay.periodEnd)
+        check(!inPeriod.some(e => e.values.payrollPeriod !== pay.periodStart || e.values.paid !== '待收款'),
+          '本期有手工记录，请在工作页面核对后关联')
+        if (target.kind === 'salary' && !inPeriod.length) {
+          const slot = index ? entryId + ':' + index : entryId
+          check(!base.entries.some(e => e.id === slot), '工资单编号已存在')
+          base = reviseWork(base, { id: slot, jobId: target.jobId, date: pay.periodStart, title: pay.periodStart + ' – ' + pay.periodEnd,
+            values: { gross: money(pay.estimate), paid: '待收款', payrollPeriod: pay.periodStart } })
+        }
+        const rows = workRows(base).filter(e => e.jobId === target.jobId && e.values.payrollPeriod === pay.periodStart &&
+          e.date <= tx.date.slice(0, 10)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+        let remaining = split.amountCents
+        for (const row of rows) {
+          const available = Math.round(row.gross * 100) - linkedAmount(base, row.id, 'income')
+          const share = Math.min(available, remaining)
+          if (share > 0) allocations.push({ entryId: row.id, cents: share })
+          remaining -= share
+          if (!remaining) break
+        }
+        check(remaining === 0, '本期应发不足，请检查班次和工资周期，不能重复关联')
       }
-      check(remaining === 0 && allocations.length > 0, '本期应发不足，请检查班次和工资周期，不能重复关联')
       const link = { id: tx.id, type: 'income' as const, entryId: allocations[0].entryId, cents: amount,
-        postedDate: tx.date.slice(0, 10), postedAccount: tx.assetAccountId || '', allocations }
+        postedDate: tx.date.slice(0, 10), postedAccount: tx.assetAccountId || '', allocations,
+        ...(d.splits && { splitPeriods: true as const }) }
       changed = { ...base, revision: state.revision + 1, links: [...base.links, link] }
       after = { id: tx.id, versionId: id, ...d, periodStart, periodEnd, receivedCents: amount }
     }
@@ -390,7 +448,9 @@ export function payrollRows(user: User, transactions: Transaction[], module: str
       if (seen.has(periodStart)) continue
       seen.add(periodStart)
       const records = grouped.get(periodStart) || []
-      const linked = state.links.filter(l => l.type === 'income' && records.some(e => e.id === l.entryId))
+      const targets = new Set(records.map(r => r.id))
+      const linked = state.links.filter(l => l.type === 'income' &&
+        (targets.has(l.entryId) || l.allocations?.some(a => targets.has(a.entryId))))
       const valid = linked.filter(l => !workLinkIssue(l, byId.get(l.id), user.uberProjectId, ambiguous))
       const sum = (f: (r: WorkRow) => number) => records.reduce((n, row) => n + f(row), 0)
       const grossCents = v.kind === 'salary' ? estimate : sum(r => Math.round(r.gross * 100))
@@ -402,7 +462,9 @@ export function payrollRows(user: User, transactions: Transaction[], module: str
           overtimeCents: sum(r => Math.round(Number(r.values.extraPay) * 100)) }),
         ...(v.kind === 'business' && { businessCostCents: cost, businessNetCents: cost === null ? null : grossCents - cost }),
         minutes: sum(r => r.minutes), shiftCount: v.kind === 'hourly' ? records.length : 0,
-        receivedCents: valid.reduce((n, l) => n + l.cents, 0), transactionIds: linked.map(l => l.id), needsReview: valid.length !== linked.length })
+        receivedCents: valid.reduce((n, l) => n + (l.allocations
+          ? l.allocations.reduce((a, part) => a + (targets.has(part.entryId) ? part.cents : 0), 0) : l.cents), 0),
+        transactionIds: linked.map(l => l.id), needsReview: valid.length !== linked.length })
     }
   })
   return results

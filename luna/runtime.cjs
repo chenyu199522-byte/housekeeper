@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
 const {DatabaseSync, backup} = require('node:sqlite');
-const version = '0.2.0-test.7';
+const version = '0.2.0-test.8';
 const requested = process.env.LUNA_HOME === undefined ? path.join(__dirname,'data') : path.resolve(process.env.LUNA_HOME);
 // macOS may alias /var to /private/var. Keep the final directory's link check
 // while using the same physical parent path as the sync transport.
@@ -201,7 +201,7 @@ function requireLogin(db,userId){
   const row=db.prepare("SELECT v FROM kv WHERE k='luna_owner_auth_v1'").get();
   if(row){
     const state=JSON.parse(row.v);
-    check(state?.owner===userId && state.loggedIn===true,'请登录 Luna 账户 / Sign in with account login.');
+    check(state?.owner===userId && state.loggedIn===true && (state.expiresAt===undefined||state.expiresAt>Date.now()),'请登录 Luna 账户 / Sign in with account login.');
   }
 }
 function checkSession(){

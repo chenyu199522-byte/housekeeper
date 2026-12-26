@@ -132,9 +132,19 @@ export function workDaySummary(user: User, date: string, transactions: Transacti
           link.allocations?.some(a => byEntry.get(a.entryId)?.date === date)) needsReview = true
       return []
     }
-    return posted === date
-      ? [{ transactionId: link.id, jobId: job.id, name: nameOf(job), kind: job.kind, amountCents: link.cents }]
-      : []
+    if (posted !== date) return []
+    if (link.splitPeriods && link.allocations) {
+      const amounts = new Map<string, number>()
+      for (const part of link.allocations) {
+        const id = byEntry.get(part.entryId)!.jobId
+        amounts.set(id, (amounts.get(id) || 0) + part.cents)
+      }
+      return [...amounts].map(([jobId, amountCents]) => {
+        const target = jobs.get(jobId)!
+        return { transactionId: link.id, jobId, name: nameOf(target), kind: target.kind, amountCents }
+      })
+    }
+    return [{ transactionId: link.id, jobId: job.id, name: nameOf(job), kind: job.kind, amountCents: link.cents }]
   })
   const linkedPayReceivedCents = payReceipts.reduce((sum, tx) => sum + tx.amountCents, 0)
 

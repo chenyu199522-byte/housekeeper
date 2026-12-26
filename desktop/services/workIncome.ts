@@ -60,6 +60,8 @@ export interface WorkLink {
   postedAccount?: string
   /** Split only inside payroll. One ledger transaction retains one link. */
   allocations?: { entryId: string; cents: number }[]
+  /** All parts are from one explicitly apportioned, verified ledger receipt. */
+  splitPeriods?: true
 }
 export interface PayrollVersion {
   id: string
@@ -75,6 +77,10 @@ export interface PayrollVersion {
   basis?: 'annual' | 'monthly'
   rateCents?: number
   normalMinutes?: number
+  /** Missing mode means a pre-policy shift evaluated on its own. */
+  overtimeMode?: 'shift' | 'daily' | 'weekly' | 'manual'
+  weeklyMinutes?: number
+  weekStart?: number
   overtimeMultiplier?: number
   schedule?: { start: string; end: string; breakMinutes: number }
 }
@@ -381,7 +387,57 @@ export function shiftInterval(date: string, start: string, end: string) {
   return [first, first + (clock(end) - clock(start) + 1440) % 1440]
 }
 
+export function checkOvertimeRule(v: PayrollVersion) {
+  const { overtimeMode: mode, weeklyMinutes, weekStart, normalMinutes } = v
+  if (mode === undefined && weekStart === undefined && weeklyMinutes === undefined) return
+  if (v.kind !== 'hourly' || !mode || !['shift', 'daily', 'weekly', 'manual'].includes(mode))
+    throw Error('请指定加班口径 shift、daily、weekly 或 manual')
+  if (mode === 'weekly') {
+    if (weeklyMinutes === undefined || !Number.isSafeInteger(weeklyMinutes) || weeklyMinutes < 1 || weeklyMinutes > 10080 ||
+        weekStart === undefined || !Number.isSafeInteger(weekStart) || weekStart < 0 || weekStart > 6)
+      throw Error('请确认每周正常工时和每周起始日（0 周日到 6 周六）')
+  } else if (weeklyMinutes !== undefined || weekStart !== undefined) {
+    throw Error('只有按周累计才可指定周工时或周起始日')
+  }
+  if ((mode === 'daily' || mode === 'shift') && !normalMinutes) throw Error('请确认该岗位的正常净工时')
+}
+
+// Group by the job's stable track across pay raises, never by a name, rate or
+// pay period. Only explicit clock and net hours can be reclassified. The
+// caller’s declared ordinary/overtime split remains authoritative, including 0.
+function cumulativeOvertime(state: WorkState, rows: WorkRow[]) {
+  const versions = new Map((state.payroll || []).filter(v => v.kind === 'hourly').map(v => [v.jobId, v]))
+  const changes = new Map<string, number>()
+  if (![...versions.values()].some(v => v.overtimeMode === 'daily' || v.overtimeMode === 'weekly')) return changes
+  const history = new Map<string | undefined, Map<number, number>>()
+  const ordered = rows.filter(r => versions.has(r.jobId)).sort((a, b) =>
+    a.date.localeCompare(b.date) || (a.values.start || '').localeCompare(b.values.start || ''))
+  for (const row of ordered) {
+    const v = versions.get(row.jobId)!
+    const day = payrollOrdinal(row.date)
+    let totals = history.get(v.trackId)
+    if (!totals) history.set(v.trackId, totals = new Map())
+    const priorToday = totals.get(day) || 0
+    totals.set(day, priorToday + row.minutes)
+    if (!(v.overtimeMode === 'daily' || v.overtimeMode === 'weekly') ||
+        row.values.overtimeBasis !== 'threshold' || row.values.hoursBasis === 'regular') continue
+    let used = priorToday
+    if (v.overtimeMode === 'weekly') {
+      // 1970-01-01 is a Thursday. Use UTC ordinals for local calendar dates.
+      const elapsed = ((day + 4 - v.weekStart!) % 7 + 7) % 7
+      for (let n = 1; n <= elapsed; n++) used += totals.get(day - n) || 0
+    }
+    const threshold = v.overtimeMode === 'daily' ? v.normalMinutes! : v.weeklyMinutes!
+    const extra = Math.min(row.minutes, Math.max(0, used + row.minutes - threshold))
+    if (extra && v.overtimeMultiplier === undefined && row.values.factorOverride !== '1')
+      throw Error('这份工作的加班按几倍计算？')
+    if (extra * 100 !== overtimeHundredthsOfMinute(row.values)) changes.set(row.id, extra)
+  }
+  return changes
+}
+
 function checkHourlyDefaults(v: PayrollVersion) {
+  checkOvertimeRule(v)
   const { normalMinutes, overtimeMultiplier, schedule } = v
   if (normalMinutes === undefined && overtimeMultiplier === undefined && schedule === undefined) return
   if (v.kind !== 'hourly') throw Error('只有时薪工作可以设置班次和加班规则')
@@ -492,6 +548,7 @@ export function workRows(state: WorkState): WorkRow[] {
     return row
   })
   checkPayroll(state, jobs, rows)
+  if (cumulativeOvertime(state, rows).size) throw Error('累计加班与已记录工时不符，请核对班次')
   const index = new Map(rows.map((r) => [r.id, r]))
   const linked = new Set<string>()
   const sums = new Map<string, number>()
@@ -510,18 +567,25 @@ export function workRows(state: WorkState): WorkRow[] {
     )
       throw Error('财务关联无效')
     if (typeof l.id !== 'string' || !l.id.trim()) throw Error('财务关联无效')
+    if (l.splitPeriods !== undefined && (l.splitPeriods !== true || !l.allocations || !l.postedDate))
+      throw Error('工资分配缺少原到账信息')
     if (l.allocations !== undefined) {
       const seen = new Set<string>()
       if (l.type !== 'income' || !Array.isArray(l.allocations) || l.allocations[0]?.entryId !== l.entryId ||
           !row.values.payrollPeriod || !state.payroll?.some(v => v.jobId === row.jobId && v.kind !== 'driver'))
         throw Error('工资关联无效')
       let total = 0
+      const periods = new Set<string>()
       for (const part of l.allocations) {
         const target = index.get(part.entryId)
-        if (!target || target.jobId !== row.jobId || target.values.payrollPeriod !== row.values.payrollPeriod ||
+        if (!target || (l.splitPeriods
+          ? !target.values.payrollPeriod || target.date > l.postedDate! ||
+            !state.payroll?.some(v => v.jobId === target.jobId && (v.kind === 'hourly' || v.kind === 'salary'))
+          : target.jobId !== row.jobId || target.values.payrollPeriod !== row.values.payrollPeriod) ||
             seen.has(part.entryId) || !Number.isSafeInteger(part.cents) || part.cents <= 0)
           throw Error('工资关联与工作周期不符')
         seen.add(part.entryId)
+        periods.add(target.jobId + ':' + target.values.payrollPeriod)
         total += part.cents
         const cents = (allocations.get(part.entryId) || 0) + part.cents
         if (cents > Math.round(target.gross * 100)) throw Error('工资关联金额超过该记录的应发金额')
@@ -531,6 +595,7 @@ export function workRows(state: WorkState): WorkRow[] {
         target.status = target.due === 0 ? '已到账' : '部分到账'
         target.linked = true
       }
+      if (l.splitPeriods && periods.size < 2) throw Error('请确认不同岗位或工资期的分摊')
       if (total !== l.cents) throw Error('工资关联总额与流水不符')
       linked.add(l.id)
       continue
@@ -641,6 +706,17 @@ export function reviseWork(state: WorkState, action: WorkJob | WorkEntry | { rem
       if (job.kind !== 'hourly' || job.config.clock !== action.values.punch) throw Error('打卡状态已变更')
       next.jobs = state.jobs.map((j) => (j === job ? { ...j, config: { ...j.config, clock: '' } } : j))
     }
+  }
+  if (!('config' in action) && next.payroll?.some(v => v.overtimeMode === 'daily' || v.overtimeMode === 'weekly')) {
+    const jobs = new Map(next.jobs.map(j => [j.id, j]))
+    const changes = cumulativeOvertime(next, next.entries.filter(e => jobs.get(e.jobId)?.kind === 'hourly')
+      .map(e => single(jobs.get(e.jobId)!, e)))
+    if (changes.size) next.entries = next.entries.map(e => {
+      if (!changes.has(e.id)) return e
+      if (e.values.paid !== '待收款' || linkedAmount(next, e.id, 'income'))
+        throw Error('这次报工将改变已经收款的班次，请先核对工资关联')
+      return { ...e, values: { ...e.values, extraMinutes: String(changes.get(e.id)) } }
+    })
   }
   workRows(next)
   return next

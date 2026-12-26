@@ -369,7 +369,7 @@ test('incompatible work branches never partially deliver another record or silen
     ['unequal direct parents',base=>report(base,afternoon),true],
     ['delete alongside addition',base=>report({...base,entries:base.entries.slice(1)},afternoon)],
     ['deleted work profile',()=>null],
-    ['same job even on another date',base=>report(base,shift('other','warehouse','16:00','20:00','2026-01-05'))],
+    ['same job same date',base=>report(base,shift('other','warehouse','16:00','20:00','2026-01-04'))],
     ['same id with another job and content',base=>report(base,{...afternoon,id:morning.id})],
     ['overlapping clock times across jobs',base=>report(base,shift('overlap','shop','11:59','14:00'))],
     ['overnight overlap',base=>report(base,shift('night','shop','23:00','08:01','2026-01-03'))],
@@ -415,6 +415,49 @@ test('identically named jobs without a common packet cannot implicitly pair two 
   const independent=await sync(b,workRecords(report(base,afternoon)))
   assert.deepEqual(independent.details,[workKey])
   assert.deepEqual(independent.changes,[])
+})
+
+test('same role on independent pay days can merge without dropping either report',async t=>{
+  for(const [mode,date,want] of [
+    ['shift','2026-01-05',true], ['manual','2026-01-05',true], ['daily','2026-01-05',true],
+    ['weekly','2026-01-05',false], ['weekly','2026-01-11',true],
+  ])await t.test(mode+' on '+date, async t=>{
+    const {a,b,original}=await workPair(t)
+    const policy={overtimeMode:mode,...(mode==='weekly'?{weekStart:0,weeklyMinutes:2400}:{})}
+    const base={...original,revision:6,payroll:original.payroll.map(term=>term.id==='warehouse'?{...term,...policy}:term)}
+    await sync(a,workRecords(base));await sync(b,workRecords(original))
+    const second=shift('later','warehouse','16:00','20:00',date)
+    const left=report(base,morning),right=report(base,second)
+    await sync(a,workRecords(left))
+    const result=await sync(b,workRecords(right))
+    const pulled=await sync(a,workRecords(left))
+    assert.deepEqual(result.changes,pulled.changes)
+    assert.equal(result.conflicts,want?0:1)
+    if(want){
+      const joined={...base,revision:8,entries:[...base.entries,second,morning]}
+      assert.deepEqual(result.changes,workRecords(joined))
+      assert.equal((await sync(b,result.changes)).sent,0)
+      await sync(a,workRecords(correct(joined,morning.id,{extraMinutes:'30'})))
+      const correction=await sync(b,workRecords(correct(joined,second.id,{extraMinutes:'90'})))
+      assert.equal(correction.conflicts,0)
+      assert.deepEqual(correction.changes[0][1].entries.slice(-2).map(e=>e.values.extraMinutes),['90','30'])
+    }else assert.deepEqual(result.changes,[])
+  })
+})
+
+test('weekly earnings track stays protected across a rate change and a Monday pay-week boundary',async t=>{
+  for(const [start,wantConflict] of [[0,1],[1,0]])await t.test('week starts '+start,async t=>{
+    const {a,b,original}=await workPair(t)
+    const base=addJob(structuredClone(original),'raised','仓库涨薪')
+    Object.assign(base.payroll[0],{overtimeMode:'weekly',weekStart:start,weeklyMinutes:2400})
+    Object.assign(base.payroll.at(-1),{overtimeMode:'weekly',weekStart:start,weeklyMinutes:2400,
+      trackId:'warehouse',rateCents:2500,effectiveDate:'2026-01-05'})
+    await sync(a,workRecords(base));await sync(b,workRecords(original))
+    await sync(a,workRecords(report(base,morning)))
+    const next=shift('later','raised','16:00','20:00','2026-01-05')
+    const result=await sync(b,workRecords(report(base,next)))
+    assert.equal(result.conflicts,wantConflict)
+  })
 })
 
 test('a shift in a shared deposit allocation remains protected even when the links did not change',async t=>{
@@ -572,4 +615,117 @@ test('adding a new job cannot hide changed terms of an existing job',async t=>{
   const result=await sync(b,workRecords(retuned))
   assert.deepEqual(result.details,[workKey])
   assert.deepEqual(result.changes,[])
+})
+
+test('primary is explicitly chosen, converges and prefers only known presentation fields of a common record',async t=>{
+  const {a,b,dir}=await (await fixture(t)).pair()
+  const one=(await a('status')).deviceId,two=(await b('status')).deviceId
+  assert.equal((await a('devices')).priority.deviceId,null)
+  await assert.rejects(b('priority',{deviceId:'self'}),/Confirm/)
+  await assert.rejects(b('priority',{deviceId:'b'.repeat(32),confirm:true}),/Confirm/)
+  const approved=await b('priority',{deviceId:'self',confirm:true})
+  assert.equal(approved.priority.deviceId,two)
+  const policy=(await fs.readdir(dir)).find(n=>n.endsWith('.hkp'))
+  assert.equal((await fs.readFile(path.join(dir,policy))).includes(two),false)
+  assert.equal((await a('devices')).priority.deviceId,two)
+  const book=(currentPage,notes='original')=>['c/books/book1',{id:'book1',title:'Read',currentPage,notes}]
+  const row=(color,text='Read book')=>['c/todos/task1',{id:'task1',color,text}]
+  const records=(v,c)=>[book(v),row(c)]
+  const base=records(1,'pink')
+  await sync(a,base);await sync(b,[])
+  const here=records(20,'green'),cloud=records(15,'purple')
+  await sync(b,cloud)
+  const applied=await sync(a,here)
+  assert.deepEqual(new Map(applied.changes),new Map(cloud))
+  assert.deepEqual((await a('status')).preferred.sort(),cloud.map(([key])=>key).sort())
+  assert.equal((await sync(b,cloud)).conflicts,0)
+  assert.equal((await sync(a,cloud)).sent,0)
+  assert.deepEqual((await b('devices')).devices.sort(),[one,two].sort())
+  const switchTo=await b('priority',{deviceId:one,confirm:true,revision:approved.priority.revision})
+  assert.equal(switchTo.priority.deviceId,one)
+  await assert.rejects(b('priority',{deviceId:'off',confirm:true,revision:approved.priority.revision}),/Priority changed/)
+  const reset=await a('priority',{deviceId:'off',confirm:true})
+  assert.equal(reset.priority.deviceId,null)
+  assert.equal((await b('devices')).priority.deviceId,null)
+  await sync(a,records(30,'yellow'))
+  assert.equal((await sync(b,records(32,'pink'))).conflicts,2)
+})
+
+test('concurrent changes of priority require fresh explicit confirmation, not the newest clock',async t=>{
+  const {a,b,dir}=await (await fixture(t)).pair()
+  const x=await a('priority',{deviceId:'self',confirm:true})
+  const policy=(await fs.readdir(dir)).find(n=>n.endsWith('.hkp'))
+  const file=path.join(dir,policy)
+  await fs.rename(file,file+'.delay')
+  await assert.rejects(a('devices'),/Missing priority history/)
+  await b('priority',{deviceId:'self',confirm:true})
+  await fs.rename(file+'.delay',file)
+  const status=await a('devices')
+  assert.equal(status.priority.conflicts,2)
+  assert.equal(status.priority.deviceId,null)
+  await assert.rejects(a('priority',{deviceId:'self',confirm:true}),/supply --revision/)
+  const reviewed=await a('priority',{deviceId:'self',revision:status.priority.revision,confirm:true})
+  assert.equal(reviewed.priority.deviceId,x.deviceId)
+  assert.deepEqual((await b('devices')).priority,reviewed.priority)
+  const original=await fs.readFile(file)
+  original[20]^=2;await fs.writeFile(file,original)
+  await assert.rejects(a('devices'),/validation failed/)
+})
+
+test('conflicting money, user text or deletion need explicit choices and do not use cloud silently',async t=>{
+  const {a,b,dir}=await (await fixture(t)).pair()
+  await a('priority',{deviceId:'self',confirm:true})
+  const charge=amount=>['c/transactions/t1',{id:'t1',amount,description:'Sample',type:'expense'}]
+  const entry=notes=>['c/books/one',{id:'one',notes,currentPage:25}]
+  const todo=text=>['c/todos/a',{id:'a',text,color:'pink'}]
+  await sync(a,[charge(2),entry('original'),todo('stays')]);await sync(b,[])
+  const cloud=[charge(3),entry('cloud'),todo('changed')]
+  const local=[charge(4),entry('local')]
+  await sync(a,cloud)
+  const blocked=await sync(b,local)
+  assert.deepEqual([blocked.conflicts,blocked.received],[3,0])
+  const review=await b('review')
+  assert.equal(review.count,3)
+  assert.ok(review.items.every(i=>i.choices.filter(c=>c.preferred).length===1))
+  assert.ok(review.items.every(i=>i.choices.every(c=>!Object.hasOwn(c,'value'))))
+  const details=await b('review',{key:charge()[0]})
+  assert.equal(details.items.length,1)
+  assert.equal(details.items[0].choices.find(c=>c.preferred).value.amount,3)
+  assert.equal(details.reviewId,review.reviewId)
+  const choices=review.items.map(({key,choices})=>({key,versionId:choices.find(v=>v.preferred===(key!==entry()[0])).versionId}))
+  const resolution={choices,reviewId:review.reviewId,confirm:true}
+  const request=(override={},records=local)=>b('exchange',{records,resolution:{...resolution,...override}})
+  const before=await packetCount(dir)
+  await assert.rejects(request({confirm:false}),/Conflict changed/)
+  await assert.rejects(request({reviewId:'stale'}),/Conflict changed/)
+  await assert.rejects(request({choices:choices.slice(0,2)}),/each conflict/)
+  await assert.rejects(request({choices:choices.map(()=>choices[0])}),/Conflict changed/)
+  await assert.rejects(request({},[charge(9),entry('updated')]),/Conflict changed/)
+  assert.equal(await packetCount(dir),before)
+  const accepted=await request()
+  assert.equal(accepted.conflicts,0)
+  assert.deepEqual(new Map(accepted.changes),new Map([charge(3),todo('changed')]))
+  await b('finish',{token:accepted.token,error:'simulated failed backup'})
+  const retry=await sync(b,local)
+  assert.deepEqual(new Map(retry.changes),new Map(accepted.changes))
+  assert.equal(retry.sent,0)
+  assert.deepEqual((await sync(a,cloud)).changes,[entry('local')])
+  assert.equal((await sync(b,[charge(3),entry('local'),todo('changed')])).received,0)
+  await assert.rejects(b('review'),/Sync to obtain/)
+})
+
+test('priority does not grant authority to a first-write collision and stale resolution is rejected',async t=>{
+  const {a,b}=await (await fixture(t)).pair()
+  await a('priority',{deviceId:'self',confirm:true})
+  const row=x=>[['c/todos/shared',{id:'shared',text:'Shared',x}]]
+  await sync(a,row(1))
+  assert.equal((await sync(b,row(2))).conflicts,1)
+  const {items,reviewId}=await b('review')
+  const choices=[{key:items[0].key,versionId:items[0].choices[0].versionId}]
+  const resolve=()=>b('exchange',{records:row(2),resolution:{choices,reviewId,confirm:true}})
+  await sync(a,row(3))
+  await assert.rejects(resolve(),/Conflict changed/)
+  await a('priority',{deviceId:'off',confirm:true})
+  await assert.rejects(b('review'),/Conflict changed/)
+  await assert.rejects(resolve(),/Conflict changed/)
 })

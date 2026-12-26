@@ -15,15 +15,20 @@ const usage = [
   'backup <name> [--user <id>] | restore <name> <new-copy> [--user <id>]',
   'status | capabilities | query | read | result  [--copy <name>]',
   'account status | account register|login|logout --user <id>',
+  'coordination status|configure|review|accept|run --user <id> (opt-in rule sharing and primary notifications)',
   'preferences show|set|reset --user <id>  (changes via JSON on stdin)',
   'offers use --user <id> --source <id> [--card <id>] [--merchant <name>] [--offer <id>] [--discount <fixed-value>] [--amount <sum>] [--date <day>] [--apply]',
   'offers preview --user <id> --card <wallet-id> < offers.json',
   'offers commit --user <id> --card <wallet-id> --revision <baseRevision> --digest <planDigest> < offers.json',
+  'bank status --user <id> [--account <id>] | bank preview|commit --user <id> --account <local-id> --source-account <source-id> [--revision <baseRevision> --digest <planDigest>] < finances.json',
+  'bank review-preview|review-commit|rules-preview|rules-commit (see BANK.md)',
   'bank-preview --user <id> < batches.json  (offline simulation only)',
   'alerts status|scan|configure|due|ack|snooze --user <id>',
   'alerts watch --user <id> [--interval <seconds>] [--cycles <count>]',
+  'sync devices|review --user ID | sync priority --user ID --device self|<deviceId>|off --confirm | sync resolve --user ID --confirm < decisions.json',
   'sync scope [--scope finance|journal|all] | sync create|join --user <id> --folder <dir> --scope finance|journal|all',
   'sync status|create|join|run|auto|due|disable|export-key|resolve-local [options]',
+  'secure-backup activate --user ID --copy name --sha256 digest --confirm (new recovery home only)',
   'secure-backup status|run|cloud|restore|export-key|import-key [options]',
 ];
 const syncFile = path.join(__dirname,'sync-client.cjs');
@@ -98,7 +103,7 @@ async function watch(args, alerts) {
 }
 
 const skill='skills/housekeeper-luna/SKILL.md';
-const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:3,entrypoints:usage};
+const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:4,entrypoints:usage};
 function profileInfo(rt){
   const profile=JSON.parse(rt.kv.getItem('chronos_current_user'));
   return {profile:{id:rt.userId,name:profile.username,currency:profile.currency||'USD',
@@ -124,15 +129,28 @@ async function main(action,args) {
     if(args[0]==='watch') return watch(args.slice(1),alerts);
     return alerts(args,input);
   }
+  if (action==='coordination'){
+    const reply=await require('./coordination.cjs').command(args,input);
+    if(reply.changed)await autoBackup(reply);
+    return reply;
+  }
   if (action==='account')return require('./account.cjs').accountCommand(args,input);
   if (action==='secure-backup'){
     require('./runtime.cjs').checkSession();
     return require('./secure-backup.cjs').backupCommand(args);
   }
+  if (action==='bank') {
+    const reply=await require('./bank.cjs').bank(args,input);
+    if(reply.applied>0)await afterWrite(reply);
+    return reply;
+  }
   if (action==='sync') {
     check(fs.existsSync(syncFile),'Sync is not included in this build.');
     const reply=await require(syncFile).sync(args);
-    if(['run','due','resolve-local'].includes(args[0])&&!reply.skipped&&reply.received)await autoBackup(reply);
+    if(['run','due','resolve-local','resolve'].includes(args[0])&&!reply.skipped){
+      await coordinate(reply);
+      if(reply.received||reply.coordination?.changed)await autoBackup(reply);
+    }
     return reply;
   }
   const user=take(args,'--user');
@@ -231,15 +249,24 @@ async function main(action,args) {
   if(offerImport)delete result.raw;
   // Synchronization owns its opt-in policy and interval. Never run it inside
   // this transaction, after a failed operation, on a copy, or during a preview.
-  if (write && fs.existsSync(syncFile)) {
+  if(write)await afterWrite(result);
+  return result;
+}
+async function coordinate(reply){
+  if(reply.conflicts||reply.error||reply.skipped)return;
+  try {reply.coordination=await require('./coordination.cjs').afterSync(reply.userId)}
+  catch {reply.coordination={needsReview:true,error:'Check coordination status. Data sync is separate.'}}
+}
+async function afterWrite(result) {
+  if (fs.existsSync(syncFile)) {
     try {
       const sync=await require(syncFile).opportunistic();
-      if (sync!==undefined) result.sync=sync;
+      if (sync!==undefined) {result.sync=sync;await coordinate(sync)}
     } catch {
       result.sync={ok:false,error:'Local change saved. Check sync status and retry sync separately.'};
     }
   }
-  if(write&&(result.applied>0||result.undone||(!result.sync?.skipped&&result.sync?.received)))await autoBackup(result);
+  if(result.applied>0||result.undone||(!result.sync?.skipped&&(result.sync?.received||result.sync?.coordination?.changed)))await autoBackup(result);
   return result;
 }
 

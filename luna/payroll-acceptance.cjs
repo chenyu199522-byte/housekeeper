@@ -332,7 +332,9 @@ function platformWindows(){
   d.action('store-shift',['shift','--id',id,'--date',date,'--start','17:00','--end','19:00']);
   const data={date,platform:'uber',totalIncome:70,departureTime:'18:30',arrivalTime:'21:30'};
   const report=['json','--operations',JSON.stringify([{module:'workIncome',action:'create',data}])];
-  d.action('window-report',report);
+  const {raw,baseRevision,planDigest,warnings}=d.action('window-report',report,false,false);
+  assert.ok(warnings.length);
+  assert.equal(d.run(['commit',...d.user],{raw,baseRevision,planDigest}).applied,1);
   assert.equal(d.action('window-report',report).applied,0);
   const [day]=d.query('workDaySummary',{date});
   assert.equal(day.hourlyMinutes,120);
@@ -557,6 +559,81 @@ function concurrentShiftEdits() {
   console.log('PASS three conflicting edits to the same shift keep all three local versions pending review');
 }
 
+function overtimeAndDeposits() {
+  const d=profile('overtime');
+  const date='2024-11-04';
+  const job=(name,...terms)=>d.action('job-'+name,['payroll','--mode','hourly','--effective',date,
+    '--name',name,'--rate','23','--factor','1.5',...terms]).targets[0].id;
+  const store=job('门店','--normal-hours','8','--cycle','weekly');
+  assert.equal(d.query('payroll',{id:store})[0].overtimeMode,'daily');
+  const late=['shift','--date',date,'--job','门店','--start','15:00','--end','20:00'];
+  const early=['shift','--date',date,'--job','门店','--start','08:00','--end','14:00'];
+  const lateId=d.action('late',late).targets[0].id;
+  const preview=d.action('early',early,false,false);
+  assert.equal(preview.operations[0].after.recalculated[0].grossCents,14950);
+  assert.ok(preview.warnings.some(w=>w.includes('recalculated')));
+  const {raw,planDigest,baseRevision}=preview;
+  assert.equal(d.run(['commit',...d.user],{raw,planDigest,baseRevision}).applied,1);
+  assert.equal(d.action('early',early).applied,0);
+  const gross=()=>d.query('workDaySummary',{date})[0].hourlyGrossCents;
+  assert.equal(gross(),28750);
+  const fix=(value)=>{
+    const [row]=d.query('payrollShifts',{id:lateId});
+    const args=['shift','--id',store,'--date',date,'--shift-id',lateId,'--revision',String(row.revision),'--overtime',value];
+    assert.equal(d.action('fix-'+value,args).applied,1);
+    assert.equal(d.action('fix-'+value,args).applied,0);
+  };
+  fix('0'); assert.equal(gross(),25300);
+  fix('auto'); assert.equal(gross(),28750);
+  assert.equal(d.action('late',late).applied,0);
+  const weekly=job('收银','--overtime-mode','weekly','--weekly-hours','10','--week-start','monday');
+  assert.equal(d.query('payroll',{id:weekly})[0].weekStart,1);
+  const report=(id,day,n)=>d.action(id+'-'+day,['shift','--id',id,'--date',day,'--net-hours',n]);
+  report(weekly,'2024-11-05','6');
+  report(weekly,'2024-11-06','7');
+  report(weekly,'2024-11-11','7');
+  assert.equal(d.query('payrollShifts',{date:'2024-11-06'})[0].overtimeMinutes,180);
+  assert.equal(d.query('payrollShifts',{date:'2024-11-11'})[0].overtimeMinutes,0);
+  const manual=d.action('manual',['payroll','--mode','hourly','--effective','2024-11-12',
+    '--replace',weekly,'--overtime-mode','manual']).targets[0].id;
+  report(manual,'2024-11-12','11');
+  assert.equal(d.query('payrollShifts',{date:'2024-11-12'})[0].grossCents,25300);
+  assert.equal(d.query('payrollShifts',{date:'2024-11-06'})[0].overtimeMinutes,180);
+  assert.equal(d.query('payroll',{id:manual})[0].weeklyMinutes,undefined);
+  console.log('PASS daily and weekly thresholds, reverse entry, explicit zero, return to auto, manual policy changes going forward');
+  const next='2024-11-14';
+  report(store,next,'4');
+  const bank=d.action('bank',['account','--type','debit','--name','Deposit test','--date',date,'--balance','0']).targets[0].id;
+  const posted='2024-11-20';
+  const tx=d.action('deposit',['income','--date',posted,'--amount','395','--description','Payroll',
+    '--category','salary','--account',bank]).targets[0].id;
+  const parts=[
+    {versionId:store,date,amountCents:25000},
+    {versionId:store,date:next,amountCents:7500},
+    {versionId:manual,date:'2024-11-12',amountCents:7000},
+  ];
+  const link=splits=>['payroll-link','--id',store,'--date',date,'--transaction',tx,'--amount','395','--splits',JSON.stringify(splits)];
+  d.action('wrong',link(parts.slice(0,2)),true);
+  assert.equal(d.query('workDaySummary',{date:posted})[0].linkedPayReceivedCents,0);
+  assert.equal(d.action('link',link(parts)).applied,1);
+  assert.equal(d.action('link',link(parts)).applied,0);
+  d.action('relink',link(parts),true);
+  d.run(['backup','split',...d.user]);
+  d.run(['restore','split','restored',...d.user]);
+  for(const copy of [undefined,'restored']){
+    for(const part of parts){
+      const period=d.query('payrollPeriods',{date:part.date},copy).find(p=>p.versionId===part.versionId);
+      assert.equal(period.receivedCents,part.amountCents);
+      assert.deepEqual(period.transactionIds,[tx]);
+    }
+    const [day]=d.query('workDaySummary',{date:posted},copy);
+    assert.equal(day.linkedPayReceivedCents,39500);
+    assert.equal(day.combinedCents,0);
+    assert.equal(day.payReceipts.length,2);
+    assert.equal(d.query('transactions',{},copy).length,1);
+  }
+  console.log('PASS one confirmed payment split over two jobs and three periods, idempotent readback and restored copy');
+}
 function payChanges() {
   const d=profile('rate-changes');
   const date='2024-11-04';
@@ -603,6 +680,7 @@ function payChanges() {
 }
 try {
   oneMessage();
+  overtimeAndDeposits();
   parallelJobs();
   payChanges();
   timeAndCostChecks();

@@ -75,6 +75,11 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       exactQuote:true,evidenceMaxLength:500,fillMissingChannelOnly:true,maxRows:100,
     }});
     const contracts = {};
+    if(external) Object.assign(contracts,{rideSegments:{
+      mutation:'workIncome/create', fields:'date platform [vehicleId] segment:{start,end,amountCents,minutes?,replaceId?,previous?}',
+      readback:'workIncome.rideSegments and workDaySummary.timeReview. One daily income per vehicle and platform. Clock windows need confirmation on overlap.',
+      correct:'Supply replaceId and previous from query, new start/end and amountCents. Do not submit the total twice.'
+    }})
     if(external)Object.assign(contracts,{cardOffers:{
       version:1,format:'housekeeper.card-offers',mutation:'flowNodes/importCardOffers',
       writes:'preview+commit',undo:'undo-preview+undo-commit',maxOffers:500,
@@ -83,11 +88,11 @@ export async function executeAssistantCommand(userId: string, command: Assistant
     }});
     if(external)Object.assign(contracts,{payroll:{
       version:2,owner:'profile',writes:'preview+commit',undo:'undo-preview+undo-commit',
-      create:'Omit id. Start a separate named job by effectiveDate. Only set replaces to a specific version id for an explicit job change. salary requires cycle, salaryCents and basis (annual|monthly). hourly requires rateCents, with optional cycle, normalMinutes, overtimeMultiplier and schedule {start,end,breakMinutes}. When changing hourly pay, omitted terms carry over unless resetTerms:true. Unspecified hourly/business cycle groups by month only. Use workIncome for driver reports.',
+      create:'Omit id. Start a separate named job by effectiveDate. Only set replaces to a specific version id for an explicit job change. salary requires cycle, salaryCents and basis (annual|monthly). New hourly jobs require rateCents. Optional cycle, normalMinutes, overtimeMultiplier, overtimeMode (shift|daily|weekly|manual) and schedule {start,end,breakMinutes}. New normalMinutes default to daily, legacy jobs keep shift mode. Weekly needs weeklyMinutes plus weekStart (0 Sun through 6 Sat). When changing hourly pay, omitted terms carry over unless resetTerms:true. Unspecified hourly/business cycle groups by month only. Use workIncome for driver reports.',
       cycles:['weekly','biweekly','semimonthly','monthly'],
-      shift:'Use the active hourly job id on the shift start date. Provide HH:mm start/end, confirmed useSchedule:true, regularHours excluding overtime, or netHours including overtime. overtimeHours and overtimeMultiplier are per shift. For correction supply shiftId + expectedRevision from payrollShifts.',
+      shift:'Use the active hourly job id on the shift start date. Provide HH:mm start/end, confirmed useSchedule:true, regularHours excluding overtime, or netHours including overtime. overtimeHours and overtimeMultiplier are per shift. For correction supply shiftId + expectedRevision from payrollShifts. To clear a manual override, set autoOvertime:true instead of overtimeHours. Read recalculated shifts in the preview.',
       business:'Use the business version id, date and grossCents. Optional costCents and note. Unknown cost leaves net unknown. Patch the original entry with entryId and expectedRevision from businessEntries.',
-      link:'Set id to the payroll version id, date inside its pay period and transactionId to an existing income. Verify expectedAmountCents first. No income is created.',
+      link:'Set id to the payroll version id, date inside its pay period and transactionId to an existing income. Verify expectedAmountCents first. To split a single confirmed payment, pass splits:[{versionId,date,amountCents},...] summing to the verified total. The first item must match id and date. No income is created.',
       readback:['payroll','payrollShifts','payrollPeriods','businessEntries','workDaySummary']
     }});
     for (const id of availableExtensions(user)) {

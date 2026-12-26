@@ -30,6 +30,14 @@ export function shiftTimeReview(state: WorkState, date: string, platformMinutes 
   for (const report of reports) {
     if (report.isRestDay || Math.abs(payrollOrdinal(report.date) - day) > 1) continue
     const id = 'workIncome:' + report.id
+    if (report.rideSegments?.length) {
+      for (const segment of report.rideSegments) {
+        const [start,end]=shiftInterval(report.date,segment.start,segment.end)
+        windows.push({id:id+':'+segment.id,date:report.date,jobId:'platform:'+report.platform,
+          name:workPlatformLabel(report.platform),start,end,hasBreak:end-start!==segment.minutes,isPlatform:true})
+      }
+      continue
+    }
     const { departureTime, arrivalTime } = report
     if (!clock.test(departureTime) || !clock.test(arrivalTime) || departureTime === arrivalTime) {
       unplaced.push({ id, date: report.date })

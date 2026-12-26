@@ -1,3 +1,6 @@
+import { initialWork, shiftInterval } from './workIncome'
+import { rideDraft } from './ub-ledger/rideSegments'
+import { shiftTimeReview } from './workIntervals'
 import { isWorkPlatform } from "./ub-ledger/types";
 import { assertCardNamePrivate } from './cardDisplayName';
 import {canonicalCardType} from './cardFlowModel';
@@ -135,7 +138,7 @@ const schemas: Record<string, {fields: Record<string, Validator>; required: stri
   budgets: {fields: {category: name, amount: money, projectId: text, startMonth: v => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)}, required: ['category', 'amount'], defaults: {period: 'monthly'}},
   goals: {fields: {name, targetAmount: money, currentAmount: money, targetDate: optionalDate, emoji: text}, required: ['name', 'targetAmount'], defaults: {currentAmount: 0}},
   debts: {fields: {name, balance: money, rate: positive, minPayment: money, dueDay: v => integer(v) && v >= 1 && v <= 31}, required: ['name', 'balance']},
-  workIncome: {fields: {date, vehicleId: v => integer(v) && v > 0, platform: isWorkPlatform, totalIncome: money, weeklyDriverBalance:money, weeklyCumulative:money, cashTipIncome: money, tipIncome: money, bonusIncome: money, tripCount: cents, points: cents, isRestDay: bool, drivingMiles: positive, emptyMiles: positive, personalMiles: positive, departureTime: text, arrivalTime: text, workTime: text, workTimeManuallyAdjusted: bool, notes: text}, required: ['date']},
+  workIncome: {fields: {date, segment:object, vehicleId: v => integer(v) && v > 0, platform: isWorkPlatform, totalIncome: money, weeklyDriverBalance:money, weeklyCumulative:money, cashTipIncome: money, tipIncome: money, bonusIncome: money, tripCount: cents, points: cents, isRestDay: bool, drivingMiles: positive, emptyMiles: positive, personalMiles: positive, departureTime: text, arrivalTime: text, workTime: text, workTimeManuallyAdjusted: bool, notes: text}, required: ['date']},
   vehicles:{fields:{model:name,purchaseDate:optionalDate,purchasePrice:money,purchaseOdometer:positive,initialOdometer:positive,preRecoveredAmount:money,notes:text},required:['model']},
   weeklyCardIncome:{fields:{date,platform:isWorkPlatform,amount:v=>money(v)&&v>0,accountId:name},required:['date','platform','amount']},
   rewardOffers: {fields: {
@@ -183,13 +186,14 @@ import {applyPayroll,validatePayrollOp} from './assistantPayroll'
 function writeSchema(module:string,action:string) {
   if(module==='payroll') {
     if(action==='create')return {fields:{kind:oneOf('salary','hourly','driver','business'),effectiveDate:date,name,replaces:name,
+      overtimeMode:oneOf('shift','daily','weekly','manual'),weeklyMinutes:integer,weekStart:integer,
       normalMinutes:integer,overtimeMultiplier:positive,resetTerms:oneOf(true),schedule:v=>!!v&&typeof v==='object'&&!Array.isArray(v),
       cycle:oneOf('weekly','biweekly','semimonthly','monthly'),salaryCents:cents,basis:oneOf('annual','monthly'),rateCents:cents},
       required:['kind','effectiveDate']};
     if(action==='shift')return {fields:{date,start:clock,end:clock,breakMinutes:integer,regularHours:positive,netHours:positive,
-      overtimeHours:positive,overtimeMultiplier:positive,shiftId:name,expectedRevision:integer,useSchedule:oneOf(true)},required:['date']};
+      autoOvertime:oneOf(true),overtimeHours:positive,overtimeMultiplier:positive,shiftId:name,expectedRevision:integer,useSchedule:oneOf(true)},required:['date']};
     if(action==='business')return {fields:{date,grossCents:cents,costCents:cents,note:name,entryId:name,expectedRevision:integer},required:['date']};
-    if(action==='link')return {fields:{date,transactionId:linkFields.transactionId,expectedAmountCents:cents},required:['date','transactionId','expectedAmountCents']};
+    if(action==='link')return {fields:{date,transactionId:linkFields.transactionId,expectedAmountCents:cents,splits:Array.isArray},required:['date','transactionId','expectedAmountCents']};
     return;
   }
   if(module==='taxAnnual')return action==='create'?taxAnnualSchema:undefined;
@@ -625,7 +629,10 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
     if(op.module==='payroll'){
       const entryId='assistant:'+batchDigest+':'+(index+1);
       const {before,after}=applyPayroll(s.user,s.collections.transactions as Transaction[],
-        {id:op.action==='create'?entryId:id,action:op.action,data:op.data},entryId);
+        {id:op.action==='create'?entryId:id,action:op.action,data:op.data},entryId,
+        s.collections.ubLedger.find(r=>r.userId===s.user.id) as ReturnType<typeof emptyUBState>|undefined);
+      if(after.recalculated?.length)
+        warnings.push('本次报工会重新计算其他待收班次的加班金额，请核对预览 recalculated 中的原值和新值。');
       if(after.timeReview?.overlaps?.some((span:{firstShiftId:string;secondShiftId:string})=>span.firstShiftId===after.id||span.secondShiftId===after.id))
         warnings.push('不同岗位的班次时间有交叉。请核对时段，工资分开保留，不能把两份工时相加当成实际经过时间。');
       operations.push({module:op.module,action:op.action,id:after.id,label:moduleLabel(op.module),before,after});
@@ -819,16 +826,35 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
         operations.push({module:op.module,action:op.action,id,label:`工作收入入卡 · ${entry.date} · $${entry.amount}`,before:existing?clone(existing):undefined,after:{...entry,id}});
         workChanged=true;continue;
       }
-      const old=op.action!=='create'?state.daily.find(r=>String(r.id)===id):undefined;
+      let old=op.action!=='create'?state.daily.find(r=>String(r.id)===id):undefined;
+      const segment=op.data.segment;
+      if(segment) {
+        if(op.action!=='create'||op.id!==undefined||!isWorkPlatform(op.data.platform)||op.data.date>localDateKey())
+          throw Error('分段请按平台、工作日期和实际时段登记。')
+        const matches=engine.state.daily.filter(r=>r.platform===op.data.platform&&r.date===op.data.date&&
+          (op.data.vehicleId===undefined||r.vehicleId===op.data.vehicleId))
+        if(matches.length>1)throw Error('多个车辆日报，请确认车辆 / Specify vehicleId')
+        old=matches[0]
+      }
       if(op.action!=='create'&&!old) throw new Error('工作收入每日记录不存在。');
-      const patch=op.action==='append'?{cashTipIncome:Math.round(((old.cashTipIncome||0)+op.data.cashTipIncome)*100)/100}:op.data;
+      const patch=segment?rideDraft(segment,'ride:'+batchDigest+':'+index,op.data,old):op.action==='append'?{cashTipIncome:Math.round(((old.cashTipIncome||0)+op.data.cashTipIncome)*100)/100}:op.data;
       const draft=prepareAssistantWorkDraft(patch,old,state);
       const result=engine.saveDaily(draft);engine.state.revision++;validateUBState(engine.state);
       if(old) protectWorkExpenseMove(s.user,s.collections.transactions as Transaction[],old,result.record,s.collections.financeRecurring as FinanceRecurring[]);
-      if(!old) {
-        const components=[platformIncomeOf(result.record),result.record.cashTipIncome||0].filter(amount=>amount>0);
+      if(!old||segment||old.date!==result.record.date||old.totalIncome!==result.record.totalIncome||old.cashTipIncome!==result.record.cashTipIncome) {
+        const components=[platformIncomeOf(result.record),result.record.cashTipIncome||0,
+          result.record.totalIncome,segment?segment.amountCents/100:0].filter(amount=>amount>0);
         const converted=new Set(components.map(amount=>Math.round(amount*uberRate(s.user)*100)/100));
-        if(s.collections.transactions.some(t=>t.userId===s.user.id&&t.type==='income'&&t.date.slice(0,10)===draft.date&&converted.has(t.amount)&&!(t.sourceType==='uber_daily'&&isWorkPlatform(t.platform)&&t.platform!==draft.platform))) throw new Error('该日期存在同额财务收入，请先核对，避免重复录入。');
+        const own=String(result.record.id)
+        const sameAmount=s.collections.transactions.some(t=>
+          t.userId===s.user.id&&t.type==='income'&&t.date.slice(0,10)===result.record.date&&converted.has(t.amount)&&
+          !(t.sourceType==='uber_daily'&&(t.sourceId===own||t.sourceId===own+':cash'||
+            isWorkPlatform(t.platform)&&t.platform!==result.record.platform)))
+        if(sameAmount){
+          const warning='该日期存在同额财务收入，请先核对，避免重复录入。'
+          if(!old)throw new Error(warning)
+          warnings.push(warning)
+        }
       }
       const cumulativeChange=state.daily.find(r=>r.id!==result.record.id&&engine.state.daily.find(next=>next.id===r.id)?.totalIncome!==r.totalIncome);
       if(cumulativeChange) throw new Error(`此操作会联动改变 ${cumulativeChange.date} 的周累计收入差额，请在工作收入页面核对后修改。`);
@@ -839,7 +865,29 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
       // Make the generated finance income visible to later operations in this
       // same batch; otherwise operation ordering could double-count earnings.
       s.collections.transactions=syncUberIncome(engine.state,alignDailyExpenses(s.collections.transactions as Transaction[],s.user.id,engine.state.daily),s.user);
-      operations.push({module:op.module,action:op.action,id:String(result.record.id),label:`工作收入 · ${result.record.date} · $${result.record.totalIncome}`,before:old?clone(old):undefined,after:clone(result.record)});
+      const report=result.record, marker='workIncome:'+report.id
+      const timeReview=shiftTimeReview(s.user.workIncome||initialWork(),report.date,
+        engine.state.daily.filter(r=>r.date===report.date).reduce((sum,r)=>sum+r.workMinutes,0),engine.state.daily)
+      if(!report.isRestDay && (segment||!old||report.date!==old.date||report.platform!==old.platform||
+          report.departureTime!==old.departureTime||report.arrivalTime!==old.arrivalTime)){
+        // Cross-midnight protection applies in either insertion order, including ordinary daily reports.
+        for(const other of engine.state.daily) {
+          if(other.platform!==report.platform||other.id===report.id||other.isRestDay)continue
+          for(const w of other.rideSegments||[{start:other.departureTime,end:other.arrivalTime}]){
+            if(!w.start||!w.end||w.start===w.end)continue
+            const [x,y]=shiftInterval(other.date,w.start,w.end)
+            for(const part of report.rideSegments||[{start:report.departureTime,end:report.arrivalTime}]){
+              if(!part.start||!part.end||part.start===part.end)continue
+              const [a,b]=shiftInterval(report.date,part.start,part.end)
+              if(x<b&&a<y)throw Error('平台时段与已有日报重叠，请核对日期和原记录。')
+            }
+          }
+        }
+      }
+      const refers=(s:string)=>s===marker||s.startsWith(marker+':')
+      if(timeReview.overlaps.some(pair=>refers(pair.firstShiftId)||refers(pair.secondShiftId)))
+        warnings.push('平台在线时段与其他工作有交叉。请核对后提交，收入分别保留。')
+      operations.push({module:op.module,action:op.action,id:String(report.id),label:`工作收入 · ${report.date} · $${report.totalIncome}`,before:old?clone(old):undefined,after:{...clone(report),timeReview}});
       warnings.push(...result.warnings);workChanged=true;continue;
     }
     const rows=rowsFor(s,op.module),old=rows.find(r=>String(r.id)===id);

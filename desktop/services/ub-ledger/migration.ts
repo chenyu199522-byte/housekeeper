@@ -10,6 +10,7 @@ import {
   requireDate,
   type UBState,
 } from "./state";
+import {checkRideSegments} from './rideSegments'
 import { normalizeDailyRecord } from "./normalization";
 import { roundMiles, validateNonNegative } from "./calculations";
 import type { DailyRecord, EntityTable } from "./types";
@@ -61,6 +62,7 @@ export function validateUBState(state: UBState): void {
   const dates = new Set<string>();
   for (const row of state.daily) {
     requireDate(row.date);
+    checkRideSegments(row);
     if (row.weeklyCumulative !== undefined && (typeof row.weeklyCumulative !== 'number' || !Number.isFinite(row.weeklyCumulative) || row.weeklyCumulative < 0 || Math.abs(row.weeklyCumulative*100-Math.round(row.weeklyCumulative*100))>1e-7))
       throw new Error('每周累计收入无效');
     if (row.weeklyDriverBalance !== undefined) {

@@ -4,9 +4,9 @@
 
 Alerts and the large-expense filter are off by default. A registered local account must already be signed in. Commands never log in for you or send notifications. Keep the output private. It can contain event names, merchant names and amounts.
 
-建议只让一台设备（例如 Dot）负责通知。提醒配置、待发状态和回执均保存在本机，其他设备独立启用会分别通知。前台扫描遇到退出登录、资料变化或数据库错误会停止。重新启动前先检查当前资料和接收端的送达记录。
+可以按 CONTINUITY.md 在各端单独开启主设备通知。默认本机模式建议只让一台设备（例如 Dot）负责通知。默认仅在本机保留提醒配置、待发状态和回执。选择主设备通知后会交换加密的回执及稍后提醒状态，其他设备独立启用会分别通知。前台扫描遇到退出登录、资料变化或数据库错误会停止。重新启动前先检查当前资料和接收端的送达记录。
 
-Use one delivery worker on one device. Alert preferences and receipts are local. Two independent devices can send separate notices for the same event.
+Use one delivery worker on one device. By default, alert preferences and receipts are local. For optional encrypted receipt handoff between paired devices, see [Continuity](CONTINUITY.md). Two independent devices can send separate notices for the same event.
 
 ## 使用 · Usage
 
@@ -57,9 +57,11 @@ Copy both values from the same `due.items[]` or `watch` item. Run the first comm
 '{"id":"REPLACE_ID","notifyAt":"REPLACE_UTC_TIMESTAMP","minutes":60}' | node luna.cjs alerts snooze --user $uid
 ```
 
-待发不代表送达。单次前台轮询按 `id` 和 `notifyAt` 去重。跨进程重试请沿用该组合作为幂等标记。错过运行时最多补发近 7 天的有效提醒。推迟可设 1–10080 分钟，最晚至原日期后第 14 天，推迟到期后仍有 7 天补发窗口。建议回传 `notifyAt`，以拒绝推迟前的旧回执。回执只影响本机提醒，不会变更账本或把账单标为已还。
+待发不代表送达。单次前台轮询按 `id` 和 `notifyAt` 去重。跨设备发送时用 `deliveryToken` 作为接收端的幂等标记。错过运行时默认补查近 7 个当地日期，可在 configure 里设置 catchUpDays 为 0 至 31。推迟可设 1–10080 分钟，最晚至原日期后第 14 天，延后补查窗口同样使用 catchUpDays。建议回传 `notifyAt`，以拒绝推迟前的旧回执。回执默认只影响本机提醒，不会变更账本或把账单标为已还。
 
-Pending means awaiting delivery. A watch process suppresses repeated output for a continuously pending `id` and `notifyAt` pair. Use both as the delivery key across retries. Catch-up covers seven previous local dates. Snooze 1–10080 minutes up to 14 local dates after the original date, with another seven dates for catch-up after that snooze. Include `notifyAt` to reject stale receipts. Acknowledgment affects only this local queue. No ledger entries, statement payments or external messages are created.
+启用主设备通知后，换主前先等记录和加密回执都传完。新主设备需重新确认分工并在本机启用提醒。请核对时区和监测阈值。使用 `due` 或 `watch` 读取共享回执。`scan` 只预览本机候选。例如 catchUpDays 为 0，昨晚推迟到今天的提醒会等到指定时间再出现，其他昨天的提醒不会随之补发。
+
+Pending means awaiting delivery. A watch process suppresses repeated output for a continuously pending `id` and `notifyAt` pair. Use `deliveryToken` across devices. Catch-up defaults to seven previous local dates. Configure catchUpDays from 0 to 31. Snooze 1–10080 minutes up to 14 local dates after the original date. The same catch-up window applies after a snooze. Include `notifyAt` to reject stale receipts. By default, acknowledgment affects only this local queue. With delegated alerts, wait for replication before handoff. The new primary reads shared receipts in `due` and `watch`. The `scan` command stays local. No ledger entries, statement payments or external messages are created.
 
 Run `node alerts-acceptance.cjs` in the built distribution for an isolated CLI simulation. It creates and removes a temporary profile.
 

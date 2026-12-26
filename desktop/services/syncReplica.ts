@@ -5,6 +5,8 @@ import { workRows } from './workIncome';
 import { validateWorkOwners } from './workIncomeIntegrity';
 import { financeWrite } from './financeWriteQueue';
 import { getDefaultFinanceCategories } from './financeCategories';
+import { bankLedgerId } from './bankLedgerIndex';
+import { sourceKey } from './bankSourceAdapter';
 import { financeChanged } from './financeCatalog';
 import { flushPendingEdits } from './pendingEdits';
 import { storageGetRaw, storageSetBatch, flushStorage, storageGeneration } from './storage';
@@ -28,13 +30,66 @@ const fieldsList = ['financeModules.tax','financeModules.points','financeModules
   'uberProjectId','uberExchangeRate','reminderBoard.countdownCategories','currency'] as const;
 const invalid='同步记录不完整或不安全 / Invalid sync record';
 function check(value:unknown,msg=invalid):asserts value { if (!value) throw Error(msg); }
-function remap(value:any,from:string,to:string):any {
-  if (Array.isArray(value)) return value.map(v=>remap(v,from,to));
+const bankConflict='银行导入编号或回执存在冲突，请核对原始记录 / Incompatible bank identity or receipt. Sync paused.';
+const digest=/^[0-9a-f]{64}$/;
+// A paired profile has a different local UUID on every device. Use the same
+// owner alias as userId, but only for verified, newly created bank feed rows.
+// Existing and manually linked ledger IDs are never inferred from an amount.
+function bankIds(bank:Row|undefined,from:string,to:string) {
+  const ids=new Map<string,string>();
+  for(const job of bank?.controlJobs??[]) {
+    if(!job.id?.startsWith('luna-bank-')||job.result?.portableSources===undefined)continue;
+    const {portableSources,request,baseRevision}=job.result;
+    check(Array.isArray(portableSources)&&digest.test(request)&&digest.test(baseRevision)&&digest.test(job.digest),bankConflict);
+    for(const key of portableSources){
+      check(typeof key==='string',bankConflict);
+      let source;
+      try{source=JSON.parse(key);}catch{throw Error(bankConflict);}
+      const before=bankLedgerId(from,key);
+      check(Array.isArray(source)&&typeof source[1]==='string'&&source[1]&&typeof source[2]==='string'&&source[2]&&
+        key===sourceKey(source[1],source[2])&&!ids.has(before),bankConflict);
+      ids.set(before,bankLedgerId(to,key));
+    }
+  }
+  return ids;
+}
+// File hashes already bind the complete export, the source and local account.
+// A local preview revision, approval proof and timestamp are device-specific.
+// Keep them on their issuing device. Only a zero-write replay marker travels.
+function bankReceipts(bank:Row,receiving=false,local?:Row) {
+  if(!bank.controlJobs)return bank;
+  const previous=new Map<string,Row>((local?.controlJobs??[]).map((job:Row)=>[job.id,job]));
+  const seen=new Set<string>();
+  const controlJobs=bank.controlJobs.map((job:Row)=>{
+    if(!/^luna-bank-[a-f0-9]{64}$/.test(job.id)||job.id!=='luna-bank-'+job.result?.request)return job;
+    const {request,portableSources}=job.result;
+    check(!seen.has(job.id)&&Array.isArray(portableSources)&&Object.keys(job.result).length===3&&
+      Object.keys(job).length===4&&typeof job.at==='string',bankConflict);
+    seen.add(job.id);
+    const epoch='1970-01-01T00:00:00.000Z';
+    if(receiving){
+      check(job.digest===request&&job.result.baseRevision===request&&job.at===epoch,bankConflict);
+      const prior=previous.get(job.id);
+      if(prior){
+        check(prior.result?.request===request&&
+          JSON.stringify(prior.result.portableSources)===JSON.stringify(portableSources),bankConflict);
+        return prior;
+      }
+      return job;
+    }
+    return {id:job.id,digest:request,at:epoch,result:{request,baseRevision:request,portableSources}};
+  });
+  return {...bank,controlJobs};
+}
+function remap(value:any,from:string,to:string,ids?:Map<string,string>):any {
+  if (Array.isArray(value)) return value.map(v=>remap(v,from,to,ids));
   if (value===null || typeof value!=='object') return value;
   return Object.fromEntries(Object.entries(value).map(([k,v])=>{
     check(!/^(?:__proto__|constructor|prototype|password|passcodeHash|apiKey|accessToken|refreshToken|clientSecret|authRecoveryHash)$/i.test(k));
     if (k==='userId') { check(v===from); return [k,to]; }
-    return [k,remap(v,from,to)];
+    if (typeof v==='string'&&ids?.has(v)&&(/transactionId$/i.test(k)||
+      (k==='id'&&(value.sourceType==='statement_import'||value.module==='transactions'))))return [k,ids.get(v)];
+    return [k,remap(v,from,to,k==='raw'?undefined:ids)];
   }));
 }
 function read(user:Row,name:string) {return name.split('.').reduce((v,k)=>v?.[k],user);}
@@ -43,8 +98,9 @@ function assign(user:Row,name:string,value:any) {
   const row=sub?(user[key]??={}):user;
   if (value===null) delete row[sub||key]; else row[sub||key]=value;
 }
-function recordKey(name:string,r:Row) {
-  const id=perOwner.has(name)?'@':name==='assistantEntries'?r.batchId:r.id;
+function recordKey(name:string,r:Row,ids?:Map<string,string>) {
+  const id=perOwner.has(name)?'@':name==='assistantEntries'?r.batchId:
+    name==='transactions'?ids?.get(r.id)??r.id:r.id;
   check(typeof id==='string'&&id.trim().length>0);
   return encodeURIComponent(id);
 }
@@ -75,6 +131,36 @@ function portable(name:string,row:Row,permission:Permission) {
       targets:included.map(({module,action,id})=>({module,action,id})),afterRevision:''};
   }
   return JSON.parse(JSON.stringify({batchId,digest,createdAt,applied,undoneAt,targets,moneyDelta,afterRevision:''}));
+}
+function verifyBankIds(rows:Row[],bank:Row|undefined,userId:string) {
+  const ids=bankIds(bank,userId,owner);
+  const records=new Map<string,Row>();
+  for(const record of bank?.records??[]){
+    if(!ids.has(record.transactionId))continue;
+    const tx=record.applied;
+    check(record.key===record.source?.key&&record.key===sourceKey(record.source.accountId,record.source.id)&&
+      record.transactionId===bankLedgerId(userId,record.key)&&!records.has(record.transactionId)&&
+      tx?.id===record.transactionId&&tx.userId===userId&&tx.sourceType==='statement_import'&&
+      tx.sourceId===record.key,bankConflict);
+    records.set(tx.id,record);
+  }
+  check(records.size===ids.size,bankConflict);
+  for(const row of rows){
+    if(!ids.has(row.id)){
+      // Do not migrate foreign profile IDs or silently accept unmarked aliases.
+      check(!row.id?.startsWith('bank-feed:@paired:')&&
+        !(row.sourceType==='statement_import'&&row.id?.startsWith('bank-feed:')&&
+          (ids.size||row.id!==bankLedgerId(userId,row.sourceId))),bankConflict);
+      continue;
+    }
+    const record=records.get(row.id);
+    check(record&&row.sourceType==='statement_import'&&row.sourceId===record.key&&
+      row.statementLines?.length===1&&row.statementLines[0].key===record.key&&
+      row.assetAccountId===record.applied.assetAccountId&&row.amount===record.applied.amount&&
+      row.type===record.applied.type,bankConflict);
+    records.delete(row.id);
+  }
+  check(!records.size,bankConflict);
 }
 function verifyLedger(rows:Row[],transfers:Row[]) {
   const keys=new Set<string>();
@@ -109,14 +195,15 @@ function load(userId:string,permission:Permission) {
   get('chronos_current_user');
   const collections:Record<string,Row[]>={};
   const records:RecordPair[]=[];
+  const outbound=scope==='journal'?undefined:bankIds(user.bankImport,userId,owner);
   function add(key:string,v:any) {
-    if(v!=null)records.push([key,remap(v,userId,owner)]);
+    if(v!=null)records.push([key,remap(v,userId,owner,outbound)]);
   }
   for (const name of allowed) {
     const rows:Row[]=get(COLLECTION_KEYS[name]);
     assertCollection(name,rows);
     collections[name]=rows;
-    for(const row of rows)if(row.userId===userId)add('c/'+name+'/'+recordKey(name,row),row);
+    for(const row of rows)if(row.userId===userId)add('c/'+name+'/'+recordKey(name,row,outbound),row);
   }
   for(const name of byId) {
     const rows=read(user,name)??[];
@@ -128,7 +215,7 @@ function load(userId:string,permission:Permission) {
     if(name==='currency')v??='USD';
     if(name==='bankImport' && v) {
       const {enabled,autoDiscover,...data}=v;
-      v=data;
+      v=bankReceipts(data);
     }
     add('p/'+name,v);
   }
@@ -140,7 +227,9 @@ function load(userId:string,permission:Permission) {
       workRows(user.workIncome);
       validateWorkOwners([user as User],collections.transactions as Transaction[]);
     }
-    verifyLedger(collections.transactions.filter(t=>t.userId===userId),user.financeAccountTransfers??[]);
+    const owned=collections.transactions.filter(t=>t.userId===userId);
+    verifyLedger(owned,user.financeAccountTransfers??[]);
+    verifyBankIds(owned,user.bankImport,userId);
   }
   validate();
   function unchanged(){
@@ -151,14 +240,17 @@ function load(userId:string,permission:Permission) {
   function merge(changes:RecordPair[]) {
     const pending=new Map(changes);
     check(pending.size===changes.length);
+    const source=pending.has('p/bankImport')?pending.get('p/bankImport'):user.bankImport;
+    const inbound=scope==='journal'?undefined:bankIds(source,owner,userId);
     const writes:[string,string][]=[];
     let changed=false;
     for(const name of fields) {
       const key='p/'+name;
       if(!pending.has(key))continue;
       check(name!=='currency','请先核对两端币种 / Currency mismatch');
-      let value=remap(pending.get(key),owner,userId);
+      let value=remap(pending.get(key),owner,userId,inbound);
       if(name==='bankImport' && value) {
+        value=bankReceipts(value,true,user.bankImport);
         value.enabled=user.bankImport?.enabled===true;
         value.autoDiscover=user.bankImport?.autoDiscover===true;
       }
@@ -172,10 +264,10 @@ function load(userId:string,permission:Permission) {
       if(!items.length)return;
       const edited=new Map<string,Row|null>();
       for(const [key,remote] of items) {
-        const row=remap(remote,owner,userId);
+        const row=remap(remote,owner,userId,inbound);
         if(row!==null){
           check(row && typeof row==='object' && !Array.isArray(row)&&(!collection||row.userId===userId));
-          check(prefix+recordKey(name,row)===key);
+          check(prefix+recordKey(name,remote)===key);
           if(name==='financeCategoryDefinitions' && row.system && row.name===undefined){
             row.name=getDefaultFinanceCategories(user.language||'zh').find(c=>c.id===row.id)?.label;
             check(row.name);
@@ -188,7 +280,7 @@ function load(userId:string,permission:Permission) {
       const merged:Row[]=[];
       for(const row of rows){
         if(collection&&row.userId!==userId){merged.push(row);continue;}
-        const key=prefix+recordKey(name,row);
+        const key=prefix+recordKey(name,row,outbound);
         if(name==='assistantEntries' && edited.has(key) && !portable(name,row,permission))
           throw Error('本机已有其他范围的同名批次 / An unrelated local batch already uses this ID');
         const replacement=edited.has(key)?edited.get(key):row;

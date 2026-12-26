@@ -1,3 +1,4 @@
+import { checkRideSegments } from './rideSegments'
 import { isWorkPlatform } from "./types";
 // Business rules ported from UBER @ 91875f48. No I/O or persistent summaries here.
 import {weeklyIncomeDraft, recalculateWeeklyIncome, validateWeeklyCardIncome} from './weeklyIncome';
@@ -220,6 +221,12 @@ export class LedgerEngine {
     const existing = this.state.daily.find((r) => r.id === draft.id);
     if (draft.id && !existing) throw new Error("要编辑的每日记录不存在");
     const candidate = this.makeRecord(draft, true);
+    if (draft.rideSegments || existing?.rideSegments) {
+      if (existing && (existing.platform!==candidate.platform || existing.date!==candidate.date || existing.vehicleId!==candidate.vehicleId))
+        throw Error('请先核对分段记录的日期、平台和车辆')
+      candidate.rideSegments = clone((draft.rideSegments || existing?.rideSegments)!)
+      checkRideSegments(candidate)
+    }
     if (
       this.state.daily.some(
         (r) =>

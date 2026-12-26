@@ -189,7 +189,23 @@ function duplicateCharges(heads,history,origins){
 // Work is still one validated profile field. Two devices can independently
 // create distinct jobs or report shifts against confirmed jobs. Reconstruct the
 // snapshot from the actual parent packets, never from timestamps or names.
-// Only aggregate wholly disjoint jobs. Ambiguity leaves the normal conflict.
+// Merge only independent jobs or distinct pay days of the same hourly job.
+// Weekly overtime links all days in that job's pay week, even across a raise.
+function payKeys(term,date,terms){
+  if(term.kind!=='hourly')return ['job:'+term.jobId]
+  const time=Date.parse(date+'T00:00Z')
+  if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==date)return []
+  const track=term.trackId||term.jobId
+  const period=new Set(['day:'+canonical([track,date])])
+  for(const other of terms){
+    if((other.trackId||other.jobId)!==track||other.overtimeMode!=='weekly')continue
+    const start=other.weekStart
+    if(!Number.isInteger(start)||start<0||start>6)return []
+    const from=time-((new Date(time).getUTCDay()+7-start)%7)*DAY
+    period.add('week:'+canonical([track,from]))
+  }
+  return [...period]
+}
 function parallelWork(heads,archive){
   let versions=[...heads.values()],base,emptyRoot=false
   const layers=[],visited=new Set()
@@ -251,19 +267,22 @@ function parallelWork(heads,archive){
         names.add(nameKey(job.name))
         identities.add(job.id)
         identities.add(term.id)
-        owned.add(job.id)
+        owned.add('job:'+job.id)
         added.set(job.id,{job,term})
       }
-      const jobs=new Map(terms.filter(v=>['hourly','business'].includes(v.kind)).map(v=>[v.jobId,v.kind]))
+      const jobs=new Map(terms.filter(v=>['hourly','business'].includes(v.kind)).map(v=>[v.jobId,v]))
       for(const row of incoming){
         if(!row||typeof row.id!=='string'||!row.id||seen.has(row.id))return
         seen.add(row.id)
         const old=original.get(row.id)
         if(old&&canonical(old)===canonical(row))continue
-        if(!jobs.has(row.jobId)||touched.has(row.jobId)||locked.has(row.id)||(!old&&rows.has(row.id))||
+        const term=jobs.get(row.jobId)
+        if(!term||locked.has(row.id)||(!old&&rows.has(row.id))||
            (old&&(old.jobId!==row.jobId||old.date!==row.date||old.values?.paid!=='待收款'))||
            !row.values||row.values.paid!=='待收款')return
-        if(jobs.get(row.jobId)==='hourly'&&row.values.netMinutes===undefined){
+        const keys=payKeys(term,row.date,terms)
+        if(!keys.length||keys.some(key=>touched.has(key)))return
+        if(term.kind==='hourly'&&row.values.netMinutes===undefined){
           const {start,end}=row.values
           if(![start,end].every(s=>typeof s==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s)))return
           const from=Date.parse(row.date+'T'+start+':00Z')
@@ -271,7 +290,7 @@ function parallelWork(heads,archive){
           if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return
           windows.push([from,to])
         }
-        owned.add(row.jobId)
+        for(const key of keys)owned.add(key)
         rows.set(row.id,row)
       }
       if(!owned.size||entries.some(row=>!seen.has(row.id)))return
@@ -290,8 +309,122 @@ function parallelWork(heads,archive){
   return base
 }
 
+// The user chooses a paired device, never a browser label or a client clock.
+// Small append-only encrypted records keep concurrent changes visible. Every
+// member holds the same pairing secret; this is a preference, not an ACL.
+async function readPriority(ctx,dir,key,request){
+  const files=(await fs.readdir(dir)).filter(n=>n.endsWith('.hkp'))
+  const records=new Map(),old=new Set(),devices=new Set([ctx.deviceId,...(ctx.devices||[])])
+  const missing='主设备设置尚未到齐，请核对同步目录 / Missing priority history. Check sync folder.'
+  for(const file of files){
+    const id=file.slice(0,-4)
+    requireThat(idOk(id),errorText)
+    const policy=unseal(key,ctx.spaceId+'/priority/'+id,await bytes(path.join(dir,file)))
+    requireThat(policy.v===1&&policy.id===id&&policy.scope===ctx.scope&&policy.accountId===ctx.accountId&&
+      idOk(policy.author)&&(policy.deviceId===null||idOk(policy.deviceId))&&Array.isArray(policy.parents)&&
+      policy.parents.every(p=>idOk(p)&&p!==id),errorText)
+    policy.parents.forEach(p=>old.add(p))
+    records.set(id,policy)
+    devices.add(policy.author)
+  }
+  for(const id of [...(ctx.priorityHistory||[]),...old])requireThat(records.has(id),missing)
+  const parents=[...records.keys()].filter(id=>!old.has(id)).sort()
+  requireThat(!records.size||parents.length,errorText)
+  const candidates=new Set(parents.map(id=>records.get(id).deviceId))
+  let deviceId=candidates.size===1?[...candidates][0]:null
+  if(deviceId)devices.add(deviceId)
+  let conflicts=candidates.size>1?candidates.size:0
+  let revision=hash(parents)
+  if(request){
+    const selected=request.deviceId==='self'?ctx.deviceId:request.deviceId==='off'?null:request.deviceId
+    requireThat(request.confirm===true&&(selected===null||(idOk(selected)&&devices.has(selected))),
+      '请确认选择配对设备，或在云端选择 self / Confirm a paired device ID, self or off.')
+    requireThat(!conflicts||request.revision===revision,
+      '多台设备同时修改了优先设置，请先查看 sync devices 和 revision / Check sync devices then supply --revision.')
+    if(request.revision!==undefined)requireThat(request.revision===revision,'主设备设置已变更 / Priority changed.')
+    if(conflicts||deviceId!==selected){
+      const id=token()
+      const policy={v:1,id,author:ctx.deviceId,deviceId:selected,scope:ctx.scope,accountId:ctx.accountId,parents}
+      await write(path.join(dir,id+'.hkp'),seal(key,ctx.spaceId+'/priority/'+id,policy),true)
+      records.set(id,policy)
+      deviceId=selected
+      conflicts=0
+      revision=hash([id])
+    }
+  }
+  return {devices:[...devices].sort(),priority:{deviceId,conflicts,revision},priorityHistory:[...records.keys()].sort()}
+}
+
+// Only display metadata of an existing record may follow a device silently.
+// A divergent text, payment, task completion, deletion, or ancestry always
+// needs a human decision. Reconciliation never derives from a device name.
+function displayChoice(key,versions,history,preferred){
+  if(!preferred||versions.size<2)return
+  const fields=key.startsWith('c/books/')?['currentPage','sortOrder']:
+    key.startsWith('c/todos/')?['color','x','y','rotation']:
+    key.startsWith('c/checklists/')?['color','updatedAt']:
+    key.startsWith('u/calendarCategories/')?['color','emoji']:null
+  if(!fields)return
+  let candidate,basis
+  const unique=new Set()
+  for(const [id,{value,parents,fp}] of versions){
+    if(!value||!value.id||!parents.length)return
+    const fixed=Object.fromEntries(Object.entries(value).filter(([k])=>!fields.includes(k)))
+    const anchor=canonical([[...parents].sort(),fixed])
+    if(basis!==undefined&&basis!==anchor)return
+    basis=anchor
+    unique.add(fp)
+    if(history.get(id).device===preferred){
+      if(candidate)return
+      candidate=value
+    }
+  }
+  return unique.size>1?candidate:undefined
+}
+
+const staleReview='核对后资料又有改动，请重新同步 / Conflict changed, sync again'
+function reviewId(ctx,previous){
+  return hash([ctx.spaceId,ctx.deviceId,previous.review,previous.options,previous.priorityRevision])
+}
+async function reviewRecords(ctx,previous,dir,secret,selectedKey){
+  requireThat(previous.review?.length&&previous.options,'请先同步并查看冲突 / Sync to obtain a current review.')
+  requireThat(previous.priorityRevision===ctx.priority.revision,staleReview)
+  const items=[]
+  for(const [key,versions] of previous.options){
+    if(selectedKey&&selectedKey!==key)continue
+    const choices=[]
+    for(const version of versions){
+      const option={...version,preferred:version.deviceId===ctx.priority.deviceId}
+      // Summary is private by default. Only reveal an exact record requested
+      // on the local machine, and only after checking its authenticated packet.
+      if(selectedKey){
+        const id=version.versionId
+        requireThat(idOk(id),errorText)
+        const packet=unseal(secret,ctx.spaceId+'/'+id,await bytes(path.join(dir,id+'.hks')))
+        const row=packet.changes?.find(([k])=>k===key)
+        requireThat(packet.id===id&&row&&packet.device===version.deviceId&&
+          fingerprint(key,row[2])===version.fingerprint,errorText)
+        validateScopedRecord(ctx.scope,key,row[2])
+        option.value=row[2]
+      }
+      choices.push(option)
+    }
+    items.push({key,choices})
+  }
+  requireThat(items.length,'未找到该冲突 / No such conflict.')
+  return {readOnly:true,reviewId:reviewId(ctx,previous),priority:ctx.priority,
+    count:previous.review.length,suspected:previous.suspected,items}
+}
+
 async function exchange(ctx,input,dir,secret,previous){
   const local=cleanRecords(input.records,ctx.scope)
+  // A local snapshot is frozen for this exchange. Hash once per key, not
+  // again for the publish, validation and delivery passes of a large ledger.
+  const memo=new Map()
+  const localHash=key=>{
+    if(!memo.has(key))memo.set(key,fingerprint(key,local.get(key)??null))
+    return memo.get(key)
+  }
   const known=new Set(previous.seen||[])
   const base=new Map(previous.base||[])
   for(const key of base.keys())validateScopedRecord(ctx.scope,key,null)
@@ -336,9 +469,26 @@ async function exchange(ctx,input,dir,secret,previous){
     for(const id of old)versions.delete(id)
     requireThat(versions.size>0,errorText)
   }
-  if(input.resolveLocal){
+  const decisions=new Map()
+  if(input.resolveLocal||input.resolution){
     requireThat(!previous.suspected,'疑似重复流水，请先核对并在原设备撤销或更正 / Review possible duplicates on the originating device first')
     requireThat(examined.size>0,'请先同步并检查冲突 / Review conflicts first')
+    if(input.resolution){
+      const {choices,reviewId:id}=input.resolution
+      requireThat(!input.resolveLocal&&input.resolution.confirm===true&&
+        previous.options&&previous.priorityRevision===ctx.priority.revision&&reviewId(ctx,previous)===id&&
+        history.size===known.size,staleReview)
+      requireThat(Array.isArray(choices)&&choices.length===examined.size,
+        '请逐项选择全部冲突记录 / Select one version for each conflict.')
+      const options=new Map(previous.options)
+      for(const choice of choices){
+        const k=choice?.key,version=choice?.versionId
+        requireThat(examined.has(k)&&idOk(version)&&!decisions.has(k)&&heads.get(k)?.has(version),staleReview)
+        requireThat(options.get(k)?.every(item=>heads.get(k).get(item.versionId)?.fp===item.fingerprint&&
+          history.get(item.versionId)?.device===item.deviceId),staleReview)
+        decisions.set(k,heads.get(k).get(version))
+      }
+    }
     for(const [key,choices] of heads) {
       if(!key.startsWith('u/assistantEntries/'))continue
       // Different rows may be produced by two incompatible uses of a batch ID.
@@ -346,49 +496,62 @@ async function exchange(ctx,input,dir,secret,previous){
       const active=[...choices.values()].map(c=>c.value).filter(r=>r&&!r.undoneAt)
       const plan=r=>r.digest?.startsWith('mixed:')?r.digest:canonical((r.targets||[]).map(t=>[t.module,t.action,t.id]))
       const targets=new Set(active.map(plan))
-      if(examined.has(key)&&active.length&&local.get(key)?.undoneAt)
-        requireThat(targets.has(plan(local.get(key))),'请从仍有效的原始批次确认 / Resolve from the device with the active batch')
+      const selected=decisions.has(key)?decisions.get(key).value:local.get(key)
+      if(examined.has(key)&&active.length&&(!selected||selected.undoneAt))
+        requireThat(selected&&targets.has(plan(selected)),'请从仍有效的原始批次确认 / Resolve from the device with the active batch')
       requireThat(targets.size<=1,'同一来源包含不同操作，请先在原设备撤销错误批次再同步 / Conflicting batch targets. Undo the wrong batch on its origin first.')
     }
     for(const [key,[sig,fp]] of examined)requireThat(heads.has(key)&&signature(heads.get(key))===sig&&
-      fingerprint(key,local.get(key)??null)===fp&&[...heads.get(key).values()].some(v=>v.fp===fp),'核对后资料又有改动，请重新同步 / Conflict changed, sync again')
+      localHash(key)===fp&&(decisions.has(key)||[...heads.get(key).values()].some(v=>v.fp===fp)),staleReview)
   }
   for(const key of new Set([...local.keys(),...base.keys(),...heads.keys()])){
     const prior=base.get(key)
-    const value=local.get(key)??null,fp=fingerprint(key,value)
+    const value=local.get(key)??null,fp=localHash(key)
     const versions=heads.get(key)||new Map()
     if(key==='p/currency')requireThat([...versions.values()].every(v=>v.fp===fp),'两端币种不同 / Currency mismatch')
-    const decide=input.resolveLocal&&examined.has(key)
+    const decide=(input.resolveLocal&&examined.has(key))||decisions.has(key)
     // Do not automatically re-publish a change already published before a crash.
     const same=[...versions].filter(([,v])=>v.fp===fp).map(([id])=>id)
     const changed=prior?prior.fp!==fp:value!==null
     if(decide||changed&&!same.length){
-      edits.push([key,decide?[...versions.keys()]:prior?.heads||[],value])
+      edits.push([key,decide?[...versions.keys()]:prior?.heads||[],decisions.has(key)?decisions.get(key).value:value])
     }else if(same.length)next.set(key,{heads:same,fp})
   }
-  if(edits.length){
+  async function publish(changes){
+    if(!changes.length)return
     const id=token()
     const meta={device:ctx.deviceId,observed:previous.accepted||[],requires:[...history.keys()].filter(x=>!required.has(x))}
     const version=ctx.protocol===1 ? {v:1} : {v:2,scope:ctx.scope}
-    await write(path.join(dir,id+'.hks'),seal(secret,ctx.spaceId+'/'+id,{...version,id,...meta,changes:edits}),true)
+    await write(path.join(dir,id+'.hks'),seal(secret,ctx.spaceId+'/'+id,{...version,id,...meta,changes}),true)
     for(const dep of meta.requires)required.add(dep)
     history.set(id,meta)
-    for(const [key,parents,value] of edits){
+    for(const [key,parents,value] of changes){
       origin(key,id,parents)
       const versions=heads.get(key)||new Map()
       for(const parent of parents)versions.delete(parent)
-      const fp=fingerprint(key,value)
+      const fp=value===(local.get(key)??null)?localHash(key):fingerprint(key,value)
       if(key==='p/workIncome')workArchive.set(id,{fp,value,parents})
       versions.set(id,{fp,value,parents})
       heads.set(key,versions)
-      next.set(key,{heads:[id],fp})
+      // A selected remote version is not a parent of unsent local edits
+      // until validation and the local transaction have both succeeded.
+      if(localHash(key)===fp)next.set(key,{heads:[id],fp})
     }
   }
-  const review=[],patch=[],accepted=new Map(next)
+  await publish(edits)
+  // Preserve both authored versions before recording an explicit descendant.
+  const chosenEdits=[]
+  if(ctx.priority.deviceId)for(const [key,versions] of heads){
+    const chosen=displayChoice(key,versions,history,ctx.priority.deviceId)
+    if(chosen)chosenEdits.push([key,[...versions.keys()],chosen])
+  }
+  await publish(chosenEdits)
+  const preferred=chosenEdits.map(([key])=>key)
+  const review=[],options=[],patch=[],accepted=new Map(next)
   const suspected=duplicateCharges(heads,history,origins)
   for(const [key,versions] of heads){
     const unique=new Set([...versions.values()].map(v=>v.fp))
-    const current=fingerprint(key,local.get(key)??null)
+    const current=localHash(key)
     if(unique.size>1&&key==='p/workIncome'){
       const joined=parallelWork(versions,workArchive)
       if(joined){
@@ -402,6 +565,9 @@ async function exchange(ctx,input,dir,secret,previous){
     }
     if(unique.size!==1||suspected.has(key)){
       review.push([key,[signature(versions),current]])
+      options.push([key,[...versions].map(([versionId,v])=>({versionId,
+        deviceId:history.get(versionId).device,fingerprint:v.fp,local:v.fp===current,
+        deleted:v.value===null}))])
       issues.push(key)
       continue
     }
@@ -410,9 +576,12 @@ async function exchange(ctx,input,dir,secret,previous){
     accepted.set(key,{heads:[...versions.keys()],fp:choice.fp})
   }
   // Do not apply a partial ledger or split a transaction from its related records.
-  const common={review,suspected:suspected.size,seen:[...history.keys()],accepted:previous.accepted||[]}
+  const common={review,options,priorityRevision:ctx.priority.revision,suspected:suspected.size,
+    seen:[...history.keys()],accepted:previous.accepted||[]}
   const frontier=issues.length?common.accepted:common.seen.filter(id=>!required.has(id))
-  return {conflicts:issues.length,suspected:suspected.size,details:issues,sent:edits.length,received:issues.length?0:patch.length,
+  const devices=[...new Set([...ctx.devices,...[...history.values()].map(x=>x.device)])].sort()
+  return {conflicts:issues.length,suspected:suspected.size,details:issues,devices,preferred,
+    sent:edits.length+chosenEdits.length,received:issues.length?0:patch.length,
     changes:issues.length?[]:patch,prepared:{...common,base:[...next]},final:{...common,accepted:frontier,base:[...(issues.length?next:accepted)]}}
 }
 
@@ -431,7 +600,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       if(needsScope())return {enabled:false,automatic:false,loggedIn:false,needsScope:true,
         account:state.account,accountId:state.accountId,folder:state.folder,deviceId:state.deviceId,spaceId:state.spaceId,
         canExportKey:!!(state.enabled&&state.secret),error:scopeError}
-      const {secret,wrapped,log,pending,reviewHash,...publicInfo}=state
+      const {secret,wrapped,log,pending,reviewHash,priorityHistory,...publicInfo}=state
       return {...publicInfo,scopeKeys:describeScope(state.scope),
         loggedIn:!!(state.enabled&&state.secret&&state.accountId),automatic:!!(state.automatic&&state.enabled),
         nextDue:state.automatic&&state.enabled?new Date(state.lastSuccess?Date.parse(state.lastSuccess)+DAY:clock()).toISOString():undefined}
@@ -510,6 +679,8 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       const rejoining=state?.spaceId===spaceId
       state={...(rejoining?state:{}),account,accountId,spaceId,scope,protocol,deviceId:rejoining?state.deviceId:token(),enabled:true,
         folder,automatic:p.automatic===true,secret,wrapped,error:undefined}
+      state.devices??=[state.deviceId]
+      state.priority??={deviceId:null,conflicts:0,revision:hash([])}
       await save()
       return {...status(),...(action==='create'?{key:keyString(seed)}:{})}
     }
@@ -533,14 +704,16 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
         state.lastSuccess=new Date(clock()).toISOString()
         state.conflicts=x.conflicts; state.sent=x.sent; state.received=x.received
         state.details=x.details
+        state.devices=x.devices||[state.deviceId]
+        state.preferred=x.preferred||[]
         state.error=x.suspected?'疑似重复流水，请在原设备核实、更正或撤销后重新同步 / Possible duplicate. Correct or undo at the source, then sync again.':undefined
       }else state.error=String(p.error).slice(0,200)
       delete state.pending
       await save()
       return status()
     }
-    requireThat(action==='exchange','Unknown sync request')
-    requireThat(p.scope===state.scope,scopeError)
+    requireThat(['exchange','devices','priority','review','luna-coordination'].includes(action),'Unknown sync request')
+    if(action==='exchange')requireThat(p.scope===state.scope,scopeError)
     try{
       const dir=remotePath(state.folder,state.spaceId)
       const realRoot=await fs.realpath(root)
@@ -551,7 +724,38 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       const manifest=unseal(key,state.spaceId,await bytes(path.join(dir,'pair')))
       requireThat(manifest.spaceId===state.spaceId&&manifest.accountId===state.accountId&&manifest.v===state.protocol&&
         (manifest.v===1 ? state.scope==='all'&&!manifest.scope : manifest.scope===state.scope),scopeError)
+      const policy=await readPriority(state,dir,key,action==='priority'?p:undefined)
+      Object.assign(state,policy)
+      // CLI-only callback cannot cross the desktop IPC bridge. Expose bounded
+      // encrypted messages, never pairing material or arbitrary file names.
+      if(action==='luna-coordination'){
+        requireThat(typeof p==='function'&&state.scope==='all'&&state.protocol===2,
+          '共享规则或委托提醒需要新版 all 空间，包含日记。未更改现有范围，请先确认隐私选择。 / Rules and delegated alerts need a current all space including journals. Scope unchanged.')
+        requireThat(state.priority?.deviceId&&!state.priority.conflicts,'请先选定唯一主设备 / Select one paired primary device')
+        const primary=state.priority.deviceId===state.deviceId
+        const message=async(topic,value)=>{
+          requireThat(/^(preferences|delivery-[a-f0-9]{64})$/.test(topic),errorText)
+          const name=sha(state.spaceId+'-'+topic)+'.hkc'
+          const file=path.join(dir,name),aad=state.spaceId+'/coordination/'+name
+          if(value!==undefined){
+            requireThat(primary&&Buffer.byteLength(JSON.stringify(value))<131072,errorText)
+            await write(file,seal(key,aad,value))
+          }
+          try{return unseal(key,aad,await bytes(file))}
+          catch(e){if(e.code==='ENOENT'&&value===undefined)return null;throw e}
+        }
+        return await p({primary,deviceId:state.deviceId,leader:state.priority.deviceId,
+          spaceId:state.spaceId,revision:state.priority.revision,message})
+      }
+      if(action==='devices'||action==='priority'){
+        if(action==='priority')await save()
+        return {deviceId:state.deviceId,devices:state.devices,priority:state.priority}
+      }
       const previous=decodeLog(state.log,key)
+      if(action==='review'){
+        requireThat(!state.pending,'同步尚未完成，请再次同步 / Sync again to finalize delivery first.')
+        return reviewRecords(state,previous,dir,key,p.key)
+      }
       // A crash after the local commit may leave only the final acknowledgement outstanding.
       if(state.pending){
         const pending=decodeLog(state.pending.log,key),actual=cleanRecords(p.records,state.scope)
@@ -566,7 +770,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       return {...counts,changes,token:id}
     }catch(e){
       state.error=e.code==='ENOENT'?'同步目录不可用 / Sync folder unavailable':e.message.slice(0,200)
-      await save()
+      if(action==='exchange'||action==='priority')await save()
       throw Error(state.error)
     }
   }

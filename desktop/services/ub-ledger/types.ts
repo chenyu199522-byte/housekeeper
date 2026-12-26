@@ -97,6 +97,7 @@ export interface AppSettings {
 }
 
 export interface DailyDraft {
+  rideSegments?: RideSegment[]
   /** Driver-app balance before adding the same week's recorded card earnings. */
   weeklyDriverBalance?: number | string
   /** Monday-based platform cumulative gross income; undefined means normal daily entry. */
@@ -147,7 +148,15 @@ export interface DailyDraft {
   notes: string
 }
 
+export interface RideSegment {
+  id: string
+  start: string
+  end: string
+  minutes: number
+  amountCents: number
+}
 export interface DailyRecord {
+  rideSegments?: RideSegment[]
   weeklyDriverBalance?: number
   weeklyCumulative?: number
   id: number

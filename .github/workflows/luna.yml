@@ -73,5 +73,9 @@ jobs:
           node "$RUNNER_TEMP/luna-package/cards-acceptance.cjs"
           node "$RUNNER_TEMP/luna-package/offer-acceptance.cjs"
           node "$RUNNER_TEMP/luna-package/bank-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/bank-file-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/continuity-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/handoff-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/clock-acceptance.cjs"
       - name: Verify financial round trips and the 24-hour interval
         run: node luna/integration.cjs "$RUNNER_TEMP/luna-package"

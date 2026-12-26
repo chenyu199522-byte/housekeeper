@@ -21,6 +21,21 @@ printf '%s' '{"query":{"module":"payroll","date":"2024-11-06"}}' | node luna.cjs
 - `payroll` 返回每个版本的 `id`。不同日期查对应的有效版本。用 `--job` 精确匹配当天的岗位名称或用 `--id` 指定版本。不得从金额相同、时薪相同或显示顺序推断岗位。
 - 固定工资 `--basis monthly` 是月薪，`annual` 是年薪。周期 `--cycle` 独立指定。每周或每两周从生效日开始，每月两次按 1–15 日和 16 日至月末，每月按自然月。对应全年分别按 52、26、24、12 期估算，每期四舍五入到分。跨版本不完整周期按覆盖的自然日折算。实际代扣与实收另行核对。
 
+## 按岗位选择加班口径
+
+这些设置按本人约定计算，不推定当地法定规则。先查生效日对应的 `payroll`。同一个人的不同门店、雇主和时薪岗位分别累计。日、周按资料当地开班日归属，跨夜不拆天，周累计独立于发薪周期。敏感金额改动须核对预览。
+
+| 约定 | 参数 | 计算方式 |
+| --- | --- | --- |
+| 一班超过 8 小时 | `--overtime-mode shift --normal-hours 8 --factor 1.5` | 每班单独计算。旧岗位没有口径字段时保留原先单班算法 |
+| 一天合计超过 8 小时 | `--overtime-mode daily --normal-hours 8 --factor 1.5` | 同一岗位当天先做 6 小时，再做 5 小时，后班包含 3 小时加班。新岗位提供正常工时而未另选口径时采用此项 |
+| 周一开始累计，超过 40 小时 | `--overtime-mode weekly --week-start monday --weekly-hours 40 --factor 1.5` | 先确认周起始和阈值。周起始可用 0 周日至 6 周六、英文全称或简称。跨月、跨工资期和同一岗位调薪后继续计算当周已报净时长 |
+| 只认本人报的加班 | `--overtime-mode manual` | 只用明确给出的加班时长，缺适用倍率时询问 |
+
+- 未设阈值时不会自动推定每日 8 小时或每周 40 小时。日、周阈值只适用于总净工时、起止时刻和按排班登记的实际班次。本人明确给的普通工时 `--hours` 和加班时长 `--overtime` 优先，包括明确的 0 小时。累计仍计入此前全部净时长。需要同时套用多重阈值、不同档倍率或跨午夜按自然日拆分时，请按本人核对的加班时数和倍率手动登记。
+- 同岗同日两段班次应提供各自起止。补记较早一段、修改休息或更正时长时，会重算受影响的自动班次。预览 `recalculated` 列明其编号、日期、旧金额和新金额，确认再提交。若需重算已关联的班次，操作会停止。只更正手工加班为自动时在原班次更正命令中用 `--overtime auto`，保持总净时长，取消此班手工覆盖。
+- “下周起这份工作按周算，时薪照旧”用 `payroll --mode hourly --replace 旧版本ID --effective 生效日 --overtime-mode weekly --week-start monday --weekly-hours 40`。只在已核实这些参数时采用示例值。新口径不追溯改写旧班次。原倍率、时薪和排班未填时继续沿用。如要全部清除旧约定，请用 `--reset-terms` 并明确新时薪。
+
 ## 只登记已工作的时间
 
 | 用户说 | 处理 |
@@ -70,7 +85,15 @@ printf '%s' '{"query":{"module":"transactions","date":"2024-11-15"}}' | node lun
 node luna.cjs action payroll-link --user "$profile" --source link-001 --id "$versionId" --date 2024-11-06 --transaction "$transactionId" --amount 287.50
 ```
 
-仅在已有可核实收入流水后关联，`--date` 取工资期内的日期，`--amount` 取原流水实收金额。实收可能晚于工资期或少于应发。一次到账可分摊给同一周期的多个班次，不能跨岗位、跨周期重复关联。按 `payrollPeriods` 核对 `grossCents`、`receivedCents`、`transactionIds` 和 `needsReview`。实收与应发不能相加。
+仅在已有可核实收入流水后关联，`--date` 取工资期内的日期，`--amount` 取原流水实收金额。实收可能晚于工资期或少于应发。一次到账可分摊给同一周期的多个班次。跨岗位、跨工资期时必须由本人或工资单明确分配，不能把原流水重复关联。按 `payrollPeriods` 核对 `grossCents`、`receivedCents`、`transactionIds` 和 `needsReview`。实收与应发不能相加。
+
+例如一笔 $395 的银行到账，其中门店两期分别实收 $250、$75，收银岗位一期实收 $70。只核对并关联这笔已有收入一次。第一项对应命令中的工作版本和日期，各分项需明确到分。总额不符、相同岗位同周期重复分配、金额超出应发或找不到对应班次时整笔拒绝。
+
+```bash
+node luna.cjs action payroll-link --user "$profile" --source combined-1 --id store-id --date 2024-11-04 --transaction deposit-id --amount 395 --splits '[{"versionId":"store-id","date":"2024-11-04","amountCents":25000},{"versionId":"store-id","date":"2024-11-14","amountCents":7500},{"versionId":"other-id","date":"2024-11-12","amountCents":7000}]'
+```
+
+核对 `payrollPeriods` 的逐期实收和到账日 `workDaySummary.payReceipts` 的岗位分配。同一交易编号可能出现在多个岗位的分配明细中，银行收入只算一次。跨期分配前务必更新所有参与设备。
 
 ## 多岗位冲突和更正
 
@@ -87,10 +110,10 @@ node luna.cjs action payroll-link --user "$profile" --source link-001 --id "$ver
 
 | action | data |
 | --- | --- |
-| `create` | `kind`、`name`、`effectiveDate`，按岗位提供 `cycle`、`basis` 与 `salaryCents` 或 `rateCents`，可选 `replaces`、`normalMinutes`、`overtimeMultiplier`、`schedule: { start, end, breakMinutes }`，重设原时薪约定时可用 `resetTerms: true` |
-| `shift` | `date` 配 `regularHours`、`netHours`、`start/end/breakMinutes` 或 `useSchedule: true`。可选 `overtimeHours` 和 `overtimeMultiplier`。更正另带 `shiftId`、`expectedRevision` |
+| `create` | `kind`、`name`、`effectiveDate`，按岗位提供 `cycle`、`basis` 与 `salaryCents` 或 `rateCents`，可选 `replaces`、`normalMinutes`、`overtimeMultiplier`、`overtimeMode`、`weeklyMinutes`、`weekStart`、`schedule: { start, end, breakMinutes }`，重设原时薪约定时可用 `resetTerms: true` |
+| `shift` | `date` 配 `regularHours`、`netHours`、`start/end/breakMinutes` 或 `useSchedule: true`。可选 `overtimeHours` 和 `overtimeMultiplier`。更正另带 `shiftId`、`expectedRevision`，可用 `autoOvertime: true` 撤回手工加班时长 |
 | `business` | `date`、`grossCents`，可选 `costCents`、`note`，更正时带 `entryId` 和 `expectedRevision`，只传改变的字段 |
-| `link` | `date`、`transactionId`、`expectedAmountCents` |
+| `link` | `date`、`transactionId`、`expectedAmountCents`，多岗位或多期另填 `splits: [{versionId,date,amountCents}, …]` |
 
 ## English
 
@@ -99,5 +122,9 @@ A profile can have several hourly jobs, salaries, driver reports and business re
 For a worked shift select a unique `--job` or version `--id`. Ask which job if several match. Use `--hours 8 --overtime 3` for eleven hours in total, or `--net-hours 11` if the total already includes overtime. Apply only confirmed multipliers and rules. An overnight shift belongs to the start date. For corrections read the shift ID, version, date and revision from `payrollShifts`. Retry with the original source and arguments.
 
 Use `workDaySummary` for hourly gross, platform reports including cash tips, and business profit with known costs. Salaries, unsettled balances and actual deposits are separate. Reconcile a verified deposit once with `payroll-link` and check `payrollPeriods`. Check timeReview for overlapping shifts across jobs. Confirm any overlap before committing the preview. Report actual net hours when clocks change. Update an existing sale with --entry-id and --revision. CLI amounts use dollars and fields ending in `Cents` use cents.
+
+Overtime in test.8 is configurable per job. New jobs with a normal-hour threshold default to daily aggregation. Jobs saved without a mode retain the old per-shift behavior. Set `--overtime-mode shift|daily|weekly|manual`. Weekly policies require an explicit `--weekly-hours` and `--week-start` (0 = Sunday through 6 = Saturday). Report total hours with `--net-hours`. Explicit regular and overtime splits take priority. For a correction, use `--overtime auto` to clear the manual override. Review any recalculated later shifts before committing. Repricing an already linked shift is blocked.
+
+A single verified payment can cover multiple jobs and periods. Use `payroll-link --splits` with the confirmed amounts per job and period in cents. Check every payroll period, the posted date totals, and the original transaction ID. Upgrade every paired device before using these features.
 
 On test.7 or later, paired devices can start with empty work profiles and independently add distinct jobs with their first unsettled entries. For existing profiles, start from the same synchronized version. Review overlapping shifts, ambiguous names and concurrent changes to the same job before proceeding. Check each replica after sync.

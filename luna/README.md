@@ -1,4 +1,4 @@
-# Housekeeper Luna · 0.2.0-test.7
+# Housekeeper Luna · 0.2.0-test.8
 
 Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。通常每条命令执行完即退出。只有手动运行的 `alerts watch` 会在前台持续扫描，退出后就停止。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
 
@@ -10,7 +10,8 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 
 - 核对 `status` 后运行 `node luna.cjs guide --user "$profile"`。用户能随时改动、撤销[个人规则](PREFERENCES.md)，升级不需要改动随包文件。用 `profile set-zone --user ID --zone America/Los_Angeles` 可单独指定此资料的时区。提醒时区在提醒设置中单独选择。
 - [加卡](CARDS.md)会匹配产品并核对原始来源编号。[专属优惠](OFFERS.md)可按商家查，渠道、分类都可留空。“这张券用了”可只登记已用，不写支出或到账。插件文件导入要核对目标和变更。
-- [银行预演](BANK.md)仅使用一次性内存数据验证暂记替换、退款和重复导入。没有连接银行，也没有正式流水提交入口。
+- [银行文件](BANK.md)支持经授权导入 Finances 格式的美元交易 JSON。先预览、确认账户与变动，再提交、查询。旧命令 bank-preview 仍只做内存预演。两种功能均不连接银行。
+- [分段接单、主设备、规则同步和异机恢复](CONTINUITY.md)支持选择主设备、单独选择规则共享和提醒分工。旧客户端需要先升级。
 
 ## 第一次使用
 
@@ -89,7 +90,7 @@ node luna.cjs sync due
 
 ## 构建与验收
 
-在仓库根目录使用桌面端锁定的构建依赖，输出目录应为空。仅使用现成分发包时，在解压目录直接运行下方十个测试脚本即可。验收使用临时目录中的合成数据。
+在仓库根目录使用桌面端锁定的构建依赖，输出目录应为空。仅使用现成分发包时，在解压目录直接运行下方测试脚本即可。验收使用临时目录中的合成数据。
 
 ```bash
 npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
@@ -105,6 +106,10 @@ node guide-acceptance.cjs
 node cards-acceptance.cjs
 node offer-acceptance.cjs
 node bank-acceptance.cjs
+node bank-file-acceptance.cjs
+node continuity-acceptance.cjs
+node handoff-acceptance.cjs
+node clock-acceptance.cjs
 ```
 
 使用与分享前请阅读包内 `LICENSE`、`LICENSE-KatanOS`、`NOTICE` 和第三方声明。
@@ -115,4 +120,4 @@ Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start 
 
 Read the built-in defaults with `node luna.cjs guide` and the current user’s own preferences with `guide --user ID`. The caller translates the user’s words into CLI requests. Offers can be listed or marked used without a channel or category. Choose the sync scope explicitly on each device.
 
-The live ledger and manual SQLite snapshots are plaintext. Automatic backups are encrypted and retain two distinct versions. See [backup and recovery](BACKUP.md). Keep them outside shared folders. Recovery creates a separate read-only copy. Sync is opt-in. Automatic checks run after successful writes, or a scheduler can invoke `node luna.cjs sync due`. Recording a transaction or redemption does not submit it to an institution.
+The live ledger and manual SQLite snapshots are plaintext. Automatic backups are encrypted and retain two distinct versions. See [backup and recovery](BACKUP.md). Keep them outside shared folders. Recovery creates a separate read-only copy. See [continuity](CONTINUITY.md) for activation in an empty recovery home, device roles, timed sessions and multiple platform sessions. [Bank file import](BANK.md) is offline. Sync is opt-in. Automatic checks run after successful writes, or a scheduler can invoke `node luna.cjs sync due`. Recording a transaction or redemption does not submit it to an institution.

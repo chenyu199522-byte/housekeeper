@@ -20,8 +20,9 @@ function fields(data, allowed) {
 }
 
 function settings(old, data) {
-  fields(data, ['enabled','timeZone','leadMinutes','dueTime','largeExpenseThreshold']);
+  fields(data, ['enabled','timeZone','leadMinutes','dueTime','largeExpenseThreshold','catchUpDays']);
   const next = {...old, ...data};
+  check(next.catchUpDays===undefined||Number.isInteger(next.catchUpDays)&&next.catchUpDays>=0&&next.catchUpDays<=31,'Use catchUpDays 0–31.');
   check(typeof next.enabled === 'boolean', 'Use enabled: true or false.');
   check(typeof next.timeZone === 'string' && /^[A-Za-z][\w/+-]{0,79}$/.test(next.timeZone), 'Use an IANA time zone.');
   try { new Intl.DateTimeFormat('en',{timeZone:next.timeZone}); }
@@ -56,15 +57,17 @@ function clock(timeZone) {
   return {local,instant};
 }
 
-function candidates(rt, profile, config, entries, now) {
+function candidates(rt, profile, config, entries, now, shared) {
   const {userId, kv, bridge} = rt;
   const {local,instant} = clock(config.timeZone);
   const today = local(now).slice(0,10);
-  const cutoff = shift(today,-7), end = shift(today,31);
+  const cutoff = shift(today,-(config.catchUpDays??7)), end = shift(today,31);
   // Allow one more catch-up window after a snooze. Only the explicitly
   // deferred occurrence gets this extension, not all historical records.
   const deferred = entry => entry?.snoozedUntil && local(Date.parse(entry.snoozedUntil)).slice(0,10) >= cutoff;
-  const start = Object.values(entries).some(deferred) ? shift(today,-21) : cutoff;
+  // A new primary has no local entry for a snooze on the previous primary.
+  // Find its delivery token first, then check the encrypted receipt.
+  const start = shared || Object.values(entries).some(deferred) ? shift(cutoff,-14) : cutoff;
   const inRange = date => isDay(date) && date >= start && date <= end;
   const items = new Map();
   const dismissed = new Set(profile.financeReminderDismissals || []);
@@ -75,12 +78,13 @@ function candidates(rt, profile, config, entries, now) {
     if (!inRange(date)) return;
     const {amountCents,when,group=kind,occurrence=date} = options;
     const id = 'notice-' + createHash('sha256').update(JSON.stringify([userId,group,sourceId,occurrence])).digest('hex');
-    if (date < cutoff && !deferred(entries[id])) return;
+    if (date < cutoff && !shared && !deferred(entries[id])) return;
     const at = when ?? instant(date+'T'+config.dueTime);
     const notify = kind === 'large_expense' ? at : at - config.leadMinutes*minute;
     const amount = amountCents ? {amountCents, amount:amountCents/100,currency:profile.currency || 'USD'} : {};
     const message = [titleOf(title),detail,date,amountCents ? amount.currency+' '+amount.amount.toFixed(2) : ''].filter(Boolean).join(' · ');
-    items.set(id,{id,kind,sourceId,title:titleOf(title),message,date,dueAt:iso(at),notifyAt:iso(notify),
+    const deliveryToken=createHash('sha256').update(JSON.stringify([group,sourceId,occurrence])).digest('hex');
+    items.set(id,{id,deliveryToken,kind,sourceId,title:titleOf(title),message,date,dueAt:iso(at),notifyAt:iso(notify),
       ...amount,amountSource:amountCents ? options.amountSource : undefined});
   }
 
@@ -179,7 +183,7 @@ function candidates(rt, profile, config, entries, now) {
     if (when <= now) add('large_expense',tx.id,tx.description,label('大额支出','Large expense'),tx.date,
       {amountCents:cents(tx.amount),when,occurrence:'transaction'});
   }
-  return [...items.values()];
+  return {items:items.values(),cutoff,deferred};
 }
 
 async function alerts(args,input) {
@@ -218,10 +222,15 @@ async function alerts(args,input) {
     const summary = {userId,enabled:config.enabled,config};
     if (action === 'status' || action === 'configure') return summary;
     if (action === 'due' && !config.enabled) return {...summary,count:0,items:[]};
-    const scanned = candidates(rt,profile,config,entries,now);
+    const dispatch=async shared=>{
+    const scanned = candidates(rt,profile,config,entries,now,shared);
     const items = [];
-    for (const item of scanned) {
+    for (const item of scanned.items) {
+      const remote=shared?await shared(item):null;
+      if(remote?.ackedAt)continue;
       const receipt = entries[item.id];
+      if(item.date<scanned.cutoff&&!scanned.deferred(receipt)&&!scanned.deferred(remote))continue;
+      if(remote?.snoozedUntil && remote.snoozedUntil>item.notifyAt)item.notifyAt=remote.snoozedUntil;
       if (receipt?.ackedAt) continue;
       if (receipt?.snoozedUntil && receipt.snoozedUntil > item.notifyAt)
         item.notifyAt = receipt.snoozedUntil;
@@ -256,6 +265,7 @@ async function alerts(args,input) {
     check(active && active.notifyAt === entry.notifyAt, 'No longer pending. Run alerts due again.');
     if (action === 'ack') {
       entry.ackedAt = iso(now);
+      if(shared)await shared(active,{ackedAt:entry.ackedAt});
       save();
       return {userId,id:body.id,ackedAt:entry.ackedAt,alreadyAcknowledged:false};
     }
@@ -264,8 +274,11 @@ async function alerts(args,input) {
     check(clock(config.timeZone).local(until).slice(0,10) <= shift(active.date,14),
       'Snooze cannot extend past 14 days after the original date.');
     entry.snoozedUntil = iso(until);
+    if(shared)await shared(active,{snoozedUntil:entry.snoozedUntil});
     save();
     return {userId,id:body.id,notifyAt:entry.snoozedUntil};
+    };
+    return action==='scan'?dispatch(null):require('./coordination.cjs').deliveries(rt,dispatch,action);
   });
 }
 

@@ -107,7 +107,9 @@ try{
   const edited=run(prefs,{expectedRevision:1,rules:{回复:'只报金额',优惠:null},expenses:{午饭:null}});
   assert.equal(edited.preferences.rules.回复,'只报金额');
   assert(!('优惠' in edited.preferences.rules));
-  act('usual',laterLunch,true); // changed target, same source must never post twice
+  assert.equal(act('usual',laterLunch).applied,0);
+  act('usual',[...laterLunch,'--account',credit],true);
+  act('usual',[...laterLunch.slice(0,-1),'26'],true);
   assert.equal(query('transactions').length,3);
   const newDefault=act('new-rule',[...lunch.slice(0,-1),'19']);
   assert.equal(query('transactions',{id:newDefault.targets[0].id})[0].assetAccountId,credit);
@@ -120,6 +122,8 @@ try{
   const cleared=run(['preferences','reset',...user],{expectedRevision:2});
   assert.equal(cleared.preferences.revision,3);
   assert.deepEqual(cleared.preferences.rules,{});
+  assert.equal(act('usual',laterLunch).applied,0);
+  assert.equal(query('transactions',{id:booked.targets[0].id})[0].assetAccountId,checking);
   act('no-default',lunch,true);
   assert.equal(query('transactions').length,4);
   console.log(JSON.stringify({ok:true,calls,checks:['discovery','timezone','journal','append retry','note','habit correction','one meeting','expense and repayment','restore','opt-in only','editable preferences','per-user isolation','override','conflict','reset']}));

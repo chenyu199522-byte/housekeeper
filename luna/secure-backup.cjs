@@ -329,7 +329,46 @@ function restore(file, name, userId, key) {
   syncDir(path.dirname(target));
   check(verifyFile(target, userId).content === meta.content && hash(fs.readFileSync(regular(target))) === meta.sha,
     'Restored file verification failed.');
-  return { userId, copy: name, readOnly: true };
+  return { userId, copy: name, readOnly: true, sha256:meta.sha };
+}
+
+// Recovery is deliberately not an overwrite operation. An active account must
+// re-authenticate on the new machine. No old devices, delivery hooks or shares.
+function activate(copy,userId,sha) {
+  check(/^[a-f0-9]{64}$/.test(sha),'Use the digest from the verified restore.');
+  check(fs.readdirSync(root).every(name=>['secure-backup','restored'].includes(name)) &&
+    fs.readdirSync(home).every(name=>/^control\.sqlite(?:-journal|-wal|-shm)?$/.test(name)),
+    'Use a new empty recovery home. No existing database, settings or keys will be replaced.');
+  const file=location('restored',copy);
+  verifyFile(file,userId);
+  const payload=fs.readFileSync(regular(file));
+  check(hash(payload)===sha,'Recovery copy changed. Check the original restore.');
+  const temp=temporary(root);
+  let loginRequired=false;
+  try {
+    fs.writeFileSync(temp,payload,{flush:true});
+    const db=connect(temp,true);
+    try {
+      validate(db);
+      for(const key of ['luna_owner_auth_v1','luna_alerts_v1']){
+        const row=db.prepare('SELECT v FROM kv WHERE k=?').get(key);
+        if(!row)continue;
+        const state=JSON.parse(row.v);
+        if(key==='luna_owner_auth_v1'){state.loggedIn=false;loginRequired=true;delete state.expiresAt}
+        else state.config.enabled=false;
+        db.prepare('UPDATE kv SET v=? WHERE k=?').run(JSON.stringify(state),key);
+      }
+      db.prepare('DELETE FROM kv WHERE k=?').run('luna_coordination_v1');
+      db.prepare('UPDATE identity SET sha=? WHERE id=1').run(require('./runtime.cjs').checksum(db));
+      db.exec('COMMIT');
+    } finally {db.close()}
+    verifyFile(temp,userId);
+    fs.linkSync(temp,primary);
+  } finally {fs.unlinkSync(temp)}
+  syncDir(root);
+  verifyFile(primary,userId);
+  return {userId,activated:true,loginRequired,alertsEnabled:false,syncEnabled:false,
+    cloudEnabled:false,originalCopy:copy,newBackupKeyRequired:true};
 }
 
 async function backupCommand(argv) {
@@ -345,6 +384,11 @@ async function backupCommand(argv) {
   const mode = action === 'cloud' ? args.shift() : undefined;
   const file = action === 'restore' && take('--file');
   const copy = action === 'restore' && identifier(take('--copy'));
+  if(action==='activate'){
+    const source=identifier(take('--copy')), sha=take('--sha256');
+    check(args.length===1 && args[0]==='--confirm','Check the isolated copy and add --confirm.');
+    return serialized(()=>activate(source,userId,sha));
+  }
   const dir = mode === 'on' && take('--folder');
   check(!args.length && ['run', 'status', 'export-key', 'import-key', 'restore', 'cloud'].includes(action) &&
     (action !== 'cloud' || ['on', 'off'].includes(mode)), 'Check secure-backup command syntax in BACKUP.md.');

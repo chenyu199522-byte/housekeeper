@@ -63,9 +63,11 @@ node luna.cjs status --copy review1
 echo '{"query":{"module":"todos"}}' | node luna.cjs query --copy review1 --user "$profile"
 ```
 
-副本位于 `restored/review1.sqlite`。这是包含原资料的**本机明文数据库**，Luna 只允许以只读命令打开。已有同名副本不会被覆盖。返回原来的 `LUNA_HOME` 后再继续日常录入。本功能只处理完整 SQLite 数据，其他外部文件、同步配对目录与恢复密钥需另行妥善保管。
+副本位于 `restored/review1.sqlite`。这是包含原资料的**本机明文数据库**，Luna 只允许以只读命令打开。已有同名副本不会被覆盖。日常核对后回到原库继续录入。若需换机，请先按 [换机恢复](CONTINUITY.md) 在空目录核对副本、再用 `secure-backup activate` 启用。新目录不要提前运行 `init`。本功能只处理完整 SQLite 数据，其他外部文件、同步配对目录与恢复密钥需另行妥善保管。
 
 ## Operations in English
+
+For a replacement device, skip `init`. Check a restored copy in an empty home, then follow [activation](CONTINUITY.md) with the verified checksum. Sign in again and review local settings.
 
 Run `secure-backup run` and save the original user ID with a separate offline copy of the JSON returned by `export-key`. The encrypted files use AES-256-GCM. Keep the private Luna directory out of the cloud. The older `backup` and `restore` commands create unencrypted local copies. A failed automatic backup does not undo a committed record. Retry the backup itself. Delivery verifies the selected local mount only. Check the cloud client separately. Encrypted restore reads the saved JSON on stdin and creates an independent read-only copy without replacing your live database.
 

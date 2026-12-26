@@ -10,7 +10,7 @@
 - `journal` 只同步日记和心情。
 - `all` 同步以上两项和日程、提醒、打卡、图书、档案等其他支持的记录。
 
-各范围包含防重复所需的回执。单独授权时，纯本域批次只保留编号、摘要、时间、计数、撤销标记及本域目标 ID 和操作，不传正文或撤销快照。跨域批次仅保留防重编号与摘要，在其他设备重试会拒绝再次写入。不要把日记内容写入交易备注等已选记录。设备设置、密钥和 Luna 通知回执不随同步传输。
+各范围包含防重复所需的回执。单独授权时，纯本域批次只保留编号、摘要、时间、计数、撤销标记及本域目标 ID 和操作，不传正文或撤销快照。跨域批次仅保留防重编号与摘要，在其他设备重试会拒绝再次写入。不要把日记内容写入交易备注等已选记录。设备设置、密钥和 Luna 通知回执不随普通账本传输。个人规则和通知分工需在 all 空间中另行明确授权。
 
 每份本机资料只能绑定一个范围固定的空间。退出、重连或恢复都不能更改范围。要换范围，请另建空白资料和同步空间，核对后再迁移。旧版未分范围的空间升级后会暂停。请先更新所有设备，仍保存密钥时可用 `sync export-key` 单独保存，再以原凭证选择 `--scope all` 重新加入。旧空间的历史仍包含此前同步的全部记录。旧客户端无法加入新空间。
 
@@ -44,10 +44,39 @@ node luna.cjs sync disable --user "$profile"
 
 `sync disable` 停止同步并移除本机保存的配对密钥，保留账户绑定、已同步的本机资料和共享历史。停用前仍可通过 `sync export-key --user "$profile"` 查看密钥。重新加入须使用原账户与密钥。若其他人已取得凭证和目录权限，单机停用无法撤销他们的访问，请同时管理存储权限。
 
+## 云端优先与冲突核对
+
+先在本人信任的云端创建或加入目标空间，再选择该设备。只靠“云端”这个名字、当前登录的助手或系统时间不会获得优先权。每个空间默认没有主设备。可关闭或更换。初次配对、设备授权和自动同步是不同的选择。
+
+```bash
+node luna.cjs sync devices --user "$profile"
+# 在指定的云端机器运行。self 表示这台设备。
+node luna.cjs sync priority --user "$profile" --device self --confirm
+# 在其他设备核对 priority.deviceId。也可以将上方的 self 换成已确认的设备 ID。
+node luna.cjs sync devices --user "$profile"
+# 如需停用优先规则才单独执行下方命令
+# node luna.cjs sync priority --user "$profile" --device off --confirm
+```
+
+- `deviceId` 是本机编号。`devices` 包括本机和已经从配对空间看到的设备编号，不代表在线状态。没有同步过记录的新设备可以在该设备上用 `self` 指定。主设备偏好保存在加密的 `.hkp` 文件中。其他设备须等目录实际送达后再执行 `sync devices` 核对。已配对设备共享访问密钥，主设备优先只是冲突偏好，不提供设备身份认证或远程访问撤销。请只配对信任的设备。
+- 有共同来源的同一记录，仅书籍进度或排序、便签颜色或位置、清单颜色、日历分类图标或颜色等展示字段发生分歧时，采用指定设备的值。两份原始变更仍保留。同步回执 `preferred` 列明自动处理的键。关闭优先后，新分歧照常暂停。
+- 不同版本涉及金额、班次、工资约定、正文、打卡、删除或其他关键事实时，指定设备只作为优先核对的候选。用户未确认之前请勿替用户执行解决命令。若 `priority.conflicts` 大于 0，说明多端分别更改主设备，先检查最新 `sync devices` 后由用户选择，再给 `sync priority` 追加 `--revision` 和刚读到的 `priority.revision`。主设备变更后请重新核对通知分工及个人规则授权。
+
+```bash
+node luna.cjs sync run --user "$profile"
+node luna.cjs sync review --user "$profile"
+# 只需查看某一项的正文时，在可信本机指定上一步返回的精确键
+node luna.cjs sync review --user "$profile" --key "$key"
+# 用户逐项核对并授权之后提交。输入文件含 reviewId 与 choices。
+node luna.cjs sync resolve --user "$profile" --confirm < choices.json
+```
+
+`review` 默认只给候选版本摘要，含设备编号、是否本地一致、是否首选及删除标记。`--key` 可能展示整份工资档案等私密内容，请勿将原文发到公开聊天。输入形如 `{"reviewId":"本次核对编号","choices":[{"key":"第一项键","versionId":"选中的版本编号"},{"key":"第二项键","versionId":"另一设备的版本编号"}]}`。每项恰选一次。工作档案、积分等有关联的组合记录按返回的整体键确认，不能从组合内随意拼接金额或班次。所有选择一并提交。核对后若收到新变更或原冲突资料被修改，须重新同步和核对。确认后逐端检查记录和回执。没有明确选择时，请向用户问清楚。
+
 ## 合并与恢复
 
 - 日程、打卡、提醒、日记、书籍、档案、财务流水、账户、积分、银行活动及工作数据都可以同步。按记录合并，积分等复杂关联表整体比较。同一习惯的并发编辑可能需要人工核对。密码库、桌面登录配置、AI 密钥、银行任务开关、界面布局、外部文件本体和本机备份目录不随同步迁移。不要在日记或备注中保存密钥。
-- 各端均需更新至 test.7 或更新版本。同一配对空间内，各端从空白工作资料各自新建不同岗位，可以连同未收款的班次或经营记录一起合并。已有相同基线的各端，也可以新增不同岗位或分别给不同岗位报工、更正。原有档案、条款和到账关联必须保持一致。若新岗位重名、编号冲突、同岗同时修改、版本来源不同、删除记录或新增班次交叉，先暂停核对。确认前不应用部分数据。
+- 各端均需更新至 test.8 或更新版本。同一配对空间内，各端从空白工作资料各自新建不同岗位，可以连同未收款的班次或经营记录一起合并。已有相同基线的各端，也可以新增不同岗位或分别给不同岗位报工、更正。原有档案、条款和到账关联必须保持一致。同一时薪岗位不同开班日的班次也可合并。按周计加班时，跨端更改同一工资周的工时要先核对，包括调薪前后的同一岗位。新岗位重名、编号冲突、同岗同日、版本来源不同、删除记录或新增班次交叉时也暂停核对。确认前不应用部分数据。
 - 每个来源事件始终沿用同一批次编号及原参数，不要用新编号重试。历史回执会一起同步，撤销需要在原提交设备操作。不同 ID 的离线交易若账户、日期、方向、金额和说明完全一致会暂停核对。仅凭商家或相同金额不能识别所有重复消费。银行流水、人工记账使用不同编号或不同说明时请核对来源关联。
 - 合并前先保存并验证本机快照。摘要不符、历史文件缺失、币种不符或存在冲突时，暂停接收，不按时间戳覆盖。共享目录中可能已写入本机变更。请勿删除、更名或编辑其中的变更文件。新设备首次加入仍应核对完整性，尤其是尚在传输的文件。
 - 用 `sync status` 核对冲突条目，在有正确版本的设备检查原始记录。只有明确希望采用该设备的全部冲突版本时，使用 `sync resolve-local --user "$profile" --confirm`，或在桌面确认采用本机版本。再让其他端同步。若版本已改变，请重新核对。疑似重复流水、同一批次指向不同记录时，先在来源设备更正或撤销错误记录，不允许强行合并。
@@ -59,10 +88,16 @@ Preview the scope with `node luna.cjs sync scope` before pairing. Create and joi
 
 Restricted spaces use minimal in-scope receipts for retry protection. Mixed batches retain only their batch identity and fingerprint, so retries on other devices are rejected. Use a separate local profile and a new space to change scope. Legacy spaces pause on upgrade. Update all clients, save the pairing key while still available, then rejoin with the original credentials and explicit `--scope all`. Earlier history remains in the old space. Legacy clients cannot join new spaces.
 
-Update every device to test.7 or later. Within one paired space, devices starting with empty work profiles can independently create distinct jobs, including their first unsettled shifts or business entries. Devices sharing an existing baseline can also append distinct jobs or report and correct separate jobs. Existing definitions, pay terms and payment links must agree. Duplicate job names or conflicting identifiers require review. Concurrent changes to the same job, schedule overlaps between devices, deletions or differing parents remain subject to review. No job is chosen by amount or date.
+Use `sync devices --user ID` to check local and observed paired IDs. On the trusted cloud computer run `sync priority --user ID --device self --confirm` only after user authorization. Use a known paired ID to switch, or `off` to disable. The encrypted selection is shared through the same folder and defaults to no primary. It is a preference, not independent identity proof. Concurrent policy changes pause automatic selection until the user chooses again with the latest `--revision`.
+
+Only narrow presentation differences with a common parent, such as book progress or note position, can automatically prefer that device. Money, work, user text and deletions require review. Run `sync review --user ID` for a summary. Add `--key KEY` to view that private record locally. Supply `reviewId` and one `{key,versionId}` for every item as a `choices` array via private JSON input to `sync resolve --user ID --confirm`. The selection can mix devices. Linked aggregates such as the work profile remain one decision. Stale choices, suspicious duplicates and incompatible source IDs must be reviewed again.
+
+Update every device to test.8 or later. Within one paired space, devices starting with empty work profiles can independently create distinct jobs, including their first unsettled shifts or business entries. Devices sharing an existing baseline can also append distinct jobs or report and correct separate jobs. Existing definitions, pay terms and payment links must agree. Duplicate job names or conflicting identifiers require review. Independent shifts of one hourly job on separate days can merge. Changes to the same day or the same overtime week, schedule overlaps between devices, deletions or differing parents remain subject to review. No job is chosen by amount or date.
 
 Sync is off by default. Choose a private shared folder outside each local data directory. The folder must be independently available on all devices. Create one space, save its pairing key privately and join from each other device with the same account, password and key. The local profile ID is device-specific. Authentication is verified locally, with no central identity provider or email recovery. A name alone cannot grant access. Use a unique password and trusted devices.
 
 Use the commands above with a private JSON input stream. Registration and login use the fields `account` and `password`. Joining a space also takes `key`. Use `account logout --user "$profile"` to lock the CLI and `account login --user "$profile"` to reauthenticate. The local database is readable by a host administrator. Store the backup recovery key and the sync key separately.
+
+See [Continuity](CONTINUITY.md) for separate opt-ins to share personal rules or hand off notification receipts in a full space. A restricted scope cannot use those options.
 
 Run a manual round trip before enabling automatic checks. The 24-hour interval is opt-in per device. Schedule `sync due` on idle hosts. It cannot wake a sleeping computer by itself. Incoming merges pause on conflicting edits, missing dependencies or suspected duplicates. Resolve only after checking both versions. Stable source IDs are required for reliable replay protection. Sync does not copy passwords, device settings, local automation credentials or external attachments. File delivery does not confirm remote storage. Keep independent [encrypted backups](BACKUP.md).

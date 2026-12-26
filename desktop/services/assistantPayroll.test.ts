@@ -82,6 +82,106 @@ describe('payroll history and estimates', () => {
   })
 })
 
+describe('overtime policies and split receipts', () => {
+  const standard = { ...wage, rateCents: 2300, normalMinutes: 480, overtimeMultiplier: 1.5 }
+  const morning = { date: shift.date, start: '07:00', end: '13:00' }
+  const evening = { date: shift.date, start: '14:00', end: '19:00' }
+  it.each([
+    ['daily', 28750], ['shift', 25300], ['manual', 25300],
+  ])('uses the selected %s policy', (overtimeMode, grossCents) => {
+    const a = setup()
+    a.create('hourly', { ...standard, overtimeMode })
+    a.shift(morning)
+    a.shift(evening)
+    expect(a.periods(shift.date)[0].grossCents).toEqual(grossCents)
+  })
+  it('handles out-of-order entries, a correction, explicit zero, resetting overrides and deletion', () => {
+    const a = setup()
+    a.create('hourly', standard)
+    const late = a.shift(evening), early = a.shift(morning)
+    const state = () => a.user.workIncome!
+    const correct = (shiftId: string, data: object) => a.shift({ date: shift.date, shiftId, expectedRevision: state().revision, ...data })
+    const total = () => a.periods(shift.date)[0].grossCents
+    expect(early.recalculated[0]).toMatchObject({ id: late.id, beforeCents: 11500, grossCents: 14950, overtimeMinutes: 180 })
+    expect(total()).toBe(28750)
+    correct(early.id, { breakMinutes: 60 })
+    expect(total()).toBe(25300)
+    correct(late.id, { overtimeHours: 0 })
+    expect(total()).toBe(23000)
+    correct(early.id, { breakMinutes: 0 })
+    expect(total()).toBe(25300)
+    correct(late.id, { autoOvertime: true })
+    expect(total()).toBe(28750)
+    a.user.workIncome = reviseWork(state(), { remove: early.id })
+    expect(total()).toBe(11500)
+  })
+  it('refuses to reprice an already paid later shift and leaves the profile untouched', () => {
+    const a = setup(receipt('paid', 115))
+    a.create('hourly', standard)
+    a.shift(evening)
+    a.link('hourly', 'paid', 11500)
+    const previous = structuredClone(a.user.workIncome)
+    expect(() => a.shift(morning)).toThrow(/收款/)
+    expect(a.user.workIncome).toEqual(previous)
+  })
+  it('keeps the original per-shift behavior of historical profiles through raises', () => {
+    const a = setup()
+    a.create('hourly', standard)
+    delete a.user.workIncome!.payroll![0].overtimeMode
+    a.shift(morning)
+    a.shift(evening)
+    expect(a.periods(shift.date)[0].grossCents).toBe(25300)
+    expect(a.create('raise', { ...wage, replaces: 'hourly', effectiveDate: '2024-03-01' }).overtimeMode).toBe('shift')
+  })
+  it('counts a week across months, an overnight shift, and a raise, then resets on the selected weekday', () => {
+    const a = setup()
+    a.create('hourly', { ...standard, overtimeMode: 'weekly', weeklyMinutes: 600, weekStart: 6 })
+    a.shift({ date: '2024-02-29', start: '14:00', end: '22:00' })
+    a.create('raise', { kind: 'hourly', rateCents: 2500, replaces: 'hourly', effectiveDate: '2024-03-01' })
+    const report = (id: string, date: string) =>
+      applyPayroll(a.user, [], { id: 'raise', action: 'shift', data: { date, start: '21:00', end: '01:00' } }, id).after
+    expect(report('a', '2024-03-01')).toMatchObject({ overtimeMinutes: 120, grossCents: 12500 })
+    expect(report('b', '2024-03-02')).toMatchObject({ overtimeMinutes: 0, grossCents: 10000 })
+  })
+  it('does not assume a weekly threshold, week start or multiplier', () => {
+    for (const bad of [{}, { weeklyMinutes: 2400 }, { weekStart: 0 }, { weeklyMinutes: 2400, weekStart: 7 }])
+      expect(() => setup().create('hourly', { ...wage, overtimeMode: 'weekly', ...bad })).toThrow()
+    const a = setup()
+    a.create('hourly', { ...wage, overtimeMode: 'weekly', weeklyMinutes: 480, weekStart: 0 })
+    a.shift(morning)
+    expect(() => a.shift(evening)).toThrow(/几倍/)
+    expect(a.shift({ ...evening, overtimeMultiplier: 2 }).grossCents).toBe(16000)
+  })
+  it('splits one confirmed deposit across several jobs and pay periods, without posting a second income', () => {
+    const a = setup(receipt('mixed', 340))
+    a.create('hourly', wage)
+    a.create('salary', salary)
+    a.shift(shift)
+    a.shift({ ...shift, date: '2024-02-10' })
+    const parts = [
+      { versionId: 'hourly', date: shift.date, amountCents: 14000 },
+      { versionId: 'hourly', date: '2024-02-10', amountCents: 10000 },
+      { versionId: 'salary', date: '2024-02-25', amountCents: 10000 },
+    ]
+    const link = (splits: object[]) => applyPayroll(a.user, a.txs, { id: 'hourly', action: 'link',
+      data: { date: shift.date, transactionId: 'mixed', expectedAmountCents: 34000, splits } }, 'salary-row')
+    const original = structuredClone(a.user.workIncome)
+    expect(() => link(parts.slice(0, 2))).toThrow()
+    expect(() => link([parts[0], parts[2], { ...parts[1], date: shift.date }])).toThrow()
+    expect(() => link([parts[0], parts[2], { ...parts[1], versionId: 'unknown' }])).toThrow()
+    expect(a.user.workIncome).toEqual(original)
+    link(parts)
+    expect(() => link(parts)).toThrow()
+    expect(a.txs).toHaveLength(1)
+    expect(a.user.workIncome!.links).toHaveLength(1)
+    for (const part of parts) expect(a.periods(part.date).find(p => p.versionId === part.versionId))
+      .toMatchObject({ receivedCents: part.amountCents, transactionIds: ['mixed'] })
+    a.txs[0].amount = 300
+    for (const part of parts) expect(a.periods(part.date).find(p => p.versionId === part.versionId))
+      .toMatchObject({ receivedCents: 0, needsReview: true })
+  })
+})
+
 describe('existing payroll receipts', () => {
   it('requires USD for payroll and leaves non-USD ledgers untouched', () => {
     const a = setup()

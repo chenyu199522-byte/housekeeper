@@ -32,7 +32,13 @@ export function purchaseCategory(user:User,s:SourceTransaction,hold?:SourceTrans
   const prior=hold&&purchaseType(hold);
   if(hold && (!prior || (type==='dining')!==(prior==='dining')))return;
   const names=type==='dining'?['餐饮','dining']:type==='wash'||prior==='wash'?['洗车','car wash']:['车辆服务','auto services'];
-  const categories=user.financeCategoryDefinitions?.filter(c=>c.active&&names.includes(c.name.trim().toLowerCase()));
+  const definitions=user.financeCategoryDefinitions||[];
+  const labels=definitions.filter(c=>names.includes(c.name.trim().toLowerCase()));
+  // New profiles have the built-in Food category but no separate Dining category.
+  // Never bypass a renamed, disabled or ambiguous category chosen by the owner.
+  const categories=type==='dining'&&!labels.length
+    ? definitions.filter(c=>c.system&&c.active&&c.id==='food'&&['食品及杂货','Food & Groceries'].includes(c.name))
+    : labels.filter(c=>c.active);
   const personal=user.financeProjects?.filter(p=>p.active&&(p.role==='personal'||p.id===PERSONAL_PROJECT));
   if(categories?.length===1 && personal?.length===1)return {category:categories[0].id,projectId:personal[0].id};
 }

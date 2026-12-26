@@ -13,22 +13,25 @@ function option(args,key,flag=false){
   check(args[i+1]&&!args[i+1].startsWith('--'),'Missing '+key);
   return args.splice(i,2)[1];
 }
-async function readCredentials(join){
+async function privateInput(max){
   check(!process.stdin.isTTY,'Use a private JSON input stream.');
   const chunks=[];
   let length=0;
   for await(const chunk of process.stdin){
     length+=chunk.length;
-    check(length<4096,'Invalid pairing input');
+    check(length<max,'Input too large');
     chunks.push(chunk);
   }
   const input=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)).trim();
-  try{
-    const body=JSON.parse(input);
+  try{return JSON.parse(input)}catch{throw Error('Expected private JSON on stdin.')}
+}
+async function readCredentials(join){
+  const body=await privateInput(4096);
+  if(body){
     if(typeof body.account==='string' && typeof body.password==='string' &&
        (join?typeof body.key==='string':!Object.hasOwn(body,'key')) &&
        Object.keys(body).every(k=>['account','password','key'].includes(k)))return body;
-  }catch{}
+  }
   throw Error('Provide account and password on stdin, plus key when joining.');
 }
 async function sync(argv){
@@ -40,12 +43,21 @@ async function sync(argv){
   if(pair||scope!==undefined)describeScope(scope);
   const folder=pair?option(args,'--folder'):undefined;
   const automatic=pair&&option(args,'--automatic',true);
-  if(action==='resolve-local')check(option(args,'--confirm',true),'Review sync status and confirm with --confirm.');
+  if(['resolve-local','resolve','priority'].includes(action))check(option(args,'--confirm',true),'Review sync status and confirm with --confirm.');
+  const deviceId=action==='priority'?option(args,'--device'):undefined;
+  const revision=action==='priority'?option(args,'--revision'):undefined;
+  const key=action==='review'?option(args,'--key'):undefined;
   const mode=action==='auto'?args.shift():undefined;
   check(action!=='auto'||mode==='on'||mode==='off','Use sync auto on|off --user <id>');
-  check(!args.length&&['status','scope','create','join','disable','export-key','auto','run','due','resolve-local'].includes(action),
-    'Use sync status|scope|create|join|auto|run|due|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
+  check(!args.length&&['status','scope','create','join','disable','export-key','auto','run','due',
+    'devices','priority','review','resolve','resolve-local'].includes(action),
+    'Use sync status|scope|create|join|auto|run|due|devices|priority|review|resolve|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
   const credentials=pair?await readCredentials(action==='join'):undefined;
+  const resolution=action==='resolve'?await privateInput(1024*1024):undefined;
+  if(action==='resolve')check(resolution&&typeof resolution.reviewId==='string'&&Array.isArray(resolution.choices)&&
+    Object.keys(resolution).every(k=>['reviewId','choices'].includes(k))&&resolution.choices.every(choice=>
+      choice&&typeof choice.key==='string'&&typeof choice.versionId==='string'&&
+      Object.keys(choice).every(k=>['key','versionId'].includes(k))),'Supply reviewId and choices [{key,versionId}].');
   let pending,uid;
   // Use the same SQLite writer lock for cursor updates as for data changes.
   // A second CLI process cannot overwrite a cursor during finalization.
@@ -54,12 +66,13 @@ async function sync(argv){
     return store.command(uid,'finish',payload);
   });
   try{
-    const reply=await withRuntime({write:!['status','scope','export-key'].includes(action)},async rt=>{
+    const reply=await withRuntime({write:!['status','scope','export-key','review','devices'].includes(action)},async rt=>{
       uid=rt.userId;
       check((!expected&&['status','scope','due'].includes(action))||expected===uid,'Profile mismatch. Check status and supply --user <id>.');
       const invoke=(type,payload)=>{
         // Finalize the delivery cursor only after the SQLite transaction commits.
         if(type==='finish'&&!payload.error){pending=payload;return Promise.resolve({})}
+        if(type==='exchange'&&resolution)payload={...payload,resolution:{...resolution,confirm:true}};
         return store.command(uid,type,payload);
       };
       if(action==='scope'){
@@ -75,7 +88,9 @@ async function sync(argv){
         return result;
       }
       if(action==='auto')return invoke('configure',{automatic:mode==='on'});
-      if(['run','due','resolve-local'].includes(action))
+      if(action==='priority')return invoke('priority',{deviceId,revision,confirm:true});
+      if(action==='review')return invoke('review',{key});
+      if(['run','due','resolve-local','resolve'].includes(action))
         return rt.bridge.runSync(uid,invoke,action!=='due',action==='resolve-local');
       return invoke(action);
     });
@@ -91,5 +106,5 @@ async function opportunistic(){
   if(!status.enabled||!status.automatic||Date.parse(status.nextDue)>Date.now())return;
   return sync(['due','--user',status.userId]);
 }
-module.exports={sync,opportunistic};
+module.exports={sync,opportunistic,store};
 
