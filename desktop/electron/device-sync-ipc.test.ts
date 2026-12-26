@@ -1,6 +1,10 @@
 import {it,expect,vi} from 'vitest';
+import {mkdir,mkdtemp,realpath,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {basename,dirname,join} from 'node:path';
 import {installDeviceSync} from './device-sync-ipc.cjs';
-const credentials={account:'测试+user@example.invalid',password:crypto.randomUUID()};
+import {createSyncStore} from './sync-files.cjs';
+const credentials={account:'测试+user@example.invalid',password:crypto.randomUUID(),scope:'finance'};
 
 function fixture(){
   let owner='a',locked=false;
@@ -45,7 +49,7 @@ it('checks lock state before and after key access and rejects unknown commands',
   const f=fixture();
   await expect(f.call('unknown')).rejects.toThrow();
   await expect(f.call('configure',{automatic:'yes'})).rejects.toThrow();
-  f.command.mockResolvedValueOnce({loggedIn:true,enabled:true});
+  f.command.mockResolvedValueOnce({loggedIn:true,enabled:true,scope:'finance'});
   f.command.mockImplementationOnce(async()=>{f.lock();return {enabled:true,key:'fixture-only'};});
   await expect(f.call('export-key')).rejects.toThrow();
   await expect(f.pick()).rejects.toThrow();
@@ -62,13 +66,49 @@ it('requires valid credentials and a key for joining and never exposes a key whi
     await expect(f.call('create',{...input,...bad})).rejects.toThrow();
   await expect(f.call('join',input)).rejects.toThrow();
   expect(f.command).not.toHaveBeenCalled();
-  f.command.mockResolvedValue({enabled:false,loggedIn:false,accountId:'bound',account:credentials.account});
+  f.command.mockResolvedValue({enabled:false,loggedIn:false,accountId:'bound',account:credentials.account,scope:'finance'});
   await expect(f.call('create',input)).rejects.toThrow();
   await expect(f.call('join',{...input,account:'other-profile',key:'fixture'})).rejects.toThrow();
+  await expect(f.call('join',{...input,scope:'journal',key:'fixture'})).rejects.toThrow();
   for (const action of ['exchange','finish','export-key','configure'])
     await expect(f.call(action,{automatic:true})).rejects.toThrow();
   await f.call('join',{...input,account:credentials.account.toUpperCase(),key:'fixture'});
   expect(f.command).toHaveBeenLastCalledWith('a','join',{...input,key:'fixture'});
+});
+
+it('requires explicit scopes at the IPC boundary and never changes scope with the timer',async()=>{
+  const f=fixture();
+  const input={folder:await f.pick(),automatic:false,...credentials,key:'test'};
+  for(const action of ['create','join']){
+    for(const scope of [undefined,null,'','ALL','work',false,['finance']])
+      await expect(f.call(action,{...input,scope})).rejects.toThrow('scope');
+  }
+  expect(f.command).not.toHaveBeenCalled();
+  f.command.mockResolvedValue({enabled:true,loggedIn:true,scope:'journal'});
+  await expect(f.call('configure',{automatic:true,scope:'finance'})).rejects.toThrow('scope');
+  for(const scope of [undefined,'finance','all'])
+    await expect(f.call('exchange',{scope,records:[]})).rejects.toThrow('scope');
+  await f.call('exchange',{scope:'journal',records:[]});
+  expect(f.command).toHaveBeenLastCalledWith('a','exchange',{scope:'journal',records:[]});
+  await f.call('configure',{automatic:true});
+  expect(f.command).toHaveBeenLastCalledWith('a','configure',{automatic:true});
+});
+
+it('pauses legacy spaces until an explicit full rejoin, allowing key recovery only with permission',async()=>{
+  const f=fixture();
+  const legacy={enabled:false,loggedIn:false,needsScope:true,accountId:'bound',account:credentials.account};
+  const input={folder:await f.pick(),automatic:false,...credentials,key:'test'};
+  f.command.mockResolvedValue(legacy);
+  await expect(f.call('export-key')).rejects.toThrow();
+  f.command.mockResolvedValue({...legacy,canExportKey:true});
+  await f.call('export-key');
+  expect(f.command).toHaveBeenLastCalledWith('a','export-key',undefined);
+  await expect(f.call('exchange',{scope:'all',records:[]})).rejects.toThrow();
+  await expect(f.call('configure',{automatic:true})).rejects.toThrow();
+  await expect(f.call('create',{...input,scope:'all'})).rejects.toThrow();
+  for(const scope of ['journal','finance'])await expect(f.call('join',{...input,scope})).rejects.toThrow('scope');
+  await f.call('join',{...input,scope:'all'});
+  expect(f.command).toHaveBeenLastCalledWith('a','join',{...input,scope:'all'});
 });
 
 it('discards pending authorization after a lock or profile transition even if the id is reused',async()=>{
@@ -78,7 +118,7 @@ it('discards pending authorization after a lock or profile transition even if th
   const plan=await f.call('restore-plan',{ids:['a']});
   f.reset();
   await expect(f.call('forget',plan)).rejects.toThrow();
-  f.command.mockResolvedValueOnce({enabled:true,loggedIn:true});
+  f.command.mockResolvedValueOnce({enabled:true,loggedIn:true,scope:'finance'});
   f.command.mockImplementationOnce(async()=>{f.reset();return {key:'fixture-only'};});
   await expect(f.call('export-key')).rejects.toThrow();
 });
@@ -96,4 +136,44 @@ it('only disconnects the reviewed profiles and rejects reused or stale decisions
   const stale=await f.call('restore-plan',{ids:['a']});
   f.command.mockResolvedValue({enabled:false});
   await expect(f.call('forget',{token:stale.token})).rejects.toThrow();
+});
+
+it('pairs two isolated IPC clients with the real store and exchanges only the confirmed journal scope',async()=>{
+  const tmp=await realpath(tmpdir());
+  const base=await mkdtemp(join(tmp,'hk-sync-ipc-'));
+  try{
+    const folder=join(base,'shared');
+    await mkdir(folder);
+    const device=async(id:string)=>{
+      const root=join(base,id);
+      await mkdir(root);
+      const ipc=new Map<string,Function>();
+      installDeviceSync({ipcMain:{handle:(name:string,fn:Function)=>ipc.set(name,fn)},
+        store:createSyncStore({root,safeStorage:undefined}),authorize:(owner:string)=>expect(owner).toBe(id),
+        resolveFolder:realpath,select:async()=>folder});
+      expect(await ipc.get('katanos:chooseSyncFolder')!({},id)).toBe(folder);
+      return (action:string,payload?:unknown)=>ipc.get('katanos:deviceSync')!({},id,action,payload);
+    };
+    const a=await device('one'),b=await device('two');
+    const options={...credentials,folder,scope:'journal',automatic:false};
+    const created=await a('create',options);
+    expect(created).toMatchObject({scope:'journal',loggedIn:true,protocol:2});
+    expect(created).not.toHaveProperty('key');
+    const {key}=await a('export-key');
+    await expect(b('join',{...options,key,scope:'finance'})).rejects.toThrow(/scope/);
+    expect((await b('status')).enabled).toBe(false);
+    expect((await b('join',{...options,key})).scope).toBe('journal');
+    await expect(a('exchange',{scope:'journal',records:[['p/currency','USD']]})).rejects.toThrow();
+    const records=[['c/journal/test',{id:'test',text:'隔离测试'}]];
+    const sent=await a('exchange',{scope:'journal',records});
+    await a('finish',{token:sent.token});
+    const reply=await b('exchange',{scope:'journal',records:[]});
+    expect(reply.changes).toEqual(records);
+    expect(await b('finish',{token:reply.token})).toMatchObject({scope:'journal',received:1});
+    expect((await b('disable')).scope).toBe('journal');
+  }finally{
+    expect(dirname(base)).toBe(tmp);
+    expect(basename(base)).toMatch(/^hk-sync-ipc-/);
+    await rm(base,{recursive:true,force:true,maxRetries:3});
+  }
 });

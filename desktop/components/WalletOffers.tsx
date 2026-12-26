@@ -1,7 +1,7 @@
 import React,{useId,useRef,useState} from 'react';
 import {
   Archive,ArchiveRestore,ArrowDownWideNarrow,ArrowLeft,ArrowRight,BedDouble,
-  Bike,CalendarDays,Check,ChevronRight,CircleCheck,Coffee,Download,Fuel,Globe,Headphones,Info,
+  Bike,CalendarDays,Check,ChevronRight,CircleCheck,Coffee,Download,Fuel,Headphones,Info,
   Flower2,Footprints,Gem,PhoneCall,PocketKnife,TrainFront,Hotel,ChevronLeft,Maximize2,Minimize2,
   Languages,Layers,Pencil,Plus,Search,ShoppingBag,ShoppingCart,Store,TicketPercent,Utensils,
 } from 'lucide-react';
@@ -9,7 +9,7 @@ import type {User} from '../types';
 import type {FlowNode} from '../services/cardFlowModel';
 import {profileOf,walletProduct} from '../services/walletBenefits';
 import {
-  compareOffers,getOffers,offerMerchants,offerRule,offerState,quoteOffer,type CardOffer,
+  compareOffers,getOffers,offerCandidateNotice,offerMerchants,offerReview,offerRule,offerState,quoteOffer,type CardOffer,
 } from '../services/cardOffers';
 import {canTranslateTerms} from '../services/offerTranslation';
 import {offerSummary} from '../services/offerSummary';
@@ -59,11 +59,11 @@ function validity(offer:CardOffer,today:string){
 }
 const summaryOf=(o:CardOffer)=>o.source?offerSummary(o):undefined;
 const displayRule=(o:CardOffer)=>summaryOf(o)??(o.translationZh?(o.translationZh.length>54?o.translationZh.slice(0,52)+'…':o.translationZh):undefined)??(!o.rateBps&&!o.rewardCents?'查看优惠条款':offerRule(o));
-function ruleNotes(offer:CardOffer){
+function ruleNotes(offer:CardOffer,today:string){
   if(!offer.channel)return '渠道未注明';
-  if(offer.channel&&summaryOf(offer))return channels[offer.channel];
-  return [offer.channel&&channels[offer.channel],offer.capCents!=null&&'最高 '+dollars(offer.capCents,true)]
-    .filter(Boolean).join(' · ');
+  const {remainingCents}=offerProgress(offer,today);
+  return remainingCents==null?channels[offer.channel]:
+    <>{channels[offer.channel]} · <span>剩余返现</span> {dollars(remainingCents,true)}</>;
 }
 function lastImport(offers:CardOffer[]){
   const latest=offers.reduce((time,o)=>Math.max(time,Date.parse(o.importedAt||'')||0),0);
@@ -94,13 +94,13 @@ function Deadline({offer,today}:{offer:CardOffer;today:string}){
     {soon&&<small>{soon}</small>}
   </span>;
 }
-function Spend({value,onChange,label}:{value:string;onChange:(s:string)=>void;label:string}){
+function Spend({value,onChange,label,optional}:{value:string;onChange:(s:string)=>void;label:string;optional?:boolean}){
   const invalid=!!value&&!parseSpend(value);
   return <label className="wo-field">
     <span>{label}</span>
     <span className="wo-box"><span aria-hidden="true">$</span>
       <input inputMode="decimal" aria-label={label+'（美元）'} autoComplete="off"
-        placeholder="0.00" value={value} maxLength={10} aria-invalid={invalid}
+        placeholder={optional?'可留空':'0.00'} value={value} maxLength={10} aria-invalid={invalid}
         onChange={e=>onChange(e.target.value.trim())}/>
     </span>
   </label>;
@@ -110,6 +110,7 @@ function OfferDetail({offer,today,disabled,onAction,amount,setAmount,back,pos,to
 }){
   const state=offerState(offer,today);
   const progress=offerProgress(offer,today);
+  const {reviewReason}=offerReview(offer,today,progress);
   const name=merchantDisplay(offer);
   const soon=validity(offer,today);
   const summary=summaryOf(offer);
@@ -118,17 +119,15 @@ function OfferDetail({offer,today,disabled,onAction,amount,setAmount,back,pos,to
   const benefit=offer.rateBps!=null?offer.rateBps/100+'%':
     offer.rewardCents!=null?dollars(offer.rewardCents,true):undefined;
   const minimum=offer.minCents;
-  const canUse=offer.status==='enrolled'&&!offer.archived&&state!=='upcoming'&&!progress.exhausted;
-  const canQuote=benefit&&offer.channel&&!['archived','used','received','expired'].includes(state);
+  const canUse=!offer.archived&&!progress.exhausted;
+  const canQuote=benefit&&!reviewReason&&!['archived','used','received','expired'].includes(state);
   const conditions=[
     offer.channel&&channels[offer.channel],
     minimum!=null&&minimum>0&&'满 '+dollars(minimum,true),
     offer.capCents!=null&&'最高返 '+dollars(offer.capCents,true),
   ].filter(Boolean).join(' · ');
-  const message=state==='available'?'请先在银行领取，再编辑领取状态。':
-    state==='unknown'?'请核实银行条款并补充领取状态。':
-    state==='expired'&&canUse?'仅可补记有效期内的实际使用。':
-    state==='upcoming'?'优惠尚未开始。':'';
+  const message=canUse&&(offer.status!=='enrolled'||state==='expired'||state==='upcoming')?
+    '领取状态或日期不一致时仅登记本人已使用，不计奖励。':state==='enrolled'&&benefit?reviewReason:'';
   return <article className="wo-panel wo-detail" data-offer-detail={offer.id} aria-label="优惠详情">
     <button type="button" className="wo-back-list" onClick={back}><ArrowLeft size={16}/>返回优惠列表</button>
     <div className="wo-reading">
@@ -400,14 +399,16 @@ function CompareCards({user,today,onCard,onCompare,initial,amount,setAmount,stan
   initial?:CardOffer;amount:string;setAmount:(value:string)=>void;standalone?:boolean;
 }){
   const [merchant,setMerchant]=useState(initial?.merchant??'');
-  const [channel,setChannel]=useState<Channel>(initial?.channel==='online'?'online':'store');
+  const [channel,setChannel]=useState<Channel>();
   const [submitted,submit]=useState(false);
   const listId=useId();
   const suggestions=offerMerchants(user);
   const [allMerchants,setAllMerchants]=useState(false);
   const cents=parseSpend(amount);
-  const valid=!!merchant.trim()&&!!cents;
-  const matches=valid&&submitted?compareOffers(user,merchant.trim(),cents!,channel,today):[];
+  const valid=!!merchant.trim()&&(!amount||!!cents);
+  const browse=!channel||!cents;
+  const matches=valid&&submitted?compareOffers(user,merchant.trim(),cents,channel,today):[];
+  const cardCount=new Set(matches.map(m=>m.node.id)).size;
   const first=matches[0];
   const best=first?.eligible?first.savingsCents:undefined;
   const second=matches[1]?.savingsCents;
@@ -420,7 +421,7 @@ function CompareCards({user,today,onCard,onCompare,initial,amount,setAmount,stan
     <header className="wo-flex">
       <span className="wo-mark" data-tone="mint" aria-hidden="true"><Layers/></span>
       <h2>最佳用卡</h2>
-      {standalone ? <p className="wo-scope">比较已领取的信用卡商家优惠</p> :
+      {standalone ? <p className="wo-scope">查询信用卡商家优惠</p> :
         <button type="button" className="wo-btn wo-soft" onClick={()=>onCompare(false)}>
           <ArrowLeft size={16}/>返回专属优惠
         </button>}
@@ -435,13 +436,13 @@ function CompareCards({user,today,onCard,onCompare,initial,amount,setAmount,stan
         </span>
         <datalist id={listId}>{suggestions.map(s=><option key={s} value={s}/>)}</datalist>
       </label>
-      <Spend label="预计消费" value={amount} onChange={s=>{setAmount(s);submit(false);}}/>
+      <Spend optional label="预计消费" value={amount} onChange={s=>{setAmount(s);submit(false);}}/>
       <div className="wo-field" role="group" aria-label="消费方式">
         <span>消费方式</span>
         <div className="wo-flex wo-channel">
-          {(['store','online'] as const).map(c=><button type="button" key={c} aria-pressed={c===channel}
+          {([undefined,'store','online'] as const).map(c=><button type="button" key={c??'all'} aria-pressed={c===channel}
             onClick={()=>{if(c!==channel){setChannel(c);submit(false);}}}>
-            {c==='store'?<Store size={18}/>:<Globe size={18}/>}{channels[c]}
+            {c?channels[c]:'不限'}
           </button>)}
         </div>
       </div>
@@ -457,12 +458,13 @@ function CompareCards({user,today,onCard,onCompare,initial,amount,setAmount,stan
       </button>}
     </div>}
     <div role="status">
-      {best!=null&&first.offer?<div className="wo-winner" data-offer-winner={first.node.id}>
+      {submitted&&browse&&matches.length>0?<p className="wo-candidates">{matches.some(m=>m.offer)?
+        offerCandidateNotice:'无匹配优惠'}</p>:best!=null&&first.offer&&channel?<div className="wo-winner" data-offer-winner={first.node.id}>
         <CardFace user={user} node={first.node}/>
         <div className="wo-rec">
           <span className="wo-flex"><CircleCheck size={19}/>{equal?'预计返现并列最高':'这笔消费优先用'}</span>
           <h3>{first.node.name}</h3>
-          <p>{first.offer.channel?channels[channel]:'渠道未注明 · '}{offerRule(first.offer)}，优惠已领取。
+          <p>{channels[channel]} · {offerRule(first.offer)}，优惠已领取。
             {second!=null&&!equal&&<>比 {matches[1].node.name} 多返 <b>{dollars(best-second)}</b>。</>}
           </p>
         </div>
@@ -471,7 +473,7 @@ function CompareCards({user,today,onCard,onCompare,initial,amount,setAmount,stan
       </div>:<div className="wo-panel wo-empty">
         <Layers size={29} aria-hidden="true"/>
         {!submitted?<><h3>{standalone?'这次消费用哪张卡？':'按本次消费比较信用卡'}</h3>
-          <p>{suggestions.length?'输入优惠中的商家全名，确认消费金额和方式。':'暂无可比较的商家，请先为信用卡添加专属优惠。'}</p>
+          <p>{suggestions.length?'输入商家名称即可查看优惠，金额和消费方式均可留空。':'暂无可比较的商家，请先为信用卡添加专属优惠。'}</p>
         </>:!matches.length?<h3>没有可比较的信用卡</h3>:<>
           <h3>暂无符合条件的已领取优惠</h3><p>请核对商家名称、消费渠道和下方各卡的优惠条件。</p>
         </>}
@@ -479,35 +481,36 @@ function CompareCards({user,today,onCard,onCompare,initial,amount,setAmount,stan
     </div>
     {!!matches.length&&<>
       <div className="wo-flex wo-comparison">
-        <h3>逐卡比较</h3><span>{matches.length} 张信用卡</span>
-        <span className="wo-flex">按预计返现 <ArrowDownWideNarrow size={17}/></span>
+        <h3>{browse?'候选优惠':'逐卡比较'}</h3><span>{cardCount} 张信用卡</span>
+        {!browse&&<span className="wo-flex">按预计返现 <ArrowDownWideNarrow size={17}/></span>}
       </div>
       <div className="wo-panel wo-matrix">
         <div className="wo-match wo-head">
-          <span>信用卡</span><span>{channels[channel]}优惠</span><span>状态</span><span>到期日</span><span>预计返现</span>
+          <span>信用卡</span><span>{browse?'优惠条件':channels[channel]+'优惠'}</span><span>状态</span><span>到期日</span><span>{browse?'适用渠道':'预计返现'}</span>
         </div>
-        {matches.map(({node,offer,savingsCents,eligible,reason})=>{
+        {matches.map(({node,offer,savingsCents,eligible,reason,needsReview})=>{
           const content=<>
             <span className="wo-flex wo-card"><CardFace user={user} node={node}/><b>{node.name}</b></span>
             <span className="wo-rule">
               <b>{offer?displayRule(offer):reason}</b>
-              <small>{!offer?'仅比较商家专属优惠':eligible?ruleNotes(offer):reason}</small>
+              <small>{!offer?'仅比较商家专属优惠':eligible?ruleNotes(offer,today):browse&&!needsReview?
+                (offer.capCents!=null?ruleNotes(offer,today):offer.title):reason}</small>
             </span>
-            {offer?<StateTag state={offerState(offer,today)}/>:<span className="wo-tag">—</span>}
+            {offer?<StateTag state={!browse&&needsReview?'unknown':offerState(offer,today)}/>:<span className="wo-tag">—</span>}
             {offer?<Deadline offer={offer} today={today}/>:<span className="wo-date">—</span>}
             <span className="wo-refund" data-best={eligible&&savingsCents===best}>
-              {eligible&&savingsCents!=null?dollars(savingsCents):'—'}
+              {browse&&offer?(offer.channel?channels[offer.channel]:'未注明'):eligible&&savingsCents!=null?dollars(savingsCents):'—'}
             </span>
             {offer&&<ChevronRight size={18} aria-hidden="true"/>}
           </>;
-          return offer?<button type="button" className="wo-match" key={node.id} data-offer-card={node.id}
+          return offer?<button type="button" className="wo-match" key={JSON.stringify([node.id,offer.id])} data-offer-card={node.id}
             onClick={()=>onCard(node.id,offer.id)}>{content}</button>:
             <div className="wo-match" key={node.id} data-offer-card={node.id}>{content}</div>;
         })}
       </div>
     </>}
     <footer className="wo-foot wo-flex">
-      <Info size={16}/>{standalone?'预计返现不含常规返现与积分。':'仅比较已领取且满足条件的专属优惠，不叠加常规返现或积分。'}
+      <Info size={16}/>{browse||standalone?'预计返现不含常规返现与积分。':'仅比较已领取且满足条件的专属优惠，不叠加常规返现或积分。'}
     </footer>
   </section>;
 }

@@ -56,9 +56,10 @@ export function assistantReceiptItems(receipt:AssistantEntryReceipt|null, curren
   for(const item of receipt.targets||[]) {
     if(item.module==='flowNodes'&&item.offerUse){
       const name=item.id.startsWith('account:')?accountNames.get(item.id.slice('account:'.length)):undefined;
-      const {usedOn,spendCents}=item.offerUse;
+      const {usedOn,spendCents,factOnly,reviewReason}=item.offerUse;
       result.push({id:'walletCards:'+item.id,label:'专属优惠',action:'修改',title:name||'卡片优惠',
-        detail:usedOn+' · 已登记消费 $'+(spendCents/100).toFixed(2)+' · 未确认到账'});
+        detail:[usedOn,'本人确认已用',spendCents===undefined?'':'消费 $'+(spendCents/100).toFixed(2),
+          factOnly?reviewReason:'','未确认到账'].filter(Boolean).join(' · ')});
       continue;
     }
     if(item.module==='flowNodes'&&item.offerReview) {

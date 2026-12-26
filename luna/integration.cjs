@@ -38,8 +38,8 @@ function device(label){
 }
 try{
   const a=device('one'),b=device('two'),c=device('three');
-  const {key}=a.run(['sync','create',...a.arg,'--folder',share],credentials);
-  for(const d of [b,c]) d.run(['sync','join',...d.arg,'--folder',share],{...credentials,key});
+  const {key}=a.run(['sync','create',...a.arg,'--folder',share,'--scope','all'],credentials);
+  for(const d of [b,c]) d.run(['sync','join',...d.arg,'--folder',share,'--scope','all'],{...credentials,key});
   const bank=a.post('source-account','accounts',{name:'Synthetic Checking',accountType:'debit',openingBalanceCents:100000,openingDate:date});
   const wallet=a.post('destination-account','accounts',{name:'Demo PayPal',accountType:'debit',openingBalanceCents:0,openingDate:date});
   const cat=a.post('cat','categories',{name:'Demo services'});
@@ -78,5 +78,32 @@ try{
   assert.equal(b.run(['sync','due',...b.arg],{},due+1).skipped,true);
   b.run(['sync','auto','off',...b.arg]);
   assert.equal(b.run(['sync','due',...b.arg],{},due+86400001).skipped,true);
-  console.log(JSON.stringify({ok:true,count,checks:['24h simulated boundary','transfers','subscription','bank offer','reminder','points and redemption','no cash double-counting']}));
+  // A preference must stay local even when an actual use travels to other profiles.
+  const plugin=require(path.resolve(path.dirname(cli),'card-offers-core.mjs'));
+  const product='sapphire';
+  const card=a.run(['card','add',...a.arg,'--name','Chase Sapphire Preferred','--source','new-credit','--apply']).card;
+  const offer=plugin.makeOffer({merchant:'Uber',kind:'fixed',reward:'10',status:'enrolled',min:'0',end:'2029-12-31'});
+  const packet=JSON.parse(plugin.serializePacket({...plugin.makeCard({product,label:'Demo'}),offers:[offer]},[]));
+  const p=a.run(['offers','preview',...a.arg,'--card',card.id],packet);
+  a.run(['offers','commit',...a.arg,'--card',card.id,'--revision',p.baseRevision,'--digest',p.planDigest],packet);
+  a.run(['preferences','set',...a.arg],{expectedRevision:0,rules:{answers:'Keep my replies short.'}});
+  a.sync();b.sync();c.sync();
+  const coupon=(d)=>d.query('walletOfferUsage',{nodeId:card.id})[0];
+  assert.equal(coupon(b).progress.used,0);
+  const use=['offers','use',...b.arg,'--merchant','Uber','--discount','10','--source','ride-used','--apply'];
+  const recorded=b.run(use);
+  assert.equal(recorded.applied,1);
+  assert.equal(recorded.usage.factOnly,true);
+  assert.equal(b.run(use).applied,0);
+  b.sync();a.sync();c.sync();
+  for(const d of [a,b,c]){
+    assert.equal(coupon(d).progress.used,1);
+    assert.equal(coupon(d).progress.unverified,1);
+    assert.equal(d.query('transactions').length,0);
+    assert.equal(d.run(['result',...d.arg],{batchId:recorded.batchId}).batch.targets[0].id,card.id);
+    const prefs=d.run(['preferences','show',...d.arg]).preferences;
+    assert.equal(prefs.revision,d===a?1:0);
+    if(d!==a)assert.deepEqual(prefs.rules,{});
+  }
+  console.log(JSON.stringify({ok:true,count,checks:['profile-private preferences','shared offer use','24h simulated boundary','transfers','subscription','bank offer','reminder','points and redemption','no cash double-counting']}));
 }finally{fs.rmSync(folder,{recursive:true,force:true})}

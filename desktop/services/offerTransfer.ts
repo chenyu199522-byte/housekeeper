@@ -35,6 +35,8 @@ export function parsePacket(text:string):OfferPacket{
     requireKeys(o,['id','title','merchant','merchantZh','category','start','end','channel','rateBps','rewardCents','minCents','capCents','terms','chromeZh','status']);
     if(typeof o.id!=='string'||!isRef(o.id)||ids.has(o.id))throw Error('优惠编号无效或重复。');
     ids.add(o.id);
+    if(o.channel==='unknown')delete o.channel;
+    if(typeof o.category==='string'&&!o.category.trim())delete o.category;
     validateOffer(o as CardOffer,true);
     if(o.merchantZh!==undefined){
       if(typeof o.merchantZh!=='string'||o.merchantZh.length>160)throw Error('插件商家译名格式错误。');
@@ -60,7 +62,9 @@ export function parsePacket(text:string):OfferPacket{
 function signature(o:CardOffer){
   return JSON.stringify([o.merchant?.trim().toLowerCase(),o.start,o.end,o.channel,o.minCents||0,o.rateBps,o.rewardCents,o.capCents, o.channel&&(o.rateBps||o.rewardCents)?null:o.terms?.trim().replace(/\s+/g,' ')]);
 }
-const same=(a:CardOffer,b:CardOffer)=>signature(a)===signature(b)&&a.status===b.status&&
+// Keep the coarse signature for duplicate detection. An explicit zero minimum
+// can complete previously missing terms, but missing data cannot erase it.
+const same=(a:CardOffer,b:CardOffer)=>signature(a)===signature(b)&&a.minCents===b.minCents&&a.status===b.status&&
   a.title===b.title&&a.terms===b.terms&&a.category===b.category;
 export function previewImport(user:User,id:string,text:string){
   const packet=parsePacket(text);
@@ -87,9 +91,11 @@ export function previewImport(user:User,id:string,text:string){
     byId.set(o.source.offer,o);
   }
   const locked=(o:CardOffer,incoming:ExchangeOffer)=>o.corrected||o.archived||o.usageRule||o.uses?.length||o.usedOn||o.receivedOn||
-    (o.status==='enrolled'&&incoming.status!=='enrolled')||!!(o.channel&&!incoming.channel);
+    (o.status==='enrolled'&&incoming.status!=='enrolled')||!!(o.channel&&!incoming.channel)||
+    (o.minCents!==undefined&&incoming.minCents===undefined);
   for(const incoming of packet.offers){
     const old=byId.get(incoming.id);
+    if(old?.category&&!incoming.category&&old.merchant===incoming.merchant)incoming.category=old.category;
     if(old?.channel&&old.channelOrigin&&old.terms===incoming.terms&&(!incoming.channel||incoming.channel===old.channel)){
       incoming.channel=old.channel;incoming.channelOrigin=old.channelOrigin;incoming.channelEvidence=old.channelEvidence;
     }

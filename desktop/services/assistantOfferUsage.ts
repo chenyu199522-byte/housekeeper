@@ -3,7 +3,7 @@ import {keyOf,merchantOf,reviewable} from './assistantOfferReview';
 import {saveOffer,validCents,type CardOffer} from './cardOffers';
 import {localDateKey,validDate} from './localDate';
 import {merchantDisplay} from './offerReading';
-import {addOfferUse,offerProgress,offerUses} from './offerUsage';
+import {addOfferUse,offerProgress,offerUses,possibleRepeat,useReviewReason} from './offerUsage';
 
 const normalize=(s:string)=>s.replace(/[®™]/g,'').normalize('NFKC').toLowerCase().replace(/[\s'’.-]+/g,'');
 const handle=(v:unknown)=>typeof v==='string'&&/^offer:[a-f0-9]{64}$/.test(v);
@@ -20,16 +20,17 @@ function labels(o:CardOffer){
   return {merchant:merchantOf(o.merchant)!,merchantZh:merchantOf(names.zh),title:merchantOf(o.title)};
 }
 function progress(o:CardOffer,day:string){
-  const {rule,exhausted,used,remainingUses,points,remainingPoints,cashCents,remainingCents,spendCents,qualifyingCents,pending}=offerProgress(o,day);
+  const {rule,exhausted,used,remainingUses,points,remainingPoints,cashCents,remainingCents,spendCents,qualifyingCents,pending,unverified,rows}=offerProgress(o,day);
   const {mode,maxUses,pointsPerDollar,pointsCap,fixedPoints,rateBps,rewardCents,minCents,capCents,period,cumulativeSpend}=rule;
   // Do not forward malformed backup fields, even if the key itself is allowed.
   if(!['single','repeat','ongoing','unknown'].includes(mode)||period!==undefined&&period!=='year'||
     cumulativeSpend!==undefined&&typeof cumulativeSpend!=='boolean'||typeof exhausted!=='boolean'||
     [maxUses,pointsPerDollar,pointsCap,fixedPoints,rateBps,rewardCents,minCents,capCents,used,remainingUses,
-      points,remainingPoints,cashCents,remainingCents,spendCents,qualifyingCents,pending]
+      points,remainingPoints,cashCents,remainingCents,spendCents,qualifyingCents,pending,unverified]
       .some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0)))throw Error('请先在卡夹核实优惠规则与使用记录。');
   return {rule:{mode,maxUses,pointsPerDollar,pointsCap,fixedPoints,rateBps,rewardCents,minCents,capCents,period,cumulativeSpend},
-    exhausted,used,remainingUses,points,remainingPoints,cashCents,remainingCents,spendCents,qualifyingCents,pending};
+    exhausted,used,remainingUses,points,remainingPoints,cashCents,remainingCents,
+    spendCents:rows.some(r=>r.factOnly&&r.spendCents===undefined)?undefined:spendCents,qualifyingCents,pending,unverified};
 }
 
 export async function queryOfferUsage(user:User,request:unknown):Promise<{
@@ -64,24 +65,25 @@ export async function queryOfferUsage(user:User,request:unknown):Promise<{
 export async function recordOfferUse(user:User,nodeId:string,input:Record<string,any>){
   const {cardOfferId,expectedRevision,usedOn,spendCents,ownerConfirmed}=input;
   const today=localDateKey();
-  if(ownerConfirmed!==true||!handle(cardOfferId)||!validCents(spendCents)||!validDate(usedOn)||usedOn>today)
-    throw Error('请先核实本人实际消费、日期、金额与对应优惠。');
+  if(ownerConfirmed!==true||!handle(cardOfferId)||spendCents!==undefined&&!validCents(spendCents)||!validDate(usedOn)||usedOn>today)
+    throw Error('请核实本人已使用的优惠和日期。消费金额如有填写，应为正整数美分。');
   const {offers,cardRevision}=candidates(user,nodeId);
   if(cardRevision!==expectedRevision)throw Error('卡片版本已变化，请重新查询 walletOfferUsage。');
   const keyed=await Promise.all(offers.map(async o=>({o,id:await keyOf(user.id,nodeId,o.id)})));
   const matches=keyed.filter(r=>r.id===cardOfferId);
   if(matches.length!==1)throw Error('这张卡中未找到唯一对应的优惠，请重新核对。');
   const o=matches[0].o;
-  if(o.status!=='enrolled')throw Error('请先核实优惠已领取。');
   const opened=user.cardFlow?.walletProfiles?.find(p=>p.nodeId===nodeId)?.opened;
-  if(opened&&opened>usedOn||o.start&&o.start>usedOn||o.end&&o.end<usedOn)throw Error('消费日应在开卡后及优惠有效期内。');
-  const id='use:'+cardOfferId.slice(6)+':'+usedOn+':'+spendCents;
-  if(offerUses(o).some(r=>r.id===id||r.usedOn===usedOn&&(r.spendCents==null||r.spendCents===spendCents)))
-    throw Error('同一优惠当天已有相同金额或未注明金额的使用记录，请先核对，未重复登记。');
+  if(opened&&opened>usedOn)throw Error('消费日不能早于开卡日。');
+  const id='use:'+cardOfferId.slice(6)+':'+usedOn+':'+(spendCents??'unspecified');
+  if(offerUses(o).some(r=>r.id===id)||possibleRepeat(o,usedOn,spendCents))
+    throw Error('同一优惠当天已有可能重复的使用记录。若确实用了两次，请先核对并在卡片使用记录中补录。');
   const before={...labels(o),cardOfferId,revision:cardRevision,progress:progress(o,usedOn)};
-  const next=addOfferUse(o,{id,usedOn,spendCents},today);
+  const reviewReason=useReviewReason(o,usedOn,spendCents);
+  const fact=reviewReason?{factOnly:true as const,reviewReason}:{};
+  const next=addOfferUse(o,{id,usedOn,spendCents,factOnly:fact.factOnly},today);
   saveOffer(user,nodeId,next,expectedRevision,today);
   const revision=user.cardFlow?.walletProfiles?.find(p=>p.nodeId===nodeId)?.revision;
   if(revision!==cardRevision+1)throw Error('未能核实卡片更新版本，请刷新。');
-  return {before,after:{cardOfferId,usedOn,spendCents,revision,progress:progress(next,usedOn)}};
+  return {before,after:{cardOfferId,usedOn,...(spendCents===undefined?{}:{spendCents}),...fact,revision,progress:progress(next,usedOn)}};
 }

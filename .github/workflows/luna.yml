@@ -4,12 +4,14 @@ on:
   push:
     paths:
       - luna/**
+      - extension/core.mjs
       - desktop/**
       - LICENSE
       - .github/workflows/luna.yml
   pull_request:
     paths:
       - luna/**
+      - extension/core.mjs
       - desktop/**
       - LICENSE
       - .github/workflows/luna.yml
@@ -65,5 +67,11 @@ jobs:
         run: node "$RUNNER_TEMP/luna-package/payroll-acceptance.cjs"
       - name: Verify reminders and acknowledgment on a disposable profile
         run: node "$RUNNER_TEMP/luna-package/alerts-acceptance.cjs"
+      - name: Verify extension export, eligibility and simulator isolation
+        run: |
+          node "$RUNNER_TEMP/luna-package/guide-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/cards-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/offer-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/bank-acceptance.cjs"
       - name: Verify financial round trips and the 24-hour interval
         run: node luna/integration.cjs "$RUNNER_TEMP/luna-package"

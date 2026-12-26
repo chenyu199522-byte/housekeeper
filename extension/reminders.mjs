@@ -95,7 +95,7 @@ export function reminderGroups(state, day=localDay()) {
       if (!groups.has(id)) groups.set(id,{merchant,host:known.get(alias(merchant)),offers:[]});
       groups.get(id).offers.push({
         card:safeText(card.label),rule:receipt?'条款待核对':offerRule(o),status:statuses[o.status],
-        end:o.end||'',start:o.start||'',channel:receipt?'渠道待核对':''
+        end:o.end||'',start:o.start||'',channel:receipt||!['online','both'].includes(o.channel)?'渠道待核对':''
       });
     };
     for (const o of card.offers) {

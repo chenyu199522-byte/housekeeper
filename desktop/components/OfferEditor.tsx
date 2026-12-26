@@ -24,13 +24,13 @@ function OfferFields({o}:{o?:CardOffer}){
     <label>分类<input name="category" maxLength={40} defaultValue={o?.category} placeholder="选填，如超市百货"/></label>
     <label className="oe-full">优惠名称<input name="title" maxLength={100} defaultValue={o?.title} placeholder="选填，默认使用商家名称"/></label>
     <label>领取状态<select name="status" defaultValue={o?.status??'unknown'}><option value="unknown">待核实</option><option value="available">待领取</option><option value="enrolled">已领取</option></select></label>
-    {(!o?.source||o.channel)&&<label>适用渠道 · 选填<select name="channel" defaultValue={o?.channel??''}><option value="">未注明</option><option value="both">门店和线上</option><option value="store">仅门店</option><option value="online">仅线上</option></select></label>}
+    <label>适用渠道<select name="channel" defaultValue={o?.channel??''}><option value="">待核实</option><option value="both">门店和线上</option><option value="store">仅门店</option><option value="online">仅线上</option></select></label>
     <label>优惠方式<select name="rule" value={rule} onChange={e=>setRule(e.target.value)}>
       <option value="rate">按比例返现</option><option value="fixed">固定金额</option><option value="unknown">仅记录条款</option>
     </select></label>
     {rule!=='unknown'?<label>{rule==='rate'?'返现比例 (%)':'返现金额 ($)'}<input key={rule} name="value" inputMode="decimal" required defaultValue={money(rule==='rate'?o?.rateBps:o?.rewardCents)} placeholder="例如 10"/></label>:<span/>}
-    <label>消费门槛 ($)<input name="minimum" inputMode="decimal" defaultValue={money(o?.minCents)} placeholder="不填则不设门槛"/></label>
-    <label>返现上限 ($)<input name="cap" inputMode="decimal" defaultValue={money(o?.capCents)} placeholder="不填则不设上限"/></label>
+    <label>消费门槛 ($)<input name="minimum" inputMode="decimal" defaultValue={money(o?.minCents)} placeholder="无门槛填 0，留空待核实"/></label>
+    <label>返现上限 ($)<input name="cap" inputMode="decimal" defaultValue={money(o?.capCents)} placeholder={rule==='rate'?'比例返现留空待核实':'选填'}/></label>
     <label>开始日<WheelInput name="start" type="date" defaultValue={o?.start}/></label>
     <label>截止日<WheelInput name="end" type="date" defaultValue={o?.end}/></label>
     <label className="oe-full">{o?.source?'银行优惠原文':'使用条款'}<textarea name="terms" rows={o?.source?4:2} maxLength={800} defaultValue={o?.terms} placeholder="选填，如礼品卡不参加。请勿输入卡号。"/></label>

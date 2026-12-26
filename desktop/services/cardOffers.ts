@@ -1,7 +1,7 @@
 import type {User} from '../types';
 import {cardFlowStateOf,flowNodes,type FlowNode} from './cardFlowModel';
 import {profileOf,setWalletProfile,walletProduct,walletQueue,type WalletProfile} from './walletBenefits';
-import {offerProgress,offerUses,validateOfferUses,type OfferUse} from './offerUsage';
+import {offerProgress,offerUses,validateOfferUses,type OfferUse,type OfferProgress} from './offerUsage';
 import type {OfferUsageRule} from './offerUsageRule';
 import {localDateKey,validDate} from './localDate';
 
@@ -15,10 +15,10 @@ export type CardOffer={
   source?:{card:string;offer:string;at:string};
 };
 export const getOffers=(user:User,id:string):CardOffer[]=>profileOf(user,id)?.offers??[];
-export function offerState(offer:CardOffer,today:string){
+export function offerState(offer:CardOffer,today:string,progress?:OfferProgress){
   if(offer.archived)return 'archived';
   if(offer.uses?.length||offer.usedOn){
-    const p=offerProgress(offer,today);
+    const p=progress??offerProgress(offer,today);
     if(p.exhausted||p.rule.mode==='unknown'&&p.used>0)return p.pending?'used':'received';
   }
   if(offer.end&&offer.end<today)return 'expired';
@@ -31,9 +31,33 @@ export function offerRule(o:CardOffer){
   return reward?(o.minCents?'满 '+dollars(o.minCents)+' ':'')+'返 '+reward:'条件待核实';
 }
 export const validCents=(n:unknown,zero=false):n is number=>Number.isSafeInteger(n)&&Number(n)>=(zero?0:1)&&Number(n)<=999999999;
-export function quoteOffer(o:CardOffer,amountCents:number,today=localDateKey()){
+// Quoting raw terms and recommending a payment method have different requirements.
+// In particular, a missing channel is not permission to pay either way. Keep the
+// original receipt and usage history untouched until the missing facts are verified.
+export function offerReview(o:CardOffer,today:string,p:OfferProgress=offerProgress(o,today)){
+  const channel:OfferChannel|'unknown'=o.channel==='both'||o.channel==='online'||o.channel==='store'?o.channel:'unknown';
+  const {rule,remainingUses}=p;
+  const unknownUsage=p.unverified>0||p.rows.some(row=>row.receivedOn?!validCents(row.receivedCents,true):
+    (rule.rateBps||rule.cumulativeSpend)&&!validCents(row.spendCents));
+  const remainingCents=unknownUsage?undefined:p.remainingCents;
+  function reason(){
+    if(o.status!=='enrolled'&&o.status!=='available')return '领取状态待核实';
+    if(channel==='unknown')return '适用渠道待核实';
+    if(!validCents(o.minCents,true))return '消费门槛待核实';
+    if(!!o.rewardCents===!!o.rateBps||o.rewardCents!==undefined&&!validCents(o.rewardCents)||
+      o.rateBps!==undefined&&(!validCents(o.rateBps)||o.rateBps>10000)||
+      rule.minCents!==o.minCents||rule.rateBps!==o.rateBps||rule.rewardCents!==o.rewardCents)return '条件待核实';
+    if(rule.mode==='repeat'&&!validCents(remainingUses,true)||rule.mode==='unknown'&&p.used>0&&!p.exhausted)
+      return '剩余次数待核实';
+    if(unknownUsage||(o.rateBps!==undefined||o.capCents!==undefined)&&!validCents(remainingCents,true)||
+      o.capCents!==undefined&&o.capCents!==rule.capCents)return '剩余返现待核实';
+  }
+  return {channel,remainingCents,remainingUses:unknownUsage?undefined:remainingUses,reviewReason:reason()};
+}
+export function quoteOffer(o:CardOffer,amountCents:number,today=localDateKey(),progress?:OfferProgress){
   if(!validCents(amountCents,true)||!!o.rateBps===!!o.rewardCents)return;
-  const p=offerProgress(o,today);
+  const p=progress??offerProgress(o,today);
+  if(p.unverified>0)return;
   if(p.exhausted)return 0;
   if(p.rule.cumulativeSpend)amountCents+=p.qualifyingCents;
   if(amountCents<(o.minCents??0))return 0;
@@ -52,26 +76,43 @@ export function offerMerchants(user:User){
   for(const card of cards(user))for(const o of getOffers(user,card.id))if(o.merchant&&!o.archived)names.set(key(o.merchant),o.merchant);
   return [...names.values()].sort((a,b)=>a.localeCompare(b));
 }
-export type OfferMatch={node:FlowNode;offer?:CardOffer;savingsCents?:number;reason:string;eligible:boolean};
-function candidate(node:FlowNode,o:CardOffer,amount:number,channel:'store'|'online',today:string):OfferMatch{
-  const state=offerState(o,today);
-  const value=quoteOffer(o,amount,today);
+export type OfferMatch={node:FlowNode;offer?:CardOffer;savingsCents?:number;reason:string;eligible:boolean;needsReview?:boolean};
+export const offerCandidateNotice='以下为全部候选，实际优惠以条款为准。';
+type PurchaseChannel='store'|'online';
+function candidate(node:FlowNode,o:CardOffer,amount:number|undefined,channel:PurchaseChannel|undefined,today:string):OfferMatch{
+  const p=offerProgress(o,today);
+  const state=offerState(o,today,p);
+  const {reviewReason}=offerReview(o,today,p);
+  const value=!reviewReason&&amount!==undefined&&channel?quoteOffer(o,amount,today,p):undefined;
   const reason=state==='expired'?'已过期':state==='upcoming'?'尚未开始':
-    state==='used'||state==='received'?'已使用':
-    o.channel&&o.channel!=='both'&&o.channel!==channel?(o.channel==='store'?'仅门店':'仅线上'):
+    p.exhausted&&!p.unverified?'已使用':
+    reviewReason?reviewReason:
+    channel&&o.channel!=='both'&&o.channel!==channel?(o.channel==='store'?'仅门店':'仅线上'):
+    !channel||amount===undefined?(state==='available'?'需先领取':'候选优惠'):
     value===undefined?'条件待核实':!value&&amount<(o.minCents??0)?'未达门槛':
     state==='available'?'需先领取':state!=='enrolled'?'领取状态待核实':value===0?'预计无返现':'';
-  return reason?{node,offer:o,eligible:false,reason}:{node,offer:o,eligible:true,savingsCents:value,reason:'已领取'};
+  return reason?{node,offer:o,eligible:false,reason,needsReview:reason===reviewReason}:
+    {node,offer:o,eligible:true,savingsCents:value,reason:'已领取'};
 }
-export function compareOffers(user:User,merchant:string,amountCents:number,channel:'store'|'online',today:string):OfferMatch[]{
-  if(!validDate(today)||!validCents(amountCents)||!merchant.trim()||merchant.trim().length>80||!['store','online'].includes(channel))return [];
+// Browsing shows every matching offer, including ones whose conditions need
+// review. Only rank a single best offer per card for a concrete purchase.
+export function offerGroups(user:User,merchant:string,amountCents:number|undefined,channel:PurchaseChannel|undefined,today:string):OfferMatch[][]{
+  if(!validDate(today)||amountCents!==undefined&&!validCents(amountCents)||!merchant.trim()||merchant.trim().length>80||
+      channel!==undefined&&!['store','online'].includes(channel))return [];
+  const browse=amountCents===undefined||channel===undefined;
   const target=key(merchant);
   const rank=(m:OfferMatch)=>m.eligible?m.savingsCents!:m.reason==='需先领取'?0:m.offer?-1:-2;
   const order=(a:OfferMatch,b:OfferMatch)=>rank(b)-rank(a)||(a.offer?.end??'9999').localeCompare(b.offer?.end??'9999');
-  return cards(user).map((node):OfferMatch=>getOffers(user,node.id)
-    .filter(o=>!o.archived&&o.merchant&&key(o.merchant)===target)
-    .map(o=>candidate(node,o,amountCents,channel,today)).sort(order)[0]??{node,eligible:false,reason:'无匹配优惠'}
-  ).sort(order);
+  const groups=cards(user).map((node):OfferMatch[]=>{
+    const matches=getOffers(user,node.id).filter(o=>!o.archived&&o.merchant&&key(o.merchant)===target)
+      .map(o=>candidate(node,o,amountCents,channel,today));
+    if(!matches.length)return [{node,eligible:false,reason:'无匹配优惠'}];
+    return browse?matches:[matches.sort(order)[0]];
+  });
+  return groups.sort(([a],[b])=>browse?Number(!!b.offer)-Number(!!a.offer):order(a,b));
+}
+export function compareOffers(user:User,merchant:string,amountCents:number|undefined,channel:PurchaseChannel|undefined,today:string){
+  return offerGroups(user,merchant,amountCents,channel,today).flat();
 }
 
 // Same calendar-year convention as the existing benefit records. The wallet is
@@ -93,9 +134,9 @@ export function validateOffer(o:CardOffer, fromPacket=false){
   check(str(o.title,100)&&str(o.merchant,80),'请填写商家和优惠名称。');
   check(!/(?:\d[ -]?){13,19}|sk-[a-zA-Z0-9_-]{12,}/.test([o.title,o.category,o.merchant,o.terms].join('\n')),'请勿填写完整卡号或密钥。');
   check((o.category===undefined||str(o.category,40))&&(o.terms===undefined||str(o.terms,800)),'请检查分类和条款长度。');
-  // Old extension packets still require a confirmed enrollment and terms.
-  const optionalChannel=o.channel===undefined && (!fromPacket||o.status==='enrolled'&&!!o.terms?.trim());
-  check((optionalChannel||['store','online','both'].includes(o.channel!))&&['available','enrolled','unknown'].includes(o.status!),'请检查领取状态和渠道。');
+  const legacyFact=!fromPacket&&o.status===undefined&&o.uses?.length&&o.uses.every(u=>u.factOnly===true);
+  check((o.channel===undefined||['store','online','both'].includes(o.channel))&&
+    (legacyFact||['available','enrolled','unknown'].includes(o.status!)),'请检查领取状态和渠道。');
   check((o.start===undefined||validDate(o.start))&&(o.end===undefined||validDate(o.end))&&!(o.start&&o.end&&o.end<o.start),'请核对优惠起止日期。');
   check(o.rateBps===undefined||validCents(o.rateBps)&&o.rateBps<=10000,'返现比例应在 0.01% 到 100% 之间。');
   check(o.rewardCents===undefined||validCents(o.rewardCents),'固定返现金额不正确。');

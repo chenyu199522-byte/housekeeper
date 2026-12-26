@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
 const {DatabaseSync, backup} = require('node:sqlite');
-const version = '0.2.0-test.3';
+const version = '0.2.0-test.4';
 const requested = process.env.LUNA_HOME === undefined ? path.join(__dirname,'data') : path.resolve(process.env.LUNA_HOME);
 // macOS may alias /var to /private/var. Keep the final directory's link check
 // while using the same physical parent path as the sync transport.
@@ -216,9 +216,19 @@ function open({write=false,copy,init=false,sessionCommand=false}={}) {
   if(copy!==undefined)checkSession();
   const file = copy===undefined ? primary : location('restored',copy);
   const db = connect(file,write);
+  const priorZone=process.env.TZ;
+  function resetZone(){
+    if(priorZone===undefined)delete process.env.TZ;
+    else process.env.TZ=priorZone;
+  }
   try {
     const userId = validate(db);
     if(!sessionCommand&&copy===undefined)requireLogin(db,userId);
+    const storedZone=db.prepare("SELECT v FROM kv WHERE k='luna_local_zone_v1'").get()?.v;
+    if(storedZone){
+      check(/^[A-Za-z][\w/+-]{0,79}$/.test(storedZone),'Invalid profile time zone.');
+      process.env.TZ=new Intl.DateTimeFormat('en',{timeZone:storedZone}).resolvedOptions().timeZone;
+    }
     const {detach,...methods} = attach(db,write,userId,bundle);
     active = true;
     let closed = false;
@@ -232,11 +242,11 @@ function open({write=false,copy,init=false,sessionCommand=false}={}) {
         }
         db.exec(success ? 'COMMIT' : 'ROLLBACK');
       } finally {
-        try { db.close(); } finally { detach(); active=false; }
+        try { db.close(); } finally { detach(); resetZone(); active=false; }
       }
     }
     return {db,write,userId,created,close,...methods};
-  } catch (error) { db.close(); throw error; }
+  } catch (error) { resetZone(); db.close(); throw error; }
 }
 async function withRuntime(options,callback) {
   const rt = open(options);

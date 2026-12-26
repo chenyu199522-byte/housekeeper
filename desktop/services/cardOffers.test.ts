@@ -152,7 +152,9 @@ describe('导入运通已领优惠，不要求先填渠道',()=>{
     expect(receipt.status).toBe('enrolled');
     expect(quoteOffer(receipt,10000)).toBe(1000);
     for(const ch of ['store','online'] as const)
-      expect(compareOffers(u,'Walmart',10000,ch,day).find(r=>r.offer)).toMatchObject({eligible:true,savingsCents:1000});
+      expect(compareOffers(u,'Walmart',10000,ch,day).find(r=>r.offer)).toMatchObject({
+        eligible:false,needsReview:true,reason:'适用渠道待核实',
+      });
     expect(()=>saveOffer(structuredClone(u),node,{...receipt,usedOn:day},1,day)).not.toThrow();
     expect(annualValue(profileOf(u,node),'2026','$95').offers).toBe(0);
     expect(commitImport(u,node,text,1)).toMatchObject({added:0,updated:0,reviewCount:0});
@@ -175,10 +177,26 @@ describe('导入运通已领优惠，不要求先填渠道',()=>{
     expect(getOffers(u,node)[0].title).toBe('核对过的优惠');
     expect(getOffers(u,node)).toHaveLength(98);
   });
-  it('keeps full validation for drafts, forged settlement fields, and invalid channels',()=>{
-    for(const patch of [{status:'unknown'},{status:'available'},{terms:''},{terms:'  '},{channel:null},{channel:'any'},{usedOn:day},{receivedCents:10}])
+  it('allows omitted channels and categories but still rejects forged settlement fields and invalid channels',()=>{
+    for(const patch of [{terms:''},{terms:'  '},{channel:null},{channel:'any'},{usedOn:day},{receivedCents:10}])
       expect(()=>parsePacket(packet({...incoming,...patch}))).toThrow();
+    for(const status of ['unknown','available','enrolled']){
+      for(const channel of ['unknown',undefined]){
+        const [row]=parsePacket(packet({channel,category:'',status})).offers;
+        expect(row.status).toBe(status);
+        expect(row.channel).toBeUndefined();
+        expect(row.category).toBeUndefined();
+      }
+    }
     expect(()=>validateOffer({...blue,...incoming})).not.toThrow();
+  });
+  it('preserves a previous category on sparse updates and lets a subsequent confirmed channel complete the same offer',()=>{
+    const user=seed();
+    commitImport(user,node,packet({channel:undefined,category:'Groceries'}),0);
+    const original=getOffers(user,node)[0];
+    commitImport(user,node,packet({channel:'online',category:''},'2025-12-11'),1);
+    expect(getOffers(user,node)).toMatchObject([{id:original.id,channel:'online',category:'Groceries'}]);
+    expect(compareOffers(user,'Walmart',10000,'online',day)[0].eligible).toBe(true);
   });
 });
 

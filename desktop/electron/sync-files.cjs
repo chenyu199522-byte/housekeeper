@@ -7,6 +7,52 @@ const {randomBytes,createHash,createCipheriv,createDecipheriv}=require('node:cry
 const derive=require('node:util').promisify(require('node:crypto').scrypt)
 const DAY=86400000
 const loginError='同步账户、密码或配对密钥不匹配 / Check the sync account, password and pairing key'
+const scopeError='同步范围未确认或与空间不符 / Choose the same explicit sync scope on each device'
+const finance={
+  collections:['bankRewards','ubLedger','transactions','financeDebts','financeRecurring','financeBudgets','financeGoals'],
+  profileRows:['financeAccounts','financeAccountTransfers','financeReminders','financeCategoryDefinitions',
+    'financeProjects','financeStatementImports','assistantEntries'],
+  fields:['financeModules.tax','financeModules.points','financeModules.planner','workIncome','rewardAssets','cardFlow',
+    'bankImport','financeReminderDismissals','transactionDisplay','financeCategories','uberProjectId','uberExchangeRate','currency'],
+  receiptModules:['accounts','transactions','categories','projects','reminders','transfers','subscriptions','budgets',
+    'goals','debts','workIncome','payroll','workExpenses','weeklyCardIncome','vehicles','settlements','rewardOffers',
+    'rewardRules','rewardAccounts','rewardDd','rewardEntries','cardPlans','cardInquiries','cardHistory','taxAnnual',
+    'pointAccounts','pointRedemptions','cardFlow','flowNodes'],
+}
+const journal={collections:['journal'],profileRows:['journalMoods','assistantEntries'],fields:[],receiptModules:['journal']}
+const scopes={finance,journal,all:{
+  collections:[...finance.collections,'journal','events','todos','checklists','habits','books','archives',
+    'archiveCatalogs','assistantArchive'],
+  profileRows:[...finance.profileRows,'journalMoods','calendarCategories','reminderBoard.countdowns'],
+  fields:[...finance.fields,'moduleData','reminderBoard.countdownCategories'],
+  receiptModules:['*'],
+}}
+function describeScope(scope){
+  requireThat(typeof scope==='string' && Object.hasOwn(scopes,scope),scopeError)
+  return structuredClone(scopes[scope])
+}
+// Check both sender and recipient, including deletion markers and saved cursors.
+// The renderer filters before serialization, but is not the trust boundary.
+function validateScopedRecord(scope,key,value){
+  const groups=scopes[scope]
+  const [kind,name,id,extra]=key.split('/')
+  const valid=kind==='p' ? id===undefined&&groups.fields.includes(name)
+    : !!id&&extra===undefined&&(kind==='u'?groups.profileRows:groups.collections).includes(name)
+  requireThat(valid,scopeError)
+  if(!value || scope==='all'||name!=='assistantEntries')return
+  requireThat(Object.keys(value).every(k=>['batchId','digest','createdAt','applied','undoneAt','targets','afterRevision'].includes(k))&&
+    key==='u/assistantEntries/'+encodeURIComponent(value.batchId)&&value.afterRevision===''&&
+    typeof value.createdAt==='string'&&Number.isInteger(value.applied)&&
+    (value.undoneAt===undefined||typeof value.undoneAt==='string')&&typeof value.digest==='string'&&
+    Array.isArray(value.targets),scopeError)
+  if(!value.targets.length){
+    requireThat(/^mixed:[a-f0-9]{64}$/.test(value.digest)&&value.applied===0,scopeError)
+    return
+  }
+  requireThat(/^[a-f0-9]{64}$/.test(value.digest)&&value.targets.every(t=>t&&
+    groups.receiptModules.includes(t.module)&&typeof t.id==='string'&&typeof t.action==='string'&&
+    Object.keys(t).every(k=>['module','action','id'].includes(k))),scopeError)
+}
 function accountName(value){
   const account=typeof value==='string'?value.normalize('NFKC').trim().toLowerCase():''
   requireThat(/^[\p{L}\p{N}@.+_-]{3,80}$/u.test(account),'请输入 3 到 80 位账户名 / Use a 3–80 character account name')
@@ -82,12 +128,13 @@ function decode(s){
 }
 const room=k=>sha(Buffer.concat([Buffer.from('hk-space-1:'),k])).slice(0,32)
 const remotePath=(folder,space)=>path.join(folder,'Housekeeper-Sync-'+space)
-function cleanRecords(rows){
+function cleanRecords(rows,scope){
   requireThat(Array.isArray(rows)&&rows.length<=250000,errorText)
   const result=new Map()
   for(const row of rows){
     requireThat(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&/^[cpu]\//.test(row[0])&&row[0].length<2048&&
       !result.has(row[0])&&row[1]!==null&&row[1]!==undefined,errorText)
+    validateScopedRecord(scope,row[0],row[1])
     result.set(row[0],row[1])
   }
   return result
@@ -140,9 +187,10 @@ function duplicateCharges(heads,history,origins){
 // Each record tracks its own causal parents. Nothing relies on wall-clock ordering.
 // Concurrent edits remain different heads until an explicit, version-bound resolution.
 async function exchange(ctx,input,dir,secret,previous){
-  const local=cleanRecords(input.records)
+  const local=cleanRecords(input.records,ctx.scope)
   const known=new Set(previous.seen||[])
   const base=new Map(previous.base||[])
+  for(const key of base.keys())validateScopedRecord(ctx.scope,key,null)
   const history=new Map(),heads=new Map(),required=new Set(),origins=new Map()
   function origin(key,id,parents){
     if(key.startsWith('c/transactions/')&&!parents.length)origins.set(key,[...(origins.get(key)||[]),id])
@@ -154,7 +202,8 @@ async function exchange(ctx,input,dir,secret,previous){
   for(const name of names){
     const id=name.slice(0,32)
     const packet=unseal(secret,ctx.spaceId+'/'+id,await bytes(path.join(dir,name)))
-    requireThat(packet.v===1&&packet.id===id&&idOk(packet.device)&&Array.isArray(packet.changes)&&packet.changes.length>0,errorText)
+    requireThat(packet.v===ctx.protocol && (ctx.protocol===1 ? ctx.scope==='all' : packet.scope===ctx.scope),scopeError)
+    requireThat(packet.id===id&&idOk(packet.device)&&Array.isArray(packet.changes)&&packet.changes.length>0,errorText)
     requireThat(Array.isArray(packet.requires)&&packet.requires.every(idOk)&&!packet.requires.includes(id),errorText)
     for(const prior of packet.requires)required.add(prior)
     const touched=new Set()
@@ -162,6 +211,7 @@ async function exchange(ctx,input,dir,secret,previous){
       const [key,parents,value]=change
       requireThat(typeof key==='string'&&!touched.has(key)&&Array.isArray(parents)&&parents.every(idOk)&&
         value!==undefined&&/^[cpu]\//.test(key),errorText)
+      validateScopedRecord(ctx.scope,key,value)
       touched.add(key)
       origin(key,id,parents)
       if(!heads.has(key))heads.set(key,new Map())
@@ -189,7 +239,7 @@ async function exchange(ctx,input,dir,secret,previous){
       // Different rows may be produced by two incompatible uses of a batch ID.
       // Accepting only its receipt would orphan (or double post) the other rows.
       const active=[...choices.values()].map(c=>c.value).filter(r=>r&&!r.undoneAt)
-      const plan=r=>canonical((r.targets||[]).map(t=>[t.module,t.action,t.id]))
+      const plan=r=>r.digest?.startsWith('mixed:')?r.digest:canonical((r.targets||[]).map(t=>[t.module,t.action,t.id]))
       const targets=new Set(active.map(plan))
       if(examined.has(key)&&active.length&&local.get(key)?.undoneAt)
         requireThat(targets.has(plan(local.get(key))),'请从仍有效的原始批次确认 / Resolve from the device with the active batch')
@@ -214,7 +264,8 @@ async function exchange(ctx,input,dir,secret,previous){
   if(edits.length){
     const id=token()
     const meta={device:ctx.deviceId,observed:previous.accepted||[],requires:[...history.keys()].filter(x=>!required.has(x))}
-    await write(path.join(dir,id+'.hks'),seal(secret,ctx.spaceId+'/'+id,{v:1,id,...meta,changes:edits}),true)
+    const version=ctx.protocol===1 ? {v:1} : {v:2,scope:ctx.scope}
+    await write(path.join(dir,id+'.hks'),seal(secret,ctx.spaceId+'/'+id,{...version,id,...meta,changes:edits}),true)
     for(const dep of meta.requires)required.add(dep)
     history.set(id,meta)
     for(const [key,parents,value] of edits){
@@ -257,10 +308,15 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     let state
     try{await checkFolder(privateRoot)}catch(e){if(e.code!=='ENOENT')throw e}
     try{state=JSON.parse((await bytes(file)).toString('utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+    const needsScope=()=>Boolean(state?.accountId&&!state.scope)
     const status=()=>{
       if(!state)return {enabled:false,automatic:false,loggedIn:false,conflicts:0}
+      if(needsScope())return {enabled:false,automatic:false,loggedIn:false,needsScope:true,
+        account:state.account,accountId:state.accountId,folder:state.folder,deviceId:state.deviceId,spaceId:state.spaceId,
+        canExportKey:!!(state.enabled&&state.secret),error:scopeError}
       const {secret,wrapped,log,pending,reviewHash,...publicInfo}=state
-      return {...publicInfo,loggedIn:!!(state.enabled&&state.secret&&state.accountId),automatic:!!(state.automatic&&state.enabled),
+      return {...publicInfo,scopeKeys:describeScope(state.scope),
+        loggedIn:!!(state.enabled&&state.secret&&state.accountId),automatic:!!(state.automatic&&state.enabled),
         nextDue:state.automatic&&state.enabled?new Date(state.lastSuccess?Date.parse(state.lastSuccess)+DAY:clock()).toISOString():undefined}
     }
     const save=async()=>{
@@ -273,6 +329,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       const value=JSON.parse(state.wrapped?safeStorage.decryptString(Buffer.from(state.secret,'base64')):state.secret)
       const key=decode(value.key),seed=decode(value.seed)
       requireThat(room(key)===state.spaceId&&sha('hk-owner:'+state.account+':'+state.spaceId)===state.accountId&&value.profile===profile,loginError)
+      requireThat(value.scope===state.scope&&value.protocol===state.protocol,scopeError)
       return {key,seed}
     }
     const getKey=()=>session().key
@@ -281,7 +338,8 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     if(action==='status')return status()
     if(action==='forget'){
       if(state){
-        state={account:state.account,accountId:state.accountId,enabled:false,automatic:false,conflicts:0}
+        state={account:state.account,accountId:state.accountId,scope:state.scope,protocol:state.protocol,
+          enabled:false,automatic:false,conflicts:0}
         await save()
       }
       return status()
@@ -291,7 +349,10 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       return status()
     }
     if(action==='create'||action==='join'){
-      requireThat(!state?.enabled,'请先停用当前同步 / Disable existing sync first')
+      const scope=p.scope
+      describeScope(scope)
+      requireThat(!state?.enabled||needsScope(),'请先停用当前同步 / Disable existing sync first')
+      requireThat(!state?.accountId||scope===(state.scope||'all'),scopeError)
       const account=accountName(p.account)
       const seed=action==='create'?randomBytes(32):decode(p.key)
       const key=await credential(account,p.password,seed)
@@ -313,20 +374,24 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       requireThat(!inside(realRoot,folder)&&!inside(folder,realRoot),'请将同步文件夹与本机数据分开 / Keep sync and local data separate')
       const wrapped=!!safeStorage
       if(wrapped)requireThat(safeStorage.isEncryptionAvailable(),'无法使用系统密钥库 / System key storage unavailable')
-      const material=JSON.stringify({key:keyString(key),seed:keyString(seed),profile})
-      const secret=wrapped?safeStorage.encryptString(material).toString('base64'):material
       if(action==='create'){
         await fs.mkdir(dir,{mode:0o700})
-        await write(path.join(dir,'pair'),seal(key,spaceId,{spaceId,accountId,v:1}),true)
+        // v1 clients reject this manifest before they can publish an unfiltered profile.
+        await write(path.join(dir,'pair'),seal(key,spaceId,{spaceId,accountId,v:2,scope}),true)
       }
       let manifest
       try{
         await checkFolder(dir)
         manifest=unseal(key,spaceId,await bytes(path.join(dir,'pair')))
       }catch{throw Error(loginError)}
-      requireThat(manifest.v===1&&manifest.spaceId===spaceId&&manifest.accountId===accountId,loginError)
+      requireThat(manifest.spaceId===spaceId&&manifest.accountId===accountId,loginError)
+      const protocol=manifest.v
+      requireThat((protocol===2&&manifest.scope===scope || protocol===1&&scope==='all'&&!manifest.scope)&&
+        (!state?.protocol||state.protocol===protocol),scopeError)
+      const material=JSON.stringify({key:keyString(key),seed:keyString(seed),profile,scope,protocol})
+      const secret=wrapped?safeStorage.encryptString(material).toString('base64'):material
       const rejoining=state?.spaceId===spaceId
-      state={...(rejoining?state:{}),account,accountId,spaceId,deviceId:rejoining?state.deviceId:token(),enabled:true,
+      state={...(rejoining?state:{}),account,accountId,spaceId,scope,protocol,deviceId:rejoining?state.deviceId:token(),enabled:true,
         folder,automatic:p.automatic===true,secret,wrapped,error:undefined}
       await save()
       return {...status(),...(action==='create'?{key:keyString(seed)}:{})}
@@ -334,7 +399,10 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     requireThat(state,'尚未配对 / Not paired')
     if(action==='export-key')return {...status(),key:keyString(session().seed)}
     requireThat(state.enabled,'同步未开启 / Sync disabled')
+    requireThat(!needsScope() && Object.hasOwn(scopes,state.scope) &&
+      (state.protocol===2||state.protocol===1&&state.scope==='all'),scopeError)
     if(action==='configure'){
+      requireThat(!Object.hasOwn(p,'scope'),scopeError)
       requireThat(typeof p.automatic==='boolean',errorText)
       state.automatic=p.automatic
       await save()
@@ -355,6 +423,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       return status()
     }
     requireThat(action==='exchange','Unknown sync request')
+    requireThat(p.scope===state.scope,scopeError)
     try{
       const dir=remotePath(state.folder,state.spaceId)
       const realRoot=await fs.realpath(root)
@@ -363,11 +432,12 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       await checkFolder(dir)
       const key=getKey()
       const manifest=unseal(key,state.spaceId,await bytes(path.join(dir,'pair')))
-      requireThat(manifest.spaceId===state.spaceId&&manifest.accountId===state.accountId&&manifest.v===1,errorText)
+      requireThat(manifest.spaceId===state.spaceId&&manifest.accountId===state.accountId&&manifest.v===state.protocol&&
+        (manifest.v===1 ? state.scope==='all'&&!manifest.scope : manifest.scope===state.scope),scopeError)
       const previous=decodeLog(state.log,key)
       // A crash after the local commit may leave only the final acknowledgement outstanding.
       if(state.pending){
-        const pending=decodeLog(state.pending.log,key),actual=cleanRecords(p.records)
+        const pending=decodeLog(state.pending.log,key),actual=cleanRecords(p.records,state.scope)
         if(pending.base.every(([k,v])=>fingerprint(k,actual.get(k)??null)===v.fp))Object.assign(previous,pending)
       }
       const result=await exchange(state,p,dir,key,previous)
@@ -394,5 +464,5 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     return task
   }}
 }
-module.exports={createSyncStore,accountName,credential}
+module.exports={createSyncStore,accountName,credential,describeScope}
 

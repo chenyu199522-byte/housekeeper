@@ -1,6 +1,6 @@
 import {localSummary} from './translation.mjs';
 import {bindTranslation,merchantName} from './language.mjs';
-import {products,channels,statuses,makeOffer,extractDraft,formValues,offerRule,serializePacket,receiptOffer} from './core.mjs';
+import {products,channels,statuses,makeOffer,formValues,offerRule,serializePacket,receiptOffer} from './core.mjs';
 import {issuers,readerKey,demoCard,createDemoProvider,runDemoBatch} from './providers.mjs';
 import {readState,saveState,currentCard,putCard,putOffer,markConfirmed} from './store.mjs';
 import {parseBatch,parseTile,reviewBatch} from './batch.mjs';
@@ -16,6 +16,8 @@ const escape = text => String(text ?? '').replace(/[&<>"']/g,c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const options = (values,selected) => Object.entries(values)
   .map(([value,name])=>`<option value="${value}" ${value === selected ? 'selected' : ''}>${name}</option>`).join('');
+const channelLabel = value => Object.hasOwn(channels,value) ? channels[value] : '渠道待核实';
+const channelOptions = {'':'未注明（选填）',...channels};
 const today = () => {
   const d = new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -138,7 +140,7 @@ function chooseCard() {
 function editOffer(item,draft) {
   const data = item ? formValues(item) : draft ? {...parseTile(draft.raw).fields,status:draft.confirmed?'enrolled':'unknown'} : {};
   if(draft && /\b(?:points?|miles?|membership rewards|ultimate rewards)\b|积分|里程/i.test(draft.raw)&&!data.reward){
-    data.kind='points';data.category='积分';
+    data.kind='points';
   }
   const value = key => escape(data[key]);
   show(item ? '编辑优惠' : '新增优惠',
@@ -156,7 +158,7 @@ function editOffer(item,draft) {
       <label><span id="reward-label">返现（美元）</span><input name="reward" value="${value('reward')}" inputmode="decimal" required maxlength="10" placeholder="如 5"></label>
       <label>消费门槛（美元）<input name="min" value="${value('min')}" inputmode="decimal" maxlength="10" placeholder="选填"></label>
       <label>返现上限（美元）<input name="cap" value="${value('cap')}" inputmode="decimal" maxlength="10" placeholder="选填"></label>
-      <label>适用渠道<select required name="channel"><option value="">请选择</option>${options(channels,data.channel)}</select></label>
+      <label>适用渠道<select name="channel">${options(channelOptions,data.channel)}</select></label>
       <label>领取状态<select name="status">${options(statuses,data.status)}</select></label>
       <label>开始日期<input type="date" name="start" value="${value('start')}"></label>
       <label>结束日期<input type="date" name="end" value="${value('end')}"></label>
@@ -184,7 +186,7 @@ function editOffer(item,draft) {
   } else {
     modal.querySelector('#extract').onclick = () => {
       try {
-        const draft = extractDraft(modal.querySelector('#paste').value);
+        const draft = parseTile(modal.querySelector('#paste').value).fields;
         for (const [key,value] of Object.entries(draft)) inputs[key].value = value;
         updateKind();
         modal.querySelector('details').open = false;
@@ -266,7 +268,7 @@ function verify(card) {
   show('批量核实',`<p>${escape(card.label)} · 只选择你已在银行确认领取的优惠。这里只更新本机状态。</p>
     <label class="check"><input type="checkbox" id="all">全选</label>
     ${items.map((o,i) => `<label class="row">
-      ${merchantIcon(o)}<span><strong>${escape(o.merchant)}</strong><small>${offerRule(o)} · ${channels[o.channel]}</small>
+      ${merchantIcon(o)}<span><strong>${escape(o.merchant)}</strong><small>${offerRule(o)} · ${channelLabel(o.channel)}</small>
       <small>${escape(o.title)}${o.end ? ' · 至 ' + escape(o.end) : ''}</small></span>
       <input type="checkbox" value="${i}" name="confirmed"></label>`).join('')}`,
     `<button type="submit" class="primary" disabled>标记已在银行领取</button>`,
@@ -300,7 +302,7 @@ function listOffers(card) {
     const expiry = o.end && o.end < date ? '已过期' : o.start && o.start > date ? '尚未开始' : '';
     return `<button type="button" class="row" data-item="${i}">
       ${merchantIcon(o)}<span><strong>${name(o)?escape(name(o))+' · ':''}${escape(o.merchant)}</strong>
-        <small>${o.channel === 'both' ? '' : channels[o.channel] + ' · '}${escape(card.translations?.[o.id]?.terms===o.terms&&card.translations?.[o.id]?.zh||localSummary(o)||offerRule(o))}</small>
+        <small>${o.channel === 'both' ? '' : channelLabel(o.channel) + ' · '}${escape(card.translations?.[o.id]?.terms===o.terms&&card.translations?.[o.id]?.zh||localSummary(o)||offerRule(o))}</small>
         ${o.end || expiry ? `<small>${expiry ? expiry + ' ' : ''}${o.end ? '至 ' + escape(o.end) : ''}</small>` : ''}
       </span>
       <span class="tag ${escape(o.status)}">${statuses[o.status]}</span>
@@ -376,8 +378,8 @@ function reviewRows(rows,raw) {
       <span><strong>${escape(r.fields.merchant||'待核对商家')}</strong><small data-note></small></span></label>
     <details><summary>原文与条件</summary><p class="copy-text">${escape(r.raw)}</p>
     ${r.issues.length?'<p class="warn">'+escape(r.issues.join(' '))+'</p>':''}
-    <div class="grid">${Object.entries({merchant:'商家',kind:'类型',reward:'返现（美元或 %）',min:'门槛（美元）',cap:'上限（美元）',channel:'渠道',start:'起始',end:'截止',status:'领取状态'}).map(([k,label])=>{
-      const opts={kind:{fixed:'美元',rate:'百分比'},channel:{'':'请选择',...channels},status:statuses}[k];
+    <div class="grid">${Object.entries({merchant:'商家',kind:'类型',reward:'返现（美元或 %）',min:'门槛（美元）',cap:'上限（美元）',channel:'渠道',category:'分类（选填）',start:'起始',end:'截止',status:'领取状态'}).map(([k,label])=>{
+      const opts={kind:{fixed:'美元',rate:'百分比'},channel:channelOptions,status:statuses}[k];
       return `<label>${label}${opts?`<select data-k="${k}">${options(opts,r.fields[k])}</select>`:`<input data-k="${k}" type="${['start','end'].includes(k)?'date':'text'}" value="${escape(r.fields[k])}">`}</label>`;
     }).join('')}</div></details></article>`).join('');
   show('核对 · '+escape(card.label),'<p>领取状态默认待核实。请核实含限制的项目。</p>'+html,
@@ -394,7 +396,7 @@ function reviewRows(rows,raw) {
     reviewed.forEach((r,i)=>{
       const el=list[i],note=el.querySelector('[data-note]');
       el.querySelector('strong').textContent=r.fields.merchant||'待核对商家';
-      note.textContent=r.duplicate?'重复，自动跳过':r.error||[offerRule(makeOffer(r.fields)),channels[r.fields.channel],r.fields.end].filter(Boolean).join(' · ');
+      note.textContent=r.duplicate?'重复，自动跳过':r.error||[offerRule(makeOffer(r.fields)),channelLabel(r.fields.channel),r.fields.end].filter(Boolean).join(' · ');
       note.className=r.duplicate||r.error?'warn':'';
       if(r.selected&&!r.duplicate) {n++;if(r.error)errors++;}
     });
@@ -422,18 +424,18 @@ function inbox() {
   });
   const canFill=ready.some(Boolean);
   show('领取记录 · '+escape(realCard().label),
-    (canFill?'<p>已领取的条款可直接导出。需要时再按适用渠道分组补充。</p><label class="row"><input id="fill-all" type="checkbox">全选仅缺渠道的优惠</label>':'')+
+    (canFill?'<p>已领取的条款可直接导出。渠道可留空，核实后再补充。</p><label class="row"><input id="fill-all" type="checkbox">全选仅缺渠道的优惠</label>':'')+
     '<p>未确认的请先核对银行结果，积分不计作现金。</p>'+items.map((r,i)=>`
     <div class="draft">${ready[i]?`<input type="checkbox" data-fill="${i}" aria-label="选择 ${escape(ready[i].merchant)}">`:''}<button type="button" data-draft="${i}"><span><strong>${ready[i]?'已领取 · 缺渠道':r.confirmed?'已领取 · 补条件':r.pending?'待核实 · 未收到确认':'待核实'}</strong>
     ${localSummary({terms:r.raw})&&!/消费|积分|返现/.test(r.raw)?'<small class="zh-summary">'+escape(localSummary({terms:r.raw}))+'</small>':''}
     <small class="copy-text">${escape(r.raw)}</small></span></button>
     <button type="button" class="link" data-drop="${i}">移除</button></div>`).join(''),
-    canFill?`<select aria-label="使用渠道" id="fill-channel" required><option value="">选择适用渠道</option>${options(channels,'')}</select><button type="submit" class="primary" id="fill-save" disabled>保存 0 项</button>`:'',
+    canFill?`<select aria-label="使用渠道" id="fill-channel">${options(channelOptions,'')}</select><button type="submit" class="primary" id="fill-save" disabled>保存 0 项</button>`:'',
     async ()=>{
       if(!canFill)return;
       const channel=modal.querySelector('#fill-channel').value;
       const picks=[...modal.querySelectorAll('[data-fill]:checked')].map(el=>+el.dataset.fill);
-      if(!picks.length||!Object.hasOwn(channels,channel))return;
+      if(!picks.length||!Object.hasOwn(channelOptions,channel))return;
       await commit(s=>{
         const card=currentCard(s);
         const raws=new Set();
@@ -444,20 +446,20 @@ function inbox() {
           raws.add(item.raw);
         }
         card.inbox=card.inbox.filter(r=>!raws.has(r.raw));
-      },`已补全 ${picks.length} 项`,true);
+      },`已保存 ${picks.length} 项`,true);
     });
   if(canFill){
     const picks=[...modal.querySelectorAll('[data-fill]')],all=modal.querySelector('#fill-all');
-    const channel=modal.querySelector('#fill-channel'),save=modal.querySelector('#fill-save');
+    const save=modal.querySelector('#fill-save');
     const count=()=>{
       const n=picks.filter(el=>el.checked).length;
       all.checked=n===picks.length;
       all.indeterminate=!!n&&!all.checked;
       save.textContent='保存 '+n+' 项';
-      save.disabled=!n||!channel.value;
+      save.disabled=!n;
     };
     all.onchange=()=>{picks.forEach(el=>el.checked=all.checked);count()};
-    channel.onchange=count;
+
     picks.forEach(el=>el.onchange=count);
   }
   modal.querySelectorAll('[data-draft]').forEach(b=>b.onclick=()=>editOffer(null,items[+b.dataset.draft]));

@@ -195,7 +195,8 @@ test('never assume channel from a conflicting or negative qualifier',()=>{
     const [row] = parseBatch('Meadow Get $5 back '+text);
     assert.equal(row.fields.channel,'');
     assert.match(row.issues.join(),/渠道/);
-    assert.ok(reviewBatch(card,[row])[0].error);
+    assert.equal(reviewBatch(card,[row])[0].error,'');
+    assert.ok(!Object.hasOwn(makeOffer(row.fields),'channel'));
   }
   assert.equal(parseBatch('Meadow Get $5 back online and in-store')[0].fields.channel,'both');
 });

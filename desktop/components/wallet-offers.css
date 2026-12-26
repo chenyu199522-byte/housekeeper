@@ -154,6 +154,8 @@
   min-height:clamp(41px,2.85cqw,50px);background:#0e1420;border-radius:11px;font-size:var(--wo-body)
 }
 .wo .wo-channel button{flex:1;min-height:clamp(33px,2.4cqw,42px);padding-inline:7px}
+.wo .wo-candidates{margin:1rem 0 0;color:var(--wo-sub);font-size:var(--wo-body)}
+.wo .wo-channel{flex-wrap:wrap}
 .wo-channel [aria-pressed=true]{color:#91e8cf;background:#2a443f}
 .wo .wo-btn.wo-submit{color:#082a20;background:#79ddba;border:0;font-weight:650;font-size:clamp(15px,1cqw,17px)}
 .wo .wo-btn.wo-submit:enabled:hover{background:#96ebcc}

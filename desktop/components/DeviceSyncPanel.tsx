@@ -1,6 +1,9 @@
 import React,{useEffect,useId,useRef,useState} from 'react';
 import {ArrowLeftRight,Copy,Eye,EyeOff,FolderOpen,KeyRound,RefreshCw,ShieldCheck} from 'lucide-react';
-import {changeSync,deviceSyncBusy,pairingKey,syncEvent,syncStatus,type SyncStatus} from '../services/deviceSync';
+import {
+  changeSync,deviceSyncBusy,isSyncScope,pairingKey,syncEvent,syncReady,syncScopes,syncStatus,
+  type SyncScope,type SyncStatus,
+} from '../services/deviceSync';
 import './folder-backup.css';
 import './device-sync.css';
 
@@ -56,6 +59,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const [busy,setBusy]=useState(deviceSyncBusy);
   const [doing,setDoing]=useState(false);
   const [mode,setMode]=useState<Mode>();
+  const [scope,setScope]=useState<SyncScope>();
   const [folder,setFolder]=useState('');
   const [account,setAccount]=useState('');
   const [authReady,setAuthReady]=useState(false);
@@ -71,16 +75,19 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const generation=useRef(0);
   const pending=useRef(false);
   const disabled=busy||doing||unavailable;
-  const signedIn=state?.enabled&&state.loggedIn;
+  const signedIn=state&&syncReady(state);
+  const canExport=signedIn||state?.needsScope&&state.canExportKey===true;
+  const requiredScope=state?.needsScope?'all':state?.scope;
+  const scopeValid=isSyncScope(scope)&&(requiredScope===undefined||scope===requiredScope);
   const clearCredentials=()=>{
     for (const field of [password,repeated,keyInput]) if (field.current) field.current.value='';
     setAuthReady(false);setMismatch(false);
   };
   const close=()=>{
-    clearCredentials();setMode(undefined);setAccount('');setFolder('');setAutomatic(false);setError('');
+    clearCredentials();setMode(undefined);setScope(undefined);setAccount('');setFolder('');setAutomatic(false);setError('');
   };
-  const failed=t('操作未完成，请检查同步账户、密码、原配对密钥和共享文件夹。',
-    'Could not complete the operation. Check the sync account, password, original pairing key and shared folder.');
+  const failed=t('操作未完成，请核对同步范围、账户、密码、原配对密钥和共享文件夹。',
+    'Could not complete the operation. Check the sync scope, account, password, original pairing key and shared folder.');
   const accountName=account.normalize('NFKC').trim().toLowerCase();
   const accountValid=/^[\p{L}\p{N}@.+_-]{3,80}$/u.test(accountName);
   function validateCredentials() {
@@ -139,7 +146,11 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     const active=()=>generation.current===token;
     pending.current=true;setDoing(true);setError('');setCopied(false);setShown('');
     try { await job(active); }
-    catch { if (active()) setError(failed); }
+    catch (cause) {
+      if (active()) setError(cause instanceof Error&&/scope mismatch|same explicit sync scope/i.test(cause.message)?
+        t('同步范围与原空间不一致。请在第一台设备上查看同步范围，再选择相同的一项。',
+          'Scope mismatch. Check the sync scope on the first device and choose the same one here.'):failed);
+    }
     finally { if (active()) {pending.current=false;setDoing(false);} }
   }
   function submit(action:Parameters<typeof changeSync>[1],payload?:unknown) {
@@ -147,15 +158,15 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       const next=await changeSync(userId,action,payload);
       if (!active()) return;
       setState(next);
-      if ((mode==='create'||mode==='join')&&!next.loggedIn) {setError(next.error||failed);return;}
+      if ((mode==='create'||mode==='join')&&(!syncReady(next)||next.scope!==scope)) {setError(next.error||failed);return;}
       close();
     });
   }
   function confirm() {
     if (!mode||disabled) return;
     if (mode==='resolve'||mode==='disable') {submit(mode);return;}
-    if (!folder||!accountValid||!authReady) return;
-    submit(mode,{folder,automatic,account:accountName,password:password.current?.value,
+    if (!scopeValid||!folder||!accountValid||!authReady) return;
+    submit(mode,{folder,automatic,scope,account:accountName,password:password.current?.value,
       ...(mode==='join'?{key:keyInput.current?.value.trim()}:{})});
     clearCredentials();
   }
@@ -171,7 +182,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       if (active()) setCopied(true);
     } else setShown(secret);
   });
-  const warning=localizedError(error||state?.error,en);
+  const warning=localizedError(error||(state?.needsScope?undefined:state?.error),en);
   const conflicts=state?.conflicts||0;
   const details=state?.details||[];
   const conflictList=<>
@@ -186,17 +197,35 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const keyLabel=t('配对密钥','Pairing key');
   const scheduleLabel=t('每 24 小时自动同步','Sync automatically every 24 hours');
   const folderLabel=t('选择同步文件夹','Choose sync folder');
-  const scope=t('同步当前用户的财务、工作、日程、习惯、日记、图书和档案等记录。系统密钥和设备设置留在本机。',
-    'Sync this profile’s finances, work, calendar, habits, journal, books and archives. System keys and device settings stay here.');
+  const scopeLabel=t('同步范围','Sync scope');
+  const names={
+    finance:t('财务与工作','Finance and work'),
+    journal:t('日记与心情','Journal and moods'),
+    all:t('全部支持的模块','All supported modules'),
+  };
+  const descriptions={
+    finance:t('同步账本、工作收入、银行、卡夹、订阅、积分及关联记录。',
+      'Sync transactions, work income, bank records, cards, subscriptions, points and related records.'),
+    journal:t('仅同步日记和心情记录。','Sync only journal entries and moods.'),
+    all:t('包含上述两项，以及日程、待办、习惯、图书、档案和跨模块记录。',
+      'Sync finance, work, journal, moods, calendar, tasks, habits, books, archives and cross-module records.'),
+  };
+  const legacy=t('旧版同步已暂停。原空间包含全部模块，需明确选择全部支持的模块并重新登录才能继续。',
+    'Sync is paused. This older space contains all modules. Select All supported modules and sign in again to continue.');
 
   return <section className="hk-fb hk-sync" aria-labelledby={id} translate="no">
     <div className="fb-row"><h3 id={id}><ArrowLeftRight size={18}/>{t('跨设备同步','Device sync')}</h3>
       <span className="fb-pill" data-enabled={!!signedIn}>
-        {unavailable?t('不可用','Unavailable'):busy?t('处理中','Working'):signedIn?
+        {unavailable?t('不可用','Unavailable'):busy?t('处理中','Working'):state?.needsScope?t('已暂停','Paused'):signedIn?
           (state.automatic?t('自动同步','Automatic'):t('手动同步','Manual')):state?.accountId?t('已退出','Signed out'):state?t('已关闭','Off'):'—'}
       </span>
     </div>
-    <p>{scope}</p>
+    <p>{t('每个空间只同步所选范围。系统密钥和设备设置留在本机。',
+      'Each space syncs only its chosen modules. System keys and device settings stay on this device.')}</p>
+    {!unavailable&&state?.needsScope&&<p className="fb-warning" role="status">{legacy}</p>}
+    {!unavailable&&!state?.needsScope&&isSyncScope(state?.scope)&&<div className="fb-row">
+      <span>{scopeLabel}</span><strong>{names[state.scope]}</strong>
+    </div>}
     {!unavailable&&state?.account&&<div className="fb-row"><span>{t('同步账户','Sync account')}</span>
       <strong><bdi>{state.account}</bdi></strong></div>}
     {unavailable?<p>{bridge?.demoMode?t('体验模式不会连接同步文件夹。','Demo mode never connects to a sync folder.'):
@@ -227,12 +256,12 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         {state.accountId&&<p>{t('这份资料已绑定同步账户。请用原账户、密码和配对密钥重新登录。',
           'This profile is linked. Sign in again with its original account, password and pairing key.')}</p>}
         <div className="fb-actions">
-          {!state.accountId&&<button type="button" className="fb-primary" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
+          {!state.accountId&&!state.needsScope&&<button type="button" className="fb-primary" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
           <button type="button" className={state.accountId?'fb-primary':''} disabled={disabled}
-            onClick={()=>{setAccount(state.account||'');setMode('join');}}>{join}</button>
+            onClick={()=>{setShown('');setAccount(state.account||'');setMode('join');}}>{join}</button>
         </div>
       </>}
-    {!unavailable&&signedIn&&<>
+    {!unavailable&&canExport&&<>
       <div className="fb-row"><h4><KeyRound size={16}/>{keyLabel}</h4>
         <div className="fb-actions"><button type="button" disabled={disabled} onClick={()=>shown?setShown(''):void showOrCopy(false)}>
           {shown?<EyeOff size={15}/>:<Eye size={15}/>}{shown?t('隐藏密钥','Hide key'):t('显示密钥','Show key')}</button>
@@ -257,6 +286,17 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
           'Select the same shared folder as the first device and enter its pairing key.')}</p>
         <p>{t('账户只在配对设备之间验证，无第三方认证服务器，也不验证邮箱。请单独保存密码和密钥。',
           'Only paired devices verify the account. There is no third-party authentication server or email verification. Keep the password and key safe.')}</p>
+        <fieldset className="sync-scope" disabled={disabled}>
+          <legend>{scopeLabel}</legend>
+          <p>{state?.needsScope?legacy:t('创建后范围固定，所有设备必须选择相同的范围。',
+            'The scope is fixed when you create a space. Choose the same scope on every device.')}</p>
+          {syncScopes.map(option=><label key={option} data-selected={scope===option}>
+            <input type="radio" name={id+'-scope'} value={option} checked={scope===option} required
+              disabled={requiredScope!==undefined&&requiredScope!==option}
+              aria-label={names[option]} aria-describedby={id+'-'+option} onChange={()=>setScope(option)}/>
+            <span>{names[option]}<small id={id+'-'+option}>{descriptions[option]}</small></span>
+          </label>)}
+        </fieldset>
         <label>{t('同步账户','Sync account')}<input className="sync-secret" value={account} disabled={disabled}
           readOnly={!!(state?.accountId&&state.account)} onChange={e=>setAccount(e.target.value)}
           autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={!!account&&!accountValid}
@@ -281,7 +321,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       {error&&<p role="alert" className="fb-warning">{warning}</p>}
       <div className="fb-actions"><button type="button" disabled={doing} onClick={close}>{t('取消','Cancel')}</button>
         <button type="button" className={mode==='resolve'||mode==='disable'?'fb-confirm':'fb-primary'}
-          disabled={disabled||(mode==='resolve'?(!conflicts||!details.length):mode==='disable'?!signedIn:(!folder||!accountValid||!authReady))}
+          disabled={disabled||(mode==='resolve'?(!conflicts||!details.length):mode==='disable'?!signedIn:(!scopeValid||!folder||!accountValid||!authReady))}
           onClick={confirm}>
           {mode==='create'?create:mode==='join'?join:mode==='disable'?t('确认退出','Confirm sign out'):t('确认采用本机版本','Confirm local version')}
         </button>

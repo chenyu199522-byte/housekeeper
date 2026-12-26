@@ -4,6 +4,7 @@
 // a sync destination on behalf of this device.
 function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
   const actions=new Set(['status','create','join','configure','disable','exchange','finish','export-key','restore-plan','forget']);
+  const scopes=new Set(['finance','journal','all']);
   let selection, choosing=false,restorePlan,session=0;
   function checkSession(userId,current) {
     authorize(userId);
@@ -13,8 +14,8 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
     const paired=[];
     for (const id of ids) {
       checkSession(userId,current);
-      const {accountId,spaceId,deviceId,folder}=await store.command(id,'status');
-      if (spaceId) paired.push({id,accountId,spaceId,deviceId,folder});
+      const {accountId,spaceId,deviceId,folder,scope,needsScope}=await store.command(id,'status');
+      if (spaceId) paired.push({id,accountId,spaceId,deviceId,folder,scope,needsScope});
     }
     checkSession(userId,current);
     return paired;
@@ -67,8 +68,12 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
     }
     if (action==='create'||action==='join'||action==='configure') {
       if (typeof payload?.automatic!=='boolean') throw Error('Missing sync preference');
-      if (action==='configure') payload={automatic:payload.automatic};
+      if (action==='configure') {
+        if (Object.hasOwn(payload,'scope')) throw Error('Sync scope is fixed for this space');
+        payload={automatic:payload.automatic};
+      }
       else {
+        if (!scopes.has(payload.scope)) throw Error('Choose the sync scope');
         const account=typeof payload.account==='string'?payload.account.normalize('NFKC').trim().toLowerCase():'';
         const password=payload.password;
         if (!/^[\p{L}\p{N}@.+_-]{3,80}$/u.test(account)||typeof password!=='string'||!password.trim()||
@@ -77,9 +82,9 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
         if (!granted || granted.userId!==userId || granted.folder!==payload.folder ||
             await resolveFolder(granted.folder)!==granted.folder || granted!==selection)
           throw Error('Choose the sync folder again');
-        const {folder,automatic,key}=payload;
+        const {folder,automatic,key,scope}=payload;
         if (action==='join' && (typeof key!=='string'||!key.trim()||key.length>1024)) throw Error('Invalid pairing key');
-        payload={folder,automatic,account,password,...(action==='join'?{key:key.trim()}:{})};
+        payload={folder,automatic,scope,account,password,...(action==='join'?{key:key.trim()}:{})};
       }
     }
     if (action!=='status' && action!=='disable') {
@@ -88,7 +93,13 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
       if (action==='create'||action==='join') {
         if (state.loggedIn||(state.accountId&&(action==='create'||payload.account!==state.account)))
           throw Error('Sign in to the linked account');
-      } else if (!state.loggedIn||!state.enabled) throw Error('Sync sign-in required');
+        if (state.needsScope&&(action!=='join'||payload.scope!=='all')||
+            state.scope!==undefined&&state.scope!==payload.scope)
+          throw Error('Sync scope mismatch');
+      } else if (!(action==='export-key'&&state.needsScope===true&&state.canExportKey===true)) {
+        if (!state.loggedIn||!state.enabled||state.needsScope||!scopes.has(state.scope)) throw Error('Sync sign-in required');
+        if (action==='exchange'&&payload?.scope!==state.scope) throw Error('Sync scope mismatch');
+      }
     }
     checkSession(userId,current);
     const result=await store.command(userId,action,payload);

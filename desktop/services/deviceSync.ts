@@ -1,8 +1,17 @@
 import {db} from './db';
 
+export const syncScopes=['finance','journal','all'] as const;
+export type SyncScope=typeof syncScopes[number];
+export function isSyncScope(value:unknown):value is SyncScope {
+  return syncScopes.some(scope=>scope===value);
+}
+
 export interface SyncStatus {
   enabled:boolean;
   loggedIn:boolean;
+  scope?:SyncScope;
+  needsScope?:boolean;
+  canExportKey?:boolean;
   account?:string;
   accountId?:string;
   automatic:boolean;
@@ -16,6 +25,9 @@ export interface SyncStatus {
   received?:number;
   deviceId?:string;
   spaceId?:string;
+}
+export function syncReady(state:SyncStatus) {
+  return state.enabled&&state.loggedIn&&!state.needsScope&&isSyncScope(state.scope);
 }
 type Action='create'|'join'|'configure'|'disable'|'sync'|'resolve';
 export const syncEvent='katanos:device-sync';
@@ -73,6 +85,8 @@ export async function exclusiveProfileOperation<T>(work:()=>Promise<T>):Promise<
 export function changeSync(userId:string,action:Action,payload?:unknown,manual=true) {
   return exclusiveProfileOperation(async ():Promise<SyncStatus>=>{
     const invoke=invokeFor(userId);
+    if ((action==='create'||action==='join')&&!isSyncScope((payload as {scope?:unknown})?.scope))
+      throw Error('Choose the sync scope');
     if (action==='sync'||action==='resolve') {
       const {runSync}=await import('./syncReplica');
       checkOwner(userId);
@@ -101,13 +115,13 @@ export function scheduleDeviceSync(userId:string) {
     try {
       const state=await syncStatus(userId);
       if (!active||busy) return;
-      automatic=state.enabled&&state.loggedIn&&state.automatic;
+      automatic=syncReady(state)&&state.automatic;
       if (!automatic) return;
       const due=Date.parse(state.nextDue||'');
       if (due>Date.now()) { schedule(Math.min(due-Date.now(),3_600_000)); return; }
       running=true;
       const result=await changeSync(userId,'sync',undefined,false);
-      if (!active||!result.enabled||!result.loggedIn||!result.automatic) return;
+      if (!active||!syncReady(result)||!result.automatic) return;
       const next=Date.parse(result.nextDue||'')-Date.now();
       schedule(next>0?Math.min(next,3_600_000):retryDelay);
     } catch {

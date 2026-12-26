@@ -151,6 +151,70 @@ describe('read-only wallet offer queries',()=>{
     }
   });
 
+  it('compares a $70 purchase without letting a missing channel outrank either explicit channel',()=>{
+    const user=structuredClone(profile);
+    const cards=user.cardFlow.walletProfiles;
+    const base={merchant:'Market',title:'Cash back',status:'enrolled',minCents:5000} as const;
+    const offline={...base,id:'store',channel:'store',rewardCents:1500} as const;
+    const online={...base,id:'online',channel:'online',rateBps:2000,capCents:1200} as const;
+    const missing={...base,id:'unknown',rewardCents:2000};
+    cards[0].offers=[offline,missing];
+    cards.push({nodeId:'plain',revision:1,offers:[online]});
+    const compare=(channel:string)=>queryAssistantRecords(user,{...comparison,merchant:'Market',amountCents:7000,channel}).records;
+    expect(compare('store')[0]).toMatchObject({id:'account:card',offerMatches:[{eligible:true,savingsCents:1500}]});
+    expect(compare('online')[0]).toMatchObject({id:'plain',offerMatches:[{eligible:true,savingsCents:1200}]});
+    cards[0].offers=[missing];
+    for(const channel of ['store','online']){
+      const row=compare(channel).find(r=>r.id==='account:card').offerMatches[0];
+      expect(row).toMatchObject({eligible:false,channel:'unknown',state:'enrolled',reason:'适用渠道待核实'});
+      expect(row).not.toHaveProperty('savingsCents');
+    }
+    cards[0].offers=[{...missing,channel:'both'}];
+    for(const channel of ['store','online'])expect(compare(channel)[0]).toMatchObject({
+      id:'account:card',offerMatches:[{eligible:true,channel:'both',savingsCents:2000}],
+    });
+  });
+
+  it('omits online-only awards at a store, clips a 10% award to $2, and recomputes online',()=>{
+    const user=structuredClone(profile);
+    const cards=user.cardFlow.walletProfiles;
+    const base={merchant:'Market',title:'Cash back',status:'enrolled',minCents:0} as const;
+    cards[0].offers=[{...base,id:'cap',channel:'both',rateBps:1000,capCents:1000,
+      usageRule:{mode:'ongoing',rateBps:1000,capCents:1000,minCents:0},
+      uses:[{id:'used',usedOn:'2026-12-18',spendCents:8000,receivedOn:day,receivedCents:800}]}];
+    cards.push({nodeId:'plain',revision:1,offers:[
+      {...base,id:'online',channel:'online',rewardCents:2000},
+      {...base,id:'store',channel:'store',rewardCents:500},
+    ]});
+    const compare=(channel:string)=>queryAssistantRecords(user,{...comparison,merchant:'Market',channel}).records;
+    expect(compare('store')).toMatchObject([
+      {id:'plain',offerMatches:[{eligible:true,channel:'store',savingsCents:500}]},
+      {id:'account:card',offerMatches:[{eligible:true,state:'enrolled',minCents:0,channel:'both',
+        rateBps:1000,capCents:1000,remainingCents:200,savingsCents:200}]},
+    ]);
+    expect(compare('online')).toMatchObject([
+      {id:'plain',offerMatches:[{eligible:true,channel:'online',savingsCents:2000}]},
+      {id:'account:card',offerMatches:[{eligible:true,remainingCents:200,savingsCents:200}]},
+    ]);
+  });
+
+  it('flags missing spending thresholds, unverified states and indeterminate remaining credit',()=>{
+    for(const [patch,reason] of [
+      [{minCents:undefined},'消费门槛待核实'],
+      [{status:undefined},'领取状态待核实'],
+      [{status:'unknown'},'领取状态待核实'],
+      [{capCents:undefined},'剩余返现待核实'],
+      [{usedOn:day},'剩余次数待核实'],
+      [{usedOn:day,usageRule:{mode:'ongoing',rateBps:1000,capCents:700,minCents:7500}},'剩余返现待核实'],
+    ] as const){
+      const user=structuredClone(profile);
+      Object.assign(user.cardFlow.walletProfiles[0].offers[0],patch);
+      const [row]=queryAssistantRecords(user,{...comparison,id:'account:card'}).records[0].offerMatches;
+      expect(row).toMatchObject({eligible:false,reviewReason:reason,reason});
+      expect(row).not.toHaveProperty('savingsCents');
+    }
+  });
+
   it('ranks by savings before paging, never stacking or treating available offers as enrolled',()=>{
     const user=structuredClone(profile);
     user.cardFlow.walletProfiles.push({nodeId:'plain',revision:1,offers:[
@@ -163,10 +227,57 @@ describe('read-only wallet offer queries',()=>{
     expect(queryAssistantRecords(user,{...comparison,limit:1,offset:1}).records[0].id).toBe('account:card');
   });
 
-  it('fails closed on partial, malformed, archived, write or unrelated module requests',()=>{
+  it('lists every unarchived candidate and returns only opaque usage handles when the purchase is unspecified',async()=>{
+    const user=structuredClone(profile);
+    user.cardFlow.walletProfiles[0].offers.push(
+      {...offer,id:'private-online',channel:'online'},
+      {...offer,id:'private-no-channel',channel:undefined,category:undefined},
+      {...offer,id:'private-archived',archived:true},
+      {...offer,id:'private-other',merchant:'Other shop'},
+    );
+    localStorage.setItem('chronos_current_user',JSON.stringify(user));
+    localStorage.setItem('chronos_users',JSON.stringify([user]));
+    const send=(query:unknown)=>handleAssistantCommand(user.id,{action:'query',version:1,id:randomUUID(),
+      expiresAt:new Date(Date.now()+60000).toISOString(),payload:{expectedUserId:user.id,query}});
+    const before=JSON.stringify(localStorage);
+    for(const extra of [{},{channel:'online'},{amountCents:7000}]){
+      const reply=await send({module:'walletCards',merchant:'Walmart',date:day,...extra});
+      expect(reply).toMatchObject({candidateOnly:true,notice:'以下为全部候选，实际优惠以条款为准。'});
+      expect(JSON.stringify(reply)).not.toMatch(/private-|hidden-|8742|terms/);
+      if(!('records' in reply))throw Error('Expected a wallet query response');
+      const [card]=reply.records;
+      expect(card.id).toBe('account:card');
+      expect(card.offerMatches.map(m=>m.channel)).toEqual(['store','online','unknown']);
+      for(const row of card.offerMatches){
+        expect(row.eligible).toBe(false);
+        expect(row).not.toHaveProperty('savingsCents');
+        expect(row.cardOfferId).toMatch(/^offer:[0-9a-f]{64}$/);
+      }
+      expect(new Set(card.offerMatches.map(m=>m.cardOfferId)).size).toBe(3);
+      const id=card.offerMatches[2].cardOfferId;
+      const usage=await send({module:'walletOfferUsage',nodeId:card.id,id,date:day});
+      expect(card.revision).toBe(4);
+      expect(usage).toMatchObject({total:1,cardRevision:card.revision,records:[{id,merchant:'Walmart',status:'enrolled'}]});
+    }
+    expect(JSON.stringify(localStorage)).toBe(before);
+  });
+
+  it('does not invent earnings for a recorded use without an amount',()=>{
+    const user=structuredClone(profile);
+    Object.assign(user.cardFlow.walletProfiles[0].offers[0],{
+      usageRule:{mode:'ongoing',rateBps:1000,capCents:700,minCents:7500},
+      uses:[{id:'confirmed',usedOn:day,factOnly:true}],
+    });
+    const [row]=queryAssistantRecords(user,{...comparison,id:'account:card'}).records[0].offerMatches;
+    expect(row).toMatchObject({eligible:false,reviewReason:'剩余返现待核实'});
+    expect(row).not.toHaveProperty('savingsCents');
+    expect(row).not.toHaveProperty('remainingCents');
+  });
+
+  it('fails closed on malformed, archived, write or unrelated module requests',()=>{
     for (const change of [{merchant:''},{merchant:'a'.repeat(81)},{merchant:null},{merchant:undefined},
-      {channel:'both'},{channel:undefined},{amountCents:0},{amountCents:1.5},{amountCents:1000000000},
-      {amountCents:'10000'},{amountCents:undefined},{archived:true},{offers:[offer]},{module:'flowNodes'}]) {
+      {channel:'both'},{channel:null},{amountCents:0},{amountCents:1.5},{amountCents:1000000000},
+      {amountCents:'10000'},{amountCents:null},{archived:true},{offers:[offer]},{module:'flowNodes'}]) {
       expect(()=>queryAssistantRecords(profile,{...comparison,...change})).toThrow();
     }
   });

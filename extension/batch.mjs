@@ -70,7 +70,7 @@ function draft(raw) {
   const conflicting = online && store && /\bonly\b|仅限|仅可/i.test(text) &&
     !/(?:online|in[- ]?store)\s*(?:and|or|&|\/)\s*(?:online|in[- ]?store)|(?:线上|线下|门店)\s*[和或及与、/]\s*(?:线上|线下|门店)/i.test(text);
   fields.channel = unclear || conflicting ? '' : online && store ? 'both' : online ? 'online' : store ? 'store' : '';
-  if (!fields.channel) issues.push('适用渠道不明确，请选择。');
+  if (!fields.channel) issues.push('适用渠道待核实，可留空。');
 
   const noCash = /\b(?:points?|pts|miles?|membership rewards|ultimate rewards)\b|\b\d+(?:\.\d+)?\s*x\b|积分|里程|奖励点数|\d\s*点会员/i.test(text);
   const rates = text.match(/\d+(?:\.\d+)?\s*%/g) || [];

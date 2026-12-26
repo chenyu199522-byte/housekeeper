@@ -17,6 +17,10 @@ function build(target) {
     "export {recurringSchedule} from './services/recurringSchedule';" +
     "export {requiredSubscriptions} from './services/requiredSubscriptions';" +
     "export {accountBankState,accountSyncState} from './services/financeAccountModel';" +
+    "export {simulateLunaBankImport} from './services/lunaBankImport';" +
+    "export {walletProducts} from './services/walletProducts';" +
+    "export {walletProductKey,inferWalletCardType} from './services/walletCardType';" +
+    "export {walletProduct,termsForDate} from './services/walletBenefits';" +
     (sync ? "export {runSync} from './services/syncReplica';" : '');
   const result = esbuild.buildSync({
     absWorkingDir:desktop,
@@ -39,6 +43,13 @@ function build(target) {
   for (const file of ['actions.cjs','alerts.cjs','alerts-acceptance.cjs','ALERTS.md','payroll-acceptance.cjs','PAYROLL.md','acceptance.cjs','core-acceptance.cjs','sync-client.cjs',
     'sync-acceptance.cjs','account.cjs','secure-backup.cjs','backup-acceptance.cjs','BACKUP.md','README.md','actions.md','SYNC.md']) {
     copy(path.join(__dirname,file));
+  }
+  for(const file of ['offer-acceptance.cjs','OFFERS.md','bank-acceptance.cjs','BANK.md']) copy(path.join(__dirname,file));
+  // Run the exact extension serializer against the CLI without loading a browser.
+  for(const file of ['core.mjs','LICENSE','NOTICE.md']) copy(path.resolve(desktop,'../extension',file),'card-offers-'+file);
+  for(const name of ['PREFERENCES.md','preferences.cjs','offer-use.cjs','cards.cjs','cards-acceptance.cjs','CARDS.md','skills/housekeeper-luna/SKILL.md','guide-acceptance.cjs']) {
+    const src=path.join(__dirname,name);
+    copy(src,name);
   }
   const syncFiles = path.join(desktop,'electron/sync-files.cjs');
   if (fs.existsSync(syncFiles)) copy(syncFiles);

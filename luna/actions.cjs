@@ -8,7 +8,7 @@ const actions = {
   task: '任务 便签 todo', 'task-set': '任务状态', reminder: '提醒',
   event: '日程 schedule', reschedule: '改期', habit: '习惯', checkin: '打卡 更正打卡',
   journal: '日记 diary', 'journal-append': '补记', book: '图书', archive: '档案',
-  payroll: '工作模式 薪资模式', shift: '班次', 'payroll-link': '关联工资',
+  transfer: '转账 还款', payroll: '工作模式 薪资模式', shift: '班次', 'payroll-link': '关联工资',
   statement: '本期账单', 'payment-day': '每月还款日',
   account: '账户', category: '分类', expense: '支出 消费', income: '收入', json: '动作',
 };
@@ -219,6 +219,9 @@ function buildAction(argv, context = {}) {
         }
         return create('accounts', data);
       }
+      case 'transfer': return create('transfers', {
+        fromAccountId: need('from'), toAccountId: need('to'), amountCents: money(need('amount')), date: day(), ...optional('note'),
+      });
       case 'payment-day': {
         const value = need('day');
         if (!/^(?:[1-9]|[12]\d|3[01])$/.test(value)) throw Error('还款日须为 1–31 / invalid payment day');
@@ -284,4 +287,44 @@ function buildAction(argv, context = {}) {
   return { version: 1, batchId, operations: Array.isArray(result) ? result : [result] };
 }
 
-module.exports = { buildAction, resolveDay };
+// Resolve a date or unique title only within the caller's locked profile.
+async function resolveAction(rt, argv, context) {
+  const action=choice(argv[0] || '', actions, 'action');
+  const args=argv.slice(1);
+  argumentsOf(args); // reject duplicate/missing options before any lookup
+  const has=key=>args.includes('--'+key);
+  const get=key=>has(key)?args[args.indexOf('--'+key)+1]:undefined;
+  const remove=key=>args.splice(args.indexOf('--'+key),2);
+  if(['journal','checkin','expense','income','transfer'].includes(action)&&!has('date'))
+    args.push('--date','today');
+  await require('./preferences.cjs').applyDefaults(rt,action,get,args);
+  if(action==='expense'&&!has('category')&&/^(?:午餐|午饭|晚餐|晚饭|早饭|早餐|餐饮|lunch|dinner|breakfast)$/iu.test(get('description')||''))
+    args.push('--category','food');
+  if(action==='expense'&&!has('card')&&!has('account'))
+    throw Error('这笔消费用哪个账户或哪张卡？ / Which account or card?');
+  if(action==='journal-append'&&!has('id')) {
+    const date=resolveDay(get('date')||'today',context);
+    const rows=await rt.query('journal',{date});
+    if(rows.length!==1)throw Error(rows.length?'当天有多篇日记，要补记哪一篇？':'当天没有可补记的日记，要新建吗？');
+    if(has('date'))remove('date');
+    args.push('--id',rows[0].id);
+  }
+  if(action==='checkin'&&!has('id')&&has('title')){
+    const matches=(await rt.query('habits')).filter(r=>r.title===get('title'));
+    if(matches.length!==1)throw Error('没有唯一匹配的习惯，请核对习惯名称或 ID。');
+    remove('title');
+    args.push('--id',matches[0].id);
+  }
+  if(action==='checkin'&&!has('status'))args.push('--status','done');
+  if(action==='reschedule'&&!has('id')&&has('title')&&has('on')){
+    const date=resolveDay(get('on'),context);
+    const matches=(await rt.query('events',{date})).filter(r=>r.title===get('title'));
+    if(matches.length!==1)throw Error('没有唯一匹配的日程，请核对原日期、标题或 ID。');
+    remove('title');
+    remove('on');
+    args.push('--id',matches[0].id);
+  }
+  return buildAction([action,...args],context);
+}
+
+module.exports = { buildAction, resolveDay, resolveAction, argumentsOf, money };

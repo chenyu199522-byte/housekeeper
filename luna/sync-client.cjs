@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {withRuntime,root}=require('./runtime.cjs');
-const {createSyncStore}=require('./sync-files.cjs');
+const {createSyncStore,describeScope}=require('./sync-files.cjs');
 const store=createSyncStore({root});
 const check=(v,msg)=>{if(!v)throw Error(msg)};
 function option(args,key,flag=false){
@@ -36,13 +36,15 @@ async function sync(argv){
   const action=args.shift()||'status';
   const expected=option(args,'--user');
   const pair=action==='create'||action==='join';
+  const scope=pair||action==='scope'?option(args,'--scope'):undefined;
+  if(pair||scope!==undefined)describeScope(scope);
   const folder=pair?option(args,'--folder'):undefined;
   const automatic=pair&&option(args,'--automatic',true);
   if(action==='resolve-local')check(option(args,'--confirm',true),'Review sync status and confirm with --confirm.');
   const mode=action==='auto'?args.shift():undefined;
   check(action!=='auto'||mode==='on'||mode==='off','Use sync auto on|off --user <id>');
-  check(!args.length&&['status','create','join','disable','export-key','auto','run','due','resolve-local'].includes(action),
-    'Use sync status|create|join|auto|run|due|resolve-local|disable|export-key.');
+  check(!args.length&&['status','scope','create','join','disable','export-key','auto','run','due','resolve-local'].includes(action),
+    'Use sync status|scope|create|join|auto|run|due|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
   const credentials=pair?await readCredentials(action==='join'):undefined;
   let pending,uid;
   // Use the same SQLite writer lock for cursor updates as for data changes.
@@ -52,17 +54,23 @@ async function sync(argv){
     return store.command(uid,'finish',payload);
   });
   try{
-    const reply=await withRuntime({write:action!=='status'&&action!=='export-key'},async rt=>{
+    const reply=await withRuntime({write:!['status','scope','export-key'].includes(action)},async rt=>{
       uid=rt.userId;
-      check((!expected&&['status','due'].includes(action))||expected===uid,'Profile mismatch. Check status and supply --user <id>.');
+      check((!expected&&['status','scope','due'].includes(action))||expected===uid,'Profile mismatch. Check status and supply --user <id>.');
       const invoke=(type,payload)=>{
         // Finalize the delivery cursor only after the SQLite transaction commits.
         if(type==='finish'&&!payload.error){pending=payload;return Promise.resolve({})}
         return store.command(uid,type,payload);
       };
+      if(action==='scope'){
+        const current=await invoke('status');
+        const options=(scope?[scope]:['finance','journal','all']).map(name=>({scope:name,...describeScope(name)}));
+        return {readOnly:true,enabled:current.enabled,boundScope:current.scope,needsScope:!!current.needsScope,
+          fixed:true,options,excluded:['passwords','device settings','API keys','notification receipts','external files']};
+      }
       if(pair){
         const bind=await require('./account.cjs').authorize(rt,credentials);
-        const result=await invoke(action,{folder,automatic,...credentials});
+        const result=await invoke(action,{folder,automatic,scope,...credentials});
         bind();
         return result;
       }

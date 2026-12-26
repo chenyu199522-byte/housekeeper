@@ -3,7 +3,7 @@ import React,{useState} from 'react';
 import type {CardOffer} from '../services/cardOffers';
 import {offerUsageRule,type OfferUsageRule} from '../services/offerUsageRule';
 import {merchantDisplay} from '../services/offerReading';
-import {addOfferUse,editOfferUse,needsSpend,offerProgress,offerHistory,pointsRule} from '../services/offerUsage';
+import {addOfferUse,editOfferUse,needsSpend,offerProgress,offerHistory,pointsRule,possibleRepeat,useReviewReason} from '../services/offerUsage';
 import {progressText} from './OfferProgress';
 
 const amount=(n?:number)=>n==null?'':String(n/100);
@@ -21,19 +21,26 @@ export function confirmUse(o:CardOffer,useId:string|undefined,v:Field,today:stri
   if(useId&&v('phase')==='clear')return editOfferUse(o,useId,undefined,today);
   const spendCents=decimal(v('spendCents'));
   const usedOn=v('usedOn');
-  if(!useId)return addOfferUse(o,{id:crypto.randomUUID(),usedOn,spendCents},today);
+  const factOnly=v('phase')!=='received'&&useReviewReason(o,usedOn,spendCents,useId)?true:undefined;
+  if(!useId){
+    if(possibleRepeat(o,usedOn,spendCents)&&v('repeatConfirmed')!=='yes')
+      throw Error('同日已有可能重复的使用记录，请先核对。');
+    return addOfferUse(o,{id:crypto.randomUUID(),usedOn,spendCents,factOnly},today);
+  }
+  if(v('phase')==='received'&&o.uses?.some(u=>u.id===useId&&u.factOnly))
+    throw Error('请先核实使用记录和优惠条款，再登记到账。');
   const settlement=v('phase')==='received'?{receivedOn:v('receivedOn'),
     ...(pointsRule(offerUsageRule(o))?{receivedPoints:count(v('actual'))}:{receivedCents:decimal(v('actual'),true)})}:{};
-  return editOfferUse(o,useId,{id:useId,usedOn,spendCents,...settlement},today);
+  return editOfferUse(o,useId,{id:useId,usedOn,spendCents,...(factOnly?{factOnly}:{}),...settlement},today);
 }
 export function RecordFields({o,today,useId}:{o:CardOffer;today:string;useId?:string}){
   const current=useId?offerHistory(o).find(x=>x.id===useId):undefined;
   const [phase,setPhase]=useState(current?.qualified?'received':'used');
   const [spend,setSpend]=useState(amount(current?.spendCents));
-  const [date,setDate]=useState(current?.usedOn??(o.end&&o.end<today?'':today));
+  const [date,setDate]=useState(current?.usedOn??today);
   const r=offerUsageRule(o);
   const isPoints=pointsRule(r);
-  const required=needsSpend(r)&&useId!=='legacy';
+  const required=phase==='received'&&needsSpend(r)&&useId!=='legacy';
   const name=merchantDisplay(o);
   const cash=(n:number)=>'$'+(n/100).toLocaleString('en-US',{maximumFractionDigits:2});
   const pts=(n:number)=>n.toLocaleString('en-US')+' 分';
@@ -51,15 +58,18 @@ export function RecordFields({o,today,useId}:{o:CardOffer;today:string;useId?:st
     if(!date||!spend&&required&&phase!=='clear')return;
     try{
       const id=useId??'preview';
+      const cents=decimal(spend);
+      const reason=phase==='used'?useReviewReason(o,date,cents,useId):'';
+      const repeat=!useId&&possibleRepeat(o,date,cents);
       const fields:Record<string,string>={usedOn:date,spendCents:spend,phase,actual,receivedOn:received};
       const sample=useId?phase==='received'&&!actual?
         editOfferUse(o,id,{id,usedOn:date,spendCents:decimal(spend)},today):
         confirmUse(o,id,key=>fields[key],today):
-        addOfferUse(o,{id,usedOn:date,spendCents:decimal(spend)},today);
+        addOfferUse(o,{id,usedOn:date,spendCents:cents,factOnly:reason?true:undefined},today);
       const p=offerProgress(sample,date);
       const row=p.rows.find(x=>x.id===id);
       const earned=row&&(row.points?pts(row.points):row.cashCents?cash(row.cashCents):'');
-      return {p,earned};
+      return {p,earned,reason,repeat};
     }catch(e){return {error:(e as Error).message};}
   };
   const estimate=preview();
@@ -85,19 +95,24 @@ export function RecordFields({o,today,useId}:{o:CardOffer;today:string;useId?:st
     {phase!=='clear'&&<>
       <label>消费金额 ($){!required&&' · 选填'}<input inputMode="decimal" name="spendCents"
         autoFocus={required&&!current} value={spend} required={required} placeholder="本笔实际消费" onChange={e=>setSpend(e.target.value)}/></label>
-      <label>使用日期<WheelInput type="date" name="usedOn" required min={o.start} max={o.end&&o.end<today?o.end:today}
+      <label>使用日期<WheelInput type="date" name="usedOn" required max={today}
         value={date} onChange={e=>setDate(e.target.value)}/></label>
     </>}
+    {estimate?.repeat&&<label className="oe-full" key={date+'_'+spend}>
+      <input type="checkbox" required name="repeatConfirmed" value="yes"/>
+      我已核对同日记录，确认这是另一次使用
+    </label>}
     {current&&phase==='received'&&<>
       <label>实际到账{isPoints?'积分':'金额 ($)'}<input name="actual" required inputMode={isPoints?'numeric':'decimal'}
         value={actual} onChange={e=>setActual(e.target.value)} placeholder="以银行为准"/></label>
       <label>到账日期<WheelInput name="receivedOn" type="date" required min={date} max={today} value={received} onChange={e=>setReceived(e.target.value)}/></label>
     </>}
     <div className="oe-full aw-offer-estimate" role="status">
-      {estimate?.error?<b>{estimate.error}</b>:estimate?.earned?
+      {estimate?.error?<b>{estimate.error}</b>:estimate?.reason?
+        <strong>{estimate.reason}。仅登记已用，不估算奖励。</strong>:estimate?.earned?
         <strong>{phase==='received'&&actual?'本笔到账 ':'本笔预计 '}{estimate.earned}</strong>:null}
-      {progress&&<div>{estimate?.p?(phase==='clear'?'撤销后':'登记后'):'当前进度'} · {progress}</div>}
-      {ratio!=null&&<progress value={Math.min(1,ratio)} max={1} aria-label="奖励额度使用进度"/>}
+      {progress&&!p.unverified&&<div>{estimate?.p?(phase==='clear'?'撤销后':'登记后'):'当前进度'} · {progress}</div>}
+      {!p.unverified&&ratio!=null&&<progress value={Math.min(1,ratio)} max={1} aria-label="奖励额度使用进度"/>}
     </div>
     <div className="oe-full oe-note">{phase==='clear'?'仅撤销这一笔及对应到账，剩余额度会重新计算。':
       phase==='received'?isPoints?'积分单独累计，不折算成现金。':'按实际到账年份计入该卡收益，不另记收入。':

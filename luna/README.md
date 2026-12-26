@@ -1,8 +1,16 @@
-# Housekeeper Luna · 0.2.0-test.3
+# Housekeeper Luna · 0.2.0-test.4
 
 Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。通常每条命令执行完即退出。只有手动运行的 `alerts watch` 会在前台持续扫描，退出后就停止。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
 
 **这是测试版。** 请先用模拟资料验收。使用 Node.js 24.x，运行打包好的版本不需要 Electron 或 npm。下载源码的用户请先看下方构建步骤。
+
+## 给 Dot 或全新助手
+
+直接告诉助手“请在 Luna 解压目录运行 `node luna.cjs guide`，先核对我的当前资料，再读取个人规则”。支持 Skill 的助手可以加载同一份[中文操作规范](skills/housekeeper-luna/SKILL.md)。安装包不会自动注册平台工具。Luna 负责校验和执行，助手负责把日常用语转成相应操作。
+
+- 核对 `status` 后运行 `node luna.cjs guide --user "$profile"`。用户能随时改动、撤销[个人规则](PREFERENCES.md)，升级不需要改动随包文件。用 `profile set-zone --user ID --zone America/Los_Angeles` 可单独指定此资料的时区。提醒时区在提醒设置中单独选择。
+- [加卡](CARDS.md)会匹配产品并核对原始来源编号。[专属优惠](OFFERS.md)可按商家查，渠道、分类都可留空。“这张券用了”可只登记已用，不写支出或到账。插件文件导入要核对目标和变更。
+- [银行预演](BANK.md)仅使用一次性内存数据验证暂记替换、退款和重复导入。没有连接银行，也没有正式流水提交入口。
 
 ## 第一次使用
 
@@ -66,10 +74,12 @@ printf '%s' '{"query":{"module":"todos"}}' | node luna.cjs query --copy checked 
 
 ```bash
 node luna.cjs sync status
+node luna.cjs sync scope
+# 以下示范仅财务。选择 journal 仅日记，或在确认全部范围后选 all。各端须一致。
 # 首台设备使用私有输入流提供 account 和 password
-node luna.cjs sync create --user "$profile" --folder "$exchange" < account.json
+node luna.cjs sync create --user "$profile" --folder "$exchange" --scope finance < account.json
 # 另一台设备使用它自己的 profile。仅通过标准输入提供同一 account、password 和 key。
-node luna.cjs sync join --user "$profile" --folder "$exchange" < pairing.json
+node luna.cjs sync join --user "$profile" --folder "$exchange" --scope finance < pairing.json
 node luna.cjs sync run --user "$profile"
 node luna.cjs sync auto on --user "$profile"
 node luna.cjs sync due
@@ -79,7 +89,7 @@ node luna.cjs sync due
 
 ## 构建与验收
 
-在仓库根目录使用桌面端锁定的构建依赖，输出目录应为空。仅使用现成分发包时，在解压目录直接运行下方六个测试脚本即可。验收使用临时目录中的合成数据。
+在仓库根目录使用桌面端锁定的构建依赖，输出目录应为空。仅使用现成分发包时，在解压目录直接运行下方十个测试脚本即可。验收使用临时目录中的合成数据。
 
 ```bash
 npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
@@ -91,6 +101,10 @@ node sync-acceptance.cjs
 node backup-acceptance.cjs
 node payroll-acceptance.cjs
 node alerts-acceptance.cjs
+node guide-acceptance.cjs
+node cards-acceptance.cjs
+node offer-acceptance.cjs
+node bank-acceptance.cjs
 ```
 
 使用与分享前请阅读包内 `LICENSE`、`LICENSE-KatanOS`、`NOTICE` 和第三方声明。
@@ -98,5 +112,7 @@ node alerts-acceptance.cjs
 ## English quick start
 
 Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. Run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md), [payroll](PAYROLL.md), [reminders](ALERTS.md) and [optional synchronization](SYNC.md). Update all participants before syncing payroll. Reminders are off by default. The caller must deliver pending items, deduplicate by notice ID and acknowledge delivery.
+
+Read the built-in defaults with `node luna.cjs guide` and the current user’s own preferences with `guide --user ID`. The caller translates the user’s words into CLI requests. Offers can be listed or marked used without a channel or category. Choose the sync scope explicitly on each device.
 
 The live ledger and manual SQLite snapshots are plaintext. Automatic backups are encrypted and retain two distinct versions. See [backup and recovery](BACKUP.md). Keep them outside shared folders. Recovery creates a separate read-only copy. Sync is opt-in. Automatic checks run after successful writes, or a scheduler can invoke `node luna.cjs sync due`. Recording a transaction or redemption does not submit it to an institution.

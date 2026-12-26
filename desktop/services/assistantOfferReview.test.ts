@@ -12,6 +12,8 @@ import {applyOfferReview} from './offerTransfer';
 import {getAgentRecords} from './aiAgentRecords';
 import {previewToolActions,undoToolBatch} from './aiToolActions';
 import {localDateKey} from './localDate';
+import {assistantReceiptItems} from './assistantReceipt';
+import {annualValue} from './cardOffers';
 
 const owner='synthetic-offers',nodeId='account:card';
 const query={module:'walletOfferReview',nodeId};
@@ -252,7 +254,7 @@ describe('record a purchase against a particular card offer',()=>{
     const data=current();
     if(!ambiguous)data.financeAccounts[0].name='出行金卡';
     data.cardFlow.walletProfiles[0].offers[0]=offer(1,{merchant:'Simply Blooms',title:'Flower promotion',channel:undefined,
-      terms:'Spend $50 or more, earn $10 back, up to 2 times (total of $20).',...patch});
+      terms:'Spend $50 or more, earn $10 back, up to 2 times (total of $20).',end:'2026-12-31',...patch});
     localStorage.setItem('chronos_current_user',JSON.stringify(data));
     localStorage.setItem('chronos_users',JSON.stringify([data]));
     return current();
@@ -296,11 +298,59 @@ describe('record a purchase against a particular card offer',()=>{
     expect(current().cardFlow).toEqual(before.cardFlow);
     expect(localStorage.getItem('chronos_transactions')).toBe(ledger);
   });
+  it('records a confirmed use without a spend or channel, protects payments and rejects a same-day retry with a new source',async()=>{
+    const payment={id:'confirmed',usedOn:'2025-01-01',spendCents:7800,receivedOn:'2025-01-02',receivedCents:850};
+    const before=seed({uses:[payment]}),ledger=localStorage.getItem('chronos_transactions');
+    const {id}=(await usage()).records[0];
+    const caps=await success('capabilities');
+    expect(caps.mutations.flowNodes.recordOfferUse.required).not.toContain('spendCents');
+    const input=raw(operation(id,{spendCents:undefined})),plan=await success('preview',{raw:input});
+    expect(plan.moneyDelta).toEqual({incomeCents:0,expenseCents:0});
+    expect(plan.warnings).toEqual([]);
+    const after=plan.operations[0].after;
+    expect(after).toMatchObject({factOnly:true,reviewReason:'消费金额未填',progress:{used:2,pending:1,unverified:1,cashCents:850,points:0}});
+    expect(after.spendCents).toBeUndefined();
+    expect(after.progress.spendCents).toBeUndefined();
+    expect(after.progress.remainingCents).toBeUndefined();
+    expect(current()).toEqual(before);
+    expect((await success('commit',stamp(input,plan))).applied).toBe(1);
+    expect((await success('commit',stamp(input,plan))).skipped).toBe(1);
+    const {batch}=await success('result',{batchId:input.batchId});
+    expect(batch.targets[0].offerUse).toMatchObject({cardOfferId:id,factOnly:true,usedOn,reviewReason:'消费金额未填'});
+    expect(assistantReceiptItems(batch)[0].detail).not.toMatch(/NaN|\$0/);
+    const saved=current().cardFlow.walletProfiles.find((p:any)=>p.nodeId===nodeId);
+    expect(saved.offers[0].uses).toEqual([payment,{id:expect.any(String),usedOn,factOnly:true}]);
+    expect(annualValue(saved,'2025','无').offers).toBe(850);
+    expect((await usage({id,date:usedOn})).records[0].progress).toEqual(after.progress);
+    expect(localStorage.getItem('chronos_transactions')).toBe(ledger);
+    for(const spendCents of [undefined,7200]){
+      expect((await send('preview',{raw:raw(operation(id,{spendCents,expectedRevision:8}))})).ok).toBe(false);
+    }
+    const undo={batchId:input.batchId,reason:'撤销使用确认'};
+    const {baseRevision,planDigest}=await success('undo-preview',{undo});
+    await success('undo-commit',{undo,baseRevision,planDigest});
+    expect(current().cardFlow).toEqual(before.cardFlow);
+    expect(localStorage.getItem('chronos_transactions')).toBe(ledger);
+  });
+  it.each([
+    [{status:'unknown'},'领取状态待核实'],[{status:'available'},'当前未领取'],[{status:undefined},'领取状态待核实'],
+    [{end:undefined},'优惠截止日待核实'],[{start:'2025-02-10'},'有效期不符'],
+    [{end:'2025-01-02'},'有效期不符'],
+  ] as const)('does not infer receipts or enrollment when facts conflict with %j',async(patch,reason)=>{
+    const before=seed(patch),{id}=(await usage()).records[0];
+    const input=raw(operation(id)),plan=await success('preview',{raw:input});
+    expect(plan.operations[0].after).toMatchObject({factOnly:true,spendCents:5000,reviewReason:expect.stringContaining(reason),
+      progress:{cashCents:0,points:0,unverified:1,used:1}});
+    expect((await success('commit',stamp(input,plan))).applied).toBe(1);
+    const {uses,...saved}=current().cardFlow.walletProfiles.find((p:any)=>p.nodeId===nodeId).offers[0];
+    expect(saved).toEqual(before.cardFlow.walletProfiles[0].offers[0]);
+    expect(uses).toEqual([{id:expect.any(String),usedOn,spendCents:5000,factOnly:true}]);
+  });
   it('rejects stale, ambiguous, malformed, unconfirmed, mixed or unauthorized writes',async()=>{
     const before=seed();
     const {id}=(await usage()).records[0];
     const op=operation(id);
-    for(const patch of [{ownerConfirmed:false},{ownerConfirmed:undefined},{spendCents:0},{spendCents:1.5},
+    for(const patch of [{ownerConfirmed:false},{ownerConfirmed:undefined},{spendCents:0},{spendCents:1.5},{spendCents:null},{factOnly:true},
       {spendCents:4999},{expectedRevision:6},{receivedCents:1000},{points:230},{usedOn:'2025-02-29'},
       {usedOn:'2999-09-01'},{cardOfferId:'Simply Blooms'},{cardOfferId:offers[0].id}])
       expect((await send('preview',{raw:raw(operation(id,patch))})).ok,JSON.stringify(patch)).toBe(false);

@@ -26,6 +26,32 @@
   border-radius:.7rem;
 }
 .hk-sync-dialog input.sync-secret {margin-top:.4rem}
+.hk-sync-dialog .sync-scope {
+  margin:0;
+  padding:0;
+  border:0;
+  min-width:0;
+}
+.hk-sync-dialog .sync-scope legend {font-weight:650}
+.hk-sync-dialog .sync-scope label {
+  display:flex;
+  align-items:flex-start;
+  gap:.6rem;
+  margin-top:.5rem;
+  padding:.65rem .75rem;
+  background:var(--hk-field);
+  border:1px solid var(--hk-line);
+  border-radius:.7rem;
+  font-weight:600;
+  cursor:pointer;
+}
+.hk-sync-dialog .sync-scope label[data-selected=true] {
+  border-color:var(--hk-accent-ink);
+  background:color-mix(in srgb,var(--hk-accent-ink) 8%,var(--hk-field));
+}
+.hk-sync-dialog .sync-scope label:has(input:disabled) {opacity:.6;cursor:default}
+.hk-sync-dialog .sync-scope input {flex:none;accent-color:var(--hk-accent-ink);margin-top:.25rem}
+.hk-sync-dialog .sync-scope small {display:block;margin-top:.12rem;font-weight:400}
 .hk-sync .sync-auto {display:flex;align-items:center;gap:.5rem}
 .hk-sync .sync-auto input {accent-color:var(--hk-accent-ink)}
 .hk-sync .sync-warning {

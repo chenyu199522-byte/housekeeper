@@ -5,9 +5,10 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
+const {randomBytes,createCipheriv} = require('node:crypto')
 const {createSyncStore} = require('./sync-files.cjs')
 
-const credentials = {account:'audit.demo',password:'Only-for-this-test'}
+const credentials = {account:'audit.demo',password:'Only-for-this-test',scope:'all'}
 
 async function fixture(t) {
   const tmp = await fs.realpath(os.tmpdir())
@@ -23,7 +24,7 @@ async function fixture(t) {
     const root = path.join(base,name)
     await fs.mkdir(root,{recursive:true})
     const store = createSyncStore({root})
-    return (action,payload)=>store.command(user,action,payload)
+    return (action,payload)=>store.command(user,action,action==='exchange'?{scope:'all',...payload}:payload)
   }
   const pair = async()=>{
     const a = await device('one'), b = await device('two')
@@ -39,6 +40,64 @@ async function sync(client,records) {
   await client('finish',{token:result.token})
   return result
 }
+
+test('only an explicitly selected domain may be exchanged, even after restore and rejoin',async t=>{
+  const {folder,device}=await fixture(t)
+  const client=await device('journal')
+  const request={...credentials,folder,scope:'journal'}
+  const scopeError=/same explicit sync scope/
+  await assert.rejects(client('create',{...request,scope:undefined}),scopeError)
+  const {scopeKeys,key,spaceId}=await client('create',request)
+  assert.deepEqual(scopeKeys.collections,['journal'])
+  scopeKeys.collections.push('transactions')
+  assert.deepEqual((await client('status')).scopeKeys.collections,['journal'])
+  await assert.rejects(client('configure',{automatic:true,scope:'all'}),scopeError)
+  await assert.rejects(client('exchange',{scope:'finance',records:[]}),scopeError)
+  const target={module:'journal',action:'create',id:'test'}
+  const receipt={batchId:'test',applied:1,createdAt:'2025-01-01T00:00:00Z',digest:'a'.repeat(64),afterRevision:'',targets:[target]}
+  for(const item of [
+    ['c/transactions/1',{id:'1'}],['p/bankImport',{}],['u/financeAccounts/demo',{id:'demo'}],
+    ['u/assistantEntries/test',{...receipt,content:'private'}],
+    ['u/assistantEntries/test',{...receipt,targets:[{...target,content:'private'}]}],
+    ['u/assistantEntries/test',{...receipt,targets:[{...target,module:'transactions'}]}],
+  ])await assert.rejects(client('exchange',{scope:'journal',records:[item]}),scopeError)
+  assert.deepEqual(await fs.readdir(path.join(folder,'Housekeeper-Sync-'+spaceId)),['pair'])
+  await client('forget')
+  await assert.rejects(client('join',{...request,key,scope:'all'}),scopeError)
+  assert.equal((await client('join',{...request,key})).scope,'journal')
+  const ok=await client('exchange',{scope:'journal',records:[['u/assistantEntries/test',receipt]]})
+  assert.equal(ok.sent,1)
+})
+
+test('old full-profile spaces pause until explicit all rejoin, retaining their original identity',async t=>{
+  const {folder,device,base}=await fixture(t)
+  const owner=await device('old')
+  const {spaceId,accountId,key,deviceId}=await owner('create',{...credentials,folder})
+  const dir=path.join(base,'old','device-sync-v1')
+  const file=path.join(dir,(await fs.readdir(dir))[0])
+  const state=JSON.parse(await fs.readFile(file))
+  const secret=JSON.parse(state.secret)
+  // Reconstruct the v1 fixture in our isolated test directory.
+  for(const object of [state,secret]){delete object.protocol;delete object.scope}
+  state.secret=JSON.stringify(secret)
+  await fs.writeFile(file,JSON.stringify(state))
+  const iv=randomBytes(12)
+  const cipher=createCipheriv('aes-256-gcm',Buffer.from(secret.key.slice(4),'base64url'),iv)
+  cipher.setAAD(Buffer.from('housekeeper/v1/'+spaceId))
+  const data=Buffer.concat([iv,cipher.update(JSON.stringify({v:1,spaceId,accountId}),'utf8'),cipher.final(),cipher.getAuthTag()])
+  await fs.writeFile(path.join(folder,'Housekeeper-Sync-'+spaceId,'pair'),data)
+  const paused=await owner('status')
+  assert.deepEqual([paused.enabled,paused.loggedIn,paused.needsScope,paused.canExportKey],[false,false,true,true])
+  assert.ok((await owner('export-key')).key===key)
+  await assert.rejects(owner('exchange',{records:[]}),/same explicit sync scope/)
+  const guest=await device('guest')
+  await assert.rejects(guest('join',{...credentials,folder,key,scope:'journal'}),/same explicit sync scope/)
+  const rejoined=await owner('join',{...credentials,folder,key})
+  assert.deepEqual([rejoined.deviceId,rejoined.scope,rejoined.protocol],[deviceId,'all',1])
+  await guest('join',{...credentials,folder,key})
+  await sync(owner,[['c/journal/test',{id:'test'}]])
+  assert.equal((await sync(guest,[])).received,1)
+})
 
 test('reject a shared folder containing the local database or inside it',async t=>{
   const {base,folder,device} = await fixture(t)

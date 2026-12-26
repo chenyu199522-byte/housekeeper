@@ -8,7 +8,7 @@ import {buildAIReading} from '../electron/backup-reading.mjs';
 import {COLLECTIONS} from '../electron/backup-format.mjs';
 import {assistantEntryRevision, assistantMutationCapabilities, previewAssistantEntry, commitAssistantEntry, getLastAssistantEntry,
   getAssistantBatchResult, previewAssistantUndo, undoLastAssistantEntry} from './assistantEntry';
-import {queryAssistantRecords, assistantQueryCapabilities} from './assistantQuery';
+import {queryAssistantRecordsWithOfferIds, assistantQueryCapabilities} from './assistantQuery';
 import {localDateKey} from './localDate';
 import {bankAssistantCapabilities} from './bankRecordsQuery';
 
@@ -64,6 +64,7 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       filters:['nodeId','query','id','date','limit','offset'],required:['nodeId'],
       fields:['id','merchant','merchantZh','cardRevision','status','start','end','progress','title'],
       revisionField:'cardRevision',mutation:'flowNodes/recordOfferUse',currency:'USD',
+      optionalSpendCents:true,optionalChannel:true,unverifiedUseField:'factOnly',reviewReasonField:'reviewReason',
       singleOperation:true,ownerConfirmed:true,autoReceipt:false,changesLedger:false,
     }});
     if(external) Object.assign(queryModules,{walletOfferReview:{
@@ -74,6 +75,12 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       exactQuote:true,evidenceMaxLength:500,fillMissingChannelOnly:true,maxRows:100,
     }});
     const contracts = {};
+    if(external)Object.assign(contracts,{cardOffers:{
+      version:1,format:'housekeeper.card-offers',mutation:'flowNodes/importCardOffers',
+      writes:'preview+commit',undo:'undo-preview+undo-commit',maxOffers:500,
+      input:'One original JSON object in data.packet, one exact active walletCards id per batch. The first import pairs the extension card. Never invent a ref.',
+      readback:'walletCards by id, result.targets[].offerImport for counts. No bank action or enrollment.'
+    }});
     if(external)Object.assign(contracts,{payroll:{
       version:1,owner:'profile',writes:'preview+commit',undo:'undo-preview+undo-commit',
       create:'Omit id. Start a version by effectiveDate. salary requires cycle, salaryCents and basis (annual|monthly), hourly requires cycle and rateCents. Use workIncome for driver reports.',
@@ -107,7 +114,7 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       // Capture the selected records and the revision snapshot in the same synchronous turn.
       const user = db.profile.getCurrentUser();
       const rows = usage ? usage.queryOfferUsage(user,payload.query) : review ? review.queryOfferReview(user,payload.query) :
-        queryExtension(user,payload.query) ?? queryAssistantRecords(user, payload.query,external);
+        queryExtension(user,payload.query) ?? queryAssistantRecordsWithOfferIds(user, payload.query,external);
       const [result,revision] = await Promise.all([rows,assistantEntryRevision(userId)]);
       assertUser(userId, payload.expectedUserId);
       return {...result, revision};

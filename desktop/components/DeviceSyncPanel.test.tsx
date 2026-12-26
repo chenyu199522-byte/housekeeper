@@ -15,9 +15,9 @@ const password=crypto.randomUUID();
 let state:SyncStatus;
 const command=vi.fn(async (id:string,action:string,payload?:any)=>{
   expect(id).toBe('a');
-  if (action==='create'||action==='join') state={enabled:true,loggedIn:true,account:payload.account,accountId:'linked',folder,automatic:payload.automatic};
+  if (action==='create'||action==='join') state={enabled:true,loggedIn:true,scope:payload.scope,account:payload.account,accountId:'linked',folder,automatic:payload.automatic};
   if (action==='configure') state={...state,automatic:payload.automatic};
-  if (action==='disable') state={enabled:false,automatic:false,loggedIn:false,account,accountId:'linked'};
+  if (action==='disable') state={enabled:false,automatic:false,loggedIn:false,account,accountId:'linked',scope:state.scope};
   return action==='create'||action==='export-key'?{...state,key:secret}:state;
 });
 const native={deviceSync:command,chooseSyncFolder:vi.fn(async()=>folder)};
@@ -55,9 +55,13 @@ it('creates only on confirmation, hides the new key and keeps the schedule opt-i
   fireEvent.change(panel.getByLabelText('Confirm password'),{target:{value:password}});
   expect(confirm.disabled).toBe(true);
   fireEvent.change(accountField,{target:{value:' '+account.toUpperCase()+' '}});
+  expect(confirm.disabled).toBe(true);
+  expect(panel.queryByRole('radio',{checked:true})).toBeNull();
+  fireEvent.click(panel.getByRole('radio',{name:'Finance and work'}));
   fireEvent.click(confirm);
   const show=await screen.findByRole('button',{name:'Show key'});
-  expect(command).toHaveBeenCalledWith('a','create',{folder,automatic:false,account,password});
+  expect(command).toHaveBeenCalledWith('a','create',{folder,automatic:false,scope:'finance',account,password});
+  expect(screen.getByText('Finance and work')).toBeTruthy();
   expect(runSync).not.toHaveBeenCalled();
   expect(screen.queryByText(secret)).toBeNull();
   fireEvent.click(show);
@@ -83,9 +87,12 @@ it('joins with a masked key, performs manual sync and can disable independently 
   fireEvent.change(panel.getByLabelText('同步密码'),{target:{value:password}});
   fireEvent.click(panel.getByRole('button',{name:'选择同步文件夹'}));
   await panel.findByText(folder);
+  expect(panel.queryByRole('radio',{checked:true})).toBeNull();
+  expect((panel.getByRole('button',{name:'登录并加入'}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(panel.getByRole('radio',{name:'日记与心情'}));
   fireEvent.click(panel.getByRole('button',{name:'登录并加入'}));
   const manual=await screen.findByRole('button',{name:'立即同步'});
-  expect(command).toHaveBeenCalledWith('a','join',{folder,key:secret,automatic:false,account,password});
+  expect(command).toHaveBeenCalledWith('a','join',{folder,key:secret,automatic:false,scope:'journal',account,password});
   fireEvent.click(manual);
   await waitFor(()=>expect(runSync).toHaveBeenCalledWith('a',expect.any(Function),true,false));
   fireEvent.click(screen.getByRole('button',{name:'停用并退出'}));
@@ -99,12 +106,48 @@ it('joins with a masked key, performs manual sync and can disable independently 
   const linked=screen.getByLabelText('同步账户') as HTMLInputElement;
   expect(linked.value).toBe(account);
   expect(linked.readOnly).toBe(true);
+  expect(screen.queryByRole('radio',{checked:true})).toBeNull();
+  expect((screen.getByRole('radio',{name:'全部支持的模块'}) as HTMLInputElement).disabled).toBe(true);
+  expect((screen.getByRole('radio',{name:'日记与心情'}) as HTMLInputElement).disabled).toBe(false);
   expect((screen.getByLabelText('同步密码') as HTMLInputElement).value).toBe('');
   expect((screen.getByLabelText('配对密钥') as HTMLInputElement).value).toBe('');
 });
 
+it('requires explicit all-module confirmation before resuming a legacy space and clears a canceled choice',async()=>{
+  state={enabled:false,loggedIn:false,automatic:false,account,accountId:'old',needsScope:true,canExportKey:true,folder};
+  render(<DeviceSyncPanel userId="a" lang="en"/>);
+  await screen.findByText('Paused');
+  expect(screen.queryByRole('button',{name:'Sync now'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Create sync account'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Show key'}));
+  await screen.findByText(secret);
+  const open=()=>fireEvent.click(screen.getByRole('button',{name:'Sign in and join'}));
+  open();
+  expect(screen.queryByText(secret)).toBeNull();
+  for(const name of ['Finance and work','Journal and moods']){
+    expect((screen.getByRole('radio',{name}) as HTMLInputElement).disabled).toBe(true);
+  }
+  const select=()=>fireEvent.click(screen.getByRole('radio',{name:'All supported modules'}));
+  select();
+  fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+  open();
+  const panel=within(screen.getByRole('dialog'));
+  expect(panel.queryByRole('radio',{checked:true})).toBeNull();
+  fireEvent.change(panel.getByLabelText('Sync password'),{target:{value:password}});
+  fireEvent.change(panel.getByLabelText('Pairing key'),{target:{value:secret}});
+  fireEvent.click(panel.getByRole('button',{name:'Choose sync folder'}));
+  await panel.findByText(folder);
+  const confirm=panel.getByRole('button',{name:'Sign in and join'}) as HTMLButtonElement;
+  expect(confirm.disabled).toBe(true);
+  select();
+  fireEvent.click(confirm);
+  await screen.findByRole('button',{name:'Sync now'});
+  expect(command).toHaveBeenCalledWith('a','join',{folder,key:secret,automatic:false,scope:'all',account,password});
+  expect(runSync).not.toHaveBeenCalled();
+});
+
 it('requires reviewing the conflicting records and confirming before local resolution',async()=>{
-  state={enabled:true,loggedIn:true,automatic:false,folder,conflicts:1,details:['c/todos/note']};
+  state={enabled:true,loggedIn:true,scope:'all',automatic:false,folder,conflicts:1,details:['c/todos/note']};
   render(<DeviceSyncPanel userId="a" lang="en"/>);
   const choose=await screen.findByRole('button',{name:'Use this device’s version'});
   fireEvent.click(choose);
@@ -127,7 +170,7 @@ it('never invokes desktop sync in isolated demo mode',()=>{
 
 it('runs an overdue schedule once, sleeps until due again, and respects cleanup',async()=>{
   vi.useFakeTimers();
-  state={enabled:true,loggedIn:true,automatic:true,folder};
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder};
   vi.mocked(runSync).mockImplementation(async()=>{
     state={...state,nextDue:new Date(Date.now()+86400000).toISOString()};
     return state;
@@ -146,9 +189,10 @@ it('runs an overdue schedule once, sleeps until due again, and respects cleanup'
   expect(runSync).toHaveBeenCalledTimes(2);
 });
 
-it('does not sync a signed-out profile',async()=>{
+it.each([{loggedIn:false,scope:'all' as const},{loggedIn:true},{loggedIn:true,scope:'all' as const,needsScope:true}])(
+  'does not sync a signed-out or unconfirmed profile %j',async flags=>{
   vi.useFakeTimers();
-  state={enabled:true,loggedIn:false,automatic:true,folder};
+  state={enabled:true,automatic:true,folder,...flags};
   const stop=scheduleDeviceSync('a')!;
   try {
     await vi.advanceTimersByTimeAsync(4000);
@@ -168,7 +212,7 @@ it('rechecks the active profile after a delayed automatic status read',async()=>
     await vi.advanceTimersByTimeAsync(3100);
     expect(command).toHaveBeenCalledWith('a','status',undefined);
     owner.id='new';
-    accept({enabled:true,loggedIn:true,automatic:true,folder});
+    accept({enabled:true,loggedIn:true,scope:'journal',automatic:true,folder});
     await vi.advanceTimersByTimeAsync(1500);
     expect(runSync).not.toHaveBeenCalled();
   } finally {stop();}

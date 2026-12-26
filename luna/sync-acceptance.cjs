@@ -28,7 +28,7 @@ function replica(name){
   const user=run(['init']).userId;
   const identity=['--user',user];
   const sync=(command,...args)=>run(['sync',command,...identity,...args]);
-  const join=(key,fail=false,auth=credentials)=>run(['sync','join',...identity,'--folder',folder],{...auth,key},fail);
+  const join=(key,fail=false,auth=credentials,scope='all')=>run(['sync','join',...identity,'--folder',folder,'--scope',scope],{...auth,key},fail);
   const write=(source,action,data,fail=false)=>run(['action',action,'--source',source,...identity,'--apply',
     ...Object.entries(data).flatMap(([k,v])=>['--'+k,String(v)])],null,fail);
   const records=module=>run(['query',...identity],{query:{module}}).records;
@@ -37,7 +37,80 @@ function replica(name){
   assert.equal(sync('due').skipped,true);
   return {user,run,identity,join,sync,write,records,syncNow};
 }
+function restricted(scope){
+  const a=replica(scope+'-source'),b=replica(scope+'-target');
+  const create=['sync','create',...a.identity,'--folder',folder];
+  const sourceFile=path.join(root,scope+'-source','ledger.sqlite');
+  const before=fs.readFileSync(sourceFile);
+  const overview=a.sync('scope');
+  assert.equal(overview.readOnly,true);
+  assert.deepEqual(overview.options.map(o=>o.scope),['finance','journal','all']);
+  assert.equal(a.sync('scope','--scope',scope).options.length,1);
+  assert(before.equals(fs.readFileSync(sourceFile)));
+  a.run(create,credentials,true);
+  a.run([...create,'--scope','auto'],credentials,true);
+  const {key}=a.run([...create,'--scope',scope],credentials);
+  b.run(['sync','join',...b.identity,'--folder',folder],{...credentials,key},true);
+  b.join(key,true,credentials,'all');
+  b.join(key,true,credentials,scope==='finance'?'journal':'finance');
+  assert.equal(b.run(['account','status']).registered,false);
+  assert.equal(b.join(key,false,credentials,scope).scope,scope);
+  b.run(['sync','auto','on',...b.identity,'--scope','all'],null,true);
+  assert.equal(b.sync('scope').boundScope,scope);
+  assert.equal(b.sync('status').automatic,false);
+  const date='2024-02-29';
+  const category=a.write('scope-category','category',{name:'Isolated category'}).targets[0].id;
+  const account=a.write('scope-account','account',{name:'Private debit',type:'debit',balance:'200',date}).targets[0].id;
+  const spend={account,category,date,amount:'28.56',description:'Private spending'};
+  const sale=a.write('scope-payment','expense',spend);
+  const diary=a.write('scope-diary','journal',{date,content:'Private journal'});
+  const append={id:diary.targets[0].id,content:'Private appendix'};
+  const addition=a.write('scope-append','journal-append',append);
+  const combined={operations:JSON.stringify([
+    {module:'journal',action:'create',data:{date:'2024-03-01',content:'Mixed journal'}},
+    {module:'reminders',action:'create',data:{date,text:'Mixed reminder'}},
+  ])};
+  const mixed=a.write('scope-mixed','json',combined);
+  const local=b.write('other-domain',scope==='finance'?'journal':'account',scope==='finance'?
+    {date:'2024-02-28',content:'Local diary'}:{date,name:'Local card',type:'debit',balance:15});
+  a.syncNow();b.syncNow();a.syncNow();
+  const result=(batch,fail=false)=>b.run(['result',...b.identity],{batchId:batch.batchId},fail);
+  const redacted=result(mixed).batch;
+  assert.deepEqual(redacted.targets,[]);
+  assert.equal(redacted.applied,0);
+  b.write('scope-mixed','json',combined,true);
+  if(scope==='finance'){
+    assert.equal(b.records('journal').length,1);
+    assert.equal(b.records('journal')[0].id,local.targets[0].id);
+    assert.equal(b.records('accounts')[0].id,account);
+    assert.equal(b.records('transactions').length,1);
+    assert.equal(b.records('reminders').length,1);
+    assert.equal(a.records('journal').length,2);
+    result(diary,true);result(addition,true);
+    assert.equal(result(sale).batch.moneyDelta,undefined);
+    assert.equal(b.write('scope-payment','expense',spend).applied,0);
+    assert.equal(b.records('transactions').length,1);
+  }else{
+    assert.equal(b.records('accounts').length,1);
+    assert.equal(b.records('accounts')[0].id,local.targets[0].id);
+    assert.equal(b.records('transactions').length,0);
+    assert.equal(b.records('reminders').length,0);
+    assert.equal(a.records('accounts').length,1);
+    assert.equal(b.records('journal').length,2);
+    result(sale,true);
+    assert.deepEqual(Object.keys(result(addition).batch.targets[0]).sort(),['action','id','module']);
+    assert.equal(b.write('scope-append','journal-append',append).applied,0);
+    assert.equal(b.records('journal').find(j=>j.id===append.id).content.split(append.content).length,2);
+  }
+  assert.equal(b.syncNow().sent,0);
+  b.sync('disable');
+  b.join(key,true,credentials,'all');
+  b.join(key,false,credentials,scope);
+  assert.equal(b.syncNow().received,0);
+}
 function test(){
+  restricted('finance');
+  restricted('journal');
   const a=replica('A'),b=replica('B'),c=replica('C');
   assert.equal(new Set([a.user,b.user,c.user]).size,3);
   a.run(['account','register',...a.identity],credentials);
@@ -46,7 +119,7 @@ function test(){
   a.run(['backup','locked'],null,true);
   a.run(['account','login',...a.identity],{...credentials,password:credentials.password+'x'},true);
   a.run(['account','login',...a.identity],credentials);
-  const {key,automatic,spaceId,accountId}=a.run(['sync','create',...a.identity,'--folder',folder],credentials);
+  const {key,automatic,spaceId,accountId}=a.run(['sync','create',...a.identity,'--folder',folder,'--scope','all'],credentials);
   assert.equal(automatic,false);
   assert.equal(a.sync('status').key,undefined);
   assert.equal(a.sync('due').skipped,true);
@@ -136,10 +209,10 @@ function test(){
   b.sync('disable');
   assert.equal(b.sync('run').skipped,true);
   b.run(['sync','export-key',...b.identity],null,true);
-  b.run(['sync','create',...b.identity,'--folder',folder],credentials,true);
+  b.run(['sync','create',...b.identity,'--folder',folder,'--scope','all'],credentials,true);
   assert.equal(accountId,b.join(key).accountId);
   assert.equal(b.syncNow().received,0);
-  console.log(JSON.stringify({ok:true,calls,profiles:3,checks:['login','logout','same account only','opt-in','pairing','expenses','replay','independent cards',
+  console.log(JSON.stringify({ok:true,calls,profiles:7,checks:['scopes','scope mismatch','domain receipts','mixed batches','login','logout','same account only','opt-in','pairing','expenses','replay','independent cards',
     'calendar','journal','check-ins','offline edits','conflicts','manual review','24h gate','tamper','missing file','disable']}));
 }
 try{test()}finally{fs.rmSync(root,{recursive:true,force:true})}

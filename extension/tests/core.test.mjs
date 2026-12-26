@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {makeCard,makeOffer,serializePacket,extractDraft,offerRule,formValues} from '../core.mjs';
 import {currentCard,emptyState,putCard,putOffer,markConfirmed,readState,saveState,key} from '../store.mjs';
 import {demoCard,runDemoBatch,createDemoProvider,issuers} from '../providers.mjs';
+import {reminderGroups} from '../reminders.mjs';
 
 const card = {label:'日常消费',product:'sapphire'};
 const fields = {
@@ -58,6 +59,31 @@ test('fixed and rate values are represented in integer cents and basis points',(
   assert.equal(rate.rewardCents,undefined);
   assert.deepEqual(makeOffer(formValues(rate),rate.id),rate);
   assert.equal(offerRule(rate),'返 7.25% · 最高 $10');
+});
+test('unspecified category and channel stay optional across edits, reminders, receipts and v1 exports',()=>{
+  const c={...makeCard(card),offers:[]};
+  putOffer(c,fields);
+  const id=c.offers[0].id;
+  for(const blank of ['',undefined,'  ',null,'unknown']){
+    const draft={...fields,channel:blank,category:' ',terms:'Spend $15.50, get $5 back',status:'enrolled'};
+    putOffer(c,draft,id);
+    const receipt={...c.offers[0],id:crypto.randomUUID(),channel:blank,category:''};
+    const packet=JSON.parse(serializePacket(c,[receipt]));
+    assert.equal(packet.version,1);
+    assert.equal(packet.offers[0].id,id);
+    for (const o of [c.offers[0],...packet.offers]) {
+      assert.ok(!Object.hasOwn(o,'channel'));
+      assert.ok(!Object.hasOwn(o,'category'));
+      assert.equal(o.rewardCents,500);
+    }
+    assert.throws(()=>putOffer(c,{...draft,channel:''}),/已有/);
+  }
+  const groups=reminderGroups({cards:[c]},'2027-06-04');
+  assert.equal([...groups.values()][0].offers[0].channel,'渠道待核对');
+  putOffer(c,{...fields,channel:'online'},id);
+  assert.equal(JSON.parse(serializePacket(c)).offers[0].channel,'online');
+  assert.equal(c.offers[0].category,'餐饮');
+  for(const invalid of [false,0,['online'],{},'web'])assert.throws(()=>makeOffer({...fields,channel:invalid}),/渠道/);
 });
 test('reject invalid dates, channels, amounts, status and sensitive input',()=>{
   for (const invalid of [{start:'2027-02-29'},{end:'2027-05-31'},{channel:'all'},

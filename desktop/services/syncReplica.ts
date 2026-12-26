@@ -15,15 +15,15 @@ type Invoke = (action:string,payload?:unknown)=>Promise<any>;
 type RecordPair = [string,any];
 const owner = '@paired';
 const perOwner = new Set(['bankRewards','ubLedger','archiveCatalogs']);
-const allowed = ['events','todos','checklists','habits','journal','books','archives','archiveCatalogs',
+const collectionsList = ['events','todos','checklists','habits','journal','books','archives','archiveCatalogs',
   'assistantArchive','bankRewards','ubLedger','transactions','financeDebts','financeRecurring',
   'financeBudgets','financeGoals'] as const;
-const byId = ['financeAccounts','financeAccountTransfers','financeReminders','financeCategoryDefinitions',
+const profileList = ['financeAccounts','financeAccountTransfers','financeReminders','financeCategoryDefinitions',
   'financeProjects','financeStatementImports','calendarCategories','journalMoods','assistantEntries',
   'reminderBoard.countdowns'] as const;
 // Aggregates with internal cross-links travel together. Never copy a whole user
 // or mirror the settings that start bank jobs, upload backups or authorize tools.
-const fields = ['financeModules.tax','financeModules.points','financeModules.planner','workIncome','rewardAssets',
+const fieldsList = ['financeModules.tax','financeModules.points','financeModules.planner','workIncome','rewardAssets',
   'cardFlow','bankImport','financeReminderDismissals','transactionDisplay','financeCategories','moduleData',
   'uberProjectId','uberExchangeRate','reminderBoard.countdownCategories','currency'] as const;
 const invalid='同步记录不完整或不安全 / Invalid sync record';
@@ -48,7 +48,10 @@ function recordKey(name:string,r:Row) {
   check(typeof id==='string'&&id.trim().length>0);
   return encodeURIComponent(id);
 }
-function portable(name:string,row:Row) {
+type Permission = {scope:'finance'|'journal'|'all'; scopeKeys:{
+  collections:string[]; profileRows:string[]; fields:string[]; receiptModules:string[];
+}};
+function portable(name:string,row:Row,permission:Permission) {
   if(name==='financeCategoryDefinitions' && row.system && ['zh','en'].some(lang=>
     getDefaultFinanceCategories(lang).some(c=>c.id===row.id && c.label===row.name))){
     const {name:label,...rest}=row;
@@ -58,6 +61,19 @@ function portable(name:string,row:Row) {
   // A remote receipt protects against replay. Local rollback evidence is
   // specific to the originating snapshot and must not authorize remote undo.
   const {batchId,digest,createdAt,applied,undoneAt,targets,moneyDelta}=row;
+  if (permission.scope!=='all') {
+    const included=(targets as Row[]|undefined)?.filter(t=>permission.scopeKeys.receiptModules.includes(t.module));
+    if (!included?.length && !/^mixed:[a-f0-9]{64}$/.test(digest)) return undefined;
+    if (!included?.length || included.length!==targets.length) {
+      // A partial batch must never report success for operations that weren't
+      // shared. Reserve its ID with a nonmatching digest so the entry service
+      // rejects replay. No other module's target IDs, labels or deltas travel.
+      return {batchId,digest:digest.startsWith('mixed:')?digest:'mixed:'+digest,
+        createdAt:'1970-01-01T00:00:00.000Z',applied:0,targets:[],afterRevision:''};
+    }
+    return {batchId,digest,createdAt,applied,...(undoneAt && {undoneAt}),
+      targets:included.map(({module,action,id})=>({module,action,id})),afterRevision:''};
+  }
   return JSON.parse(JSON.stringify({batchId,digest,createdAt,applied,undoneAt,targets,moneyDelta,afterRevision:''}));
 }
 function verifyLedger(rows:Row[],transfers:Row[]) {
@@ -73,7 +89,14 @@ function verifyLedger(rows:Row[],transfers:Row[]) {
   }
   for (const t of transfers) if(t.sourceId) unique('transfer/'+t.sourceId);
 }
-function load(userId:string) {
+function load(userId:string,permission:Permission) {
+  const {scope,scopeKeys}=permission;
+  check(['finance','journal','all'].includes(scope) && scopeKeys);
+  const allowed=collectionsList.filter(name=>scopeKeys.collections.includes(name));
+  const byId=profileList.filter(name=>scopeKeys.profileRows.includes(name));
+  const fields=fieldsList.filter(name=>scopeKeys.fields.includes(name));
+  check(allowed.length===scopeKeys.collections.length && byId.length===scopeKeys.profileRows.length &&
+    fields.length===scopeKeys.fields.length && Array.isArray(scopeKeys.receiptModules));
   const user:Row=activeProfile(userId);
   const gen=storageGeneration();
   const raw=new Map<string,string|null>();
@@ -98,7 +121,7 @@ function load(userId:string) {
   for(const name of byId) {
     const rows=read(user,name)??[];
     check(Array.isArray(rows));
-    for(const r of rows)add('u/'+name+'/'+recordKey(name,r),portable(name,r));
+    for(const r of rows)add('u/'+name+'/'+recordKey(name,r),portable(name,r,permission));
   }
   for(const name of fields) {
     let v=read(user,name);
@@ -111,6 +134,7 @@ function load(userId:string) {
   }
   function validate(){
     for(const name of allowed)assertCollection(name,collections[name]);
+    if(scope==='journal')return;
     assertDebtPaymentLinks(collections.transactions,collections.financeDebts);
     if(user.workIncome){
       workRows(user.workIncome);
@@ -165,6 +189,8 @@ function load(userId:string) {
       for(const row of rows){
         if(collection&&row.userId!==userId){merged.push(row);continue;}
         const key=prefix+recordKey(name,row);
+        if(name==='assistantEntries' && edited.has(key) && !portable(name,row,permission))
+          throw Error('本机已有其他范围的同名批次 / An unrelated local batch already uses this ID');
         const replacement=edited.has(key)?edited.get(key):row;
         if(replacement)merged.push(replacement);
         edited.delete(key);
@@ -197,13 +223,13 @@ function load(userId:string) {
 
 export async function runSync(userId:string,invoke:Invoke,manual=false,resolveLocal=false) {
   const status=await invoke('status');
-  if(!status.enabled || (!manual && (!status.automatic || (status.lastSuccess &&
+  if(!status.enabled || !status.loggedIn || status.needsScope || (!manual && (!status.automatic || (status.lastSuccess &&
       Date.now()-Date.parse(status.lastSuccess)<86_400_000))))return {...status,skipped:true};
   await flushPendingEdits();
   return financeWrite(async()=>{
     await flushStorage();
-    const replica=load(userId);
-    const {token,changes}=await invoke('exchange',{records:replica.records,resolveLocal});
+    const replica=load(userId,status);
+    const {token,changes}=await invoke('exchange',{scope:status.scope,records:replica.records,resolveLocal});
     try {
       replica.unchanged();
       if(changes.length){

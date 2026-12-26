@@ -8,14 +8,21 @@ const commands = {
   commit:['raw','baseRevision','planDigest'], 'undo-preview':['undo'], 'undo-commit':['undo','baseRevision','planDigest'],
 };
 const usage = [
-  'init | status | capabilities',
+  'guide [--user <id>] | init | status | capabilities | profile set-zone --user <id> --zone <IANA zone>',
+  'card add --user <id> --source <id> --name <product> [--type credit|debit] [--apply]',
   'query | read | preview | commit | result | undo-preview | undo-commit  --user <id>  < payload.json',
   'action <name> --source <stable-id> --user <id> [options] [--apply]',
   'backup <name> [--user <id>] | restore <name> <new-copy> [--user <id>]',
   'status | capabilities | query | read | result  [--copy <name>]',
   'account status | account register|login|logout --user <id>',
+  'preferences show|set|reset --user <id>  (changes via JSON on stdin)',
+  'offers use --user <id> --source <id> [--card <id>] [--merchant <name>] [--offer <id>] [--discount <fixed-value>] [--amount <sum>] [--date <day>] [--apply]',
+  'offers preview --user <id> --card <wallet-id> < offers.json',
+  'offers commit --user <id> --card <wallet-id> --revision <baseRevision> --digest <planDigest> < offers.json',
+  'bank-preview --user <id> < batches.json  (offline simulation only)',
   'alerts status|scan|configure|due|ack|snooze --user <id>',
   'alerts watch --user <id> [--interval <seconds>] [--cycles <count>]',
+  'sync scope [--scope finance|journal|all] | sync create|join --user <id> --folder <dir> --scope finance|journal|all',
   'sync status|create|join|run|auto|due|disable|export-key|resolve-local [options]',
   'secure-backup status|run|cloud|restore|export-key|import-key [options]',
 ];
@@ -90,8 +97,27 @@ async function watch(args, alerts) {
   return {userId:user,enabled:true,scans,emitted};
 }
 
+const skill='skills/housekeeper-luna/SKILL.md';
+const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:2,entrypoints:usage};
+function profileInfo(rt){
+  const profile=JSON.parse(rt.kv.getItem('chronos_current_user'));
+  return {profile:{id:rt.userId,name:profile.username,currency:profile.currency||'USD',
+    timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,zoneSource:rt.kv.getItem('luna_local_zone_v1')?'local-profile':'runtime'},
+    preferencesRevision:require('./preferences.cjs').load(rt).revision,
+    personalGuide:'node luna.cjs guide --user '+rt.userId,...onboarding};
+}
 async function main(action,args) {
-  if (!action || action==='help' || action==='--help') return {usage};
+  if (!action || action==='help' || action==='--help') return {usage,skill,guide:onboarding.guide};
+  if (action==='guide') {
+    const user=take(args,'--user');
+    check(!args.length,'Use node luna.cjs guide [--user ID].');
+    const guide={...onboarding,rules:fs.readFileSync(path.join(__dirname,skill),'utf8')};
+    if(!user)return guide;
+    return withRuntime({},async rt=>{
+      match(rt.userId,user);
+      return {...guide,...profileInfo(rt),preferences:require('./preferences.cjs').load(rt)};
+    });
+  }
   check(Number(process.versions.node.split('.')[0])>=24,'Use Node.js 24 or later.');
   if (action==='alerts') {
     const {alerts}=require('./alerts.cjs');
@@ -111,7 +137,47 @@ async function main(action,args) {
   }
   const user=take(args,'--user');
   const copy=take(args,'--copy');
-  const apply=action==='action' && take(args,'--apply',true);
+  if(action==='bank-preview') {
+    check(user && !copy && !args.length,'Use bank-preview --user <id> with simulated data on stdin.');
+    const body=await input();
+    return withRuntime({},async rt=>{
+      match(rt.userId,user);
+      const simulation=await rt.bridge.simulateLunaBankImport(body);
+      check(simulation?.persisted===false && simulation?.simulation===true,'Expected a read-only bank simulation.');
+      return {...simulation,userId:rt.userId};
+    });
+  }
+  if(action==='preferences'){
+    const [op]=args;
+    check(user&&!copy&&args.length===1&&['show','set','reset'].includes(op),'Use preferences show|set|reset --user ID.');
+    const body=op==='show'?{}:await input();
+    const result=await withRuntime({write:op!=='show'},async rt=>{
+      match(rt.userId,user);
+      return {userId:user,...await require('./preferences.cjs').change(rt,op,body)};
+    });
+    if(result.changed)await autoBackup(result);
+    return result;
+  }
+  const offerUse=action==='offers'&&args[0]==='use';
+  if(offerUse){check(user&&!copy,'Use offers use --user ID.');args.shift();}
+  const offerImport=action==='offers'&&!offerUse;
+  if(offerImport) {
+    action=args.shift();
+    check(user && copy===undefined && ['preview','commit'].includes(action),'Use offers preview|commit --user <id> --card <wallet-id>.');
+  }
+  if(action==='profile'){
+    const zone=take(args,'--zone');
+    check(user && !copy && zone && args.length===1 && args[0]==='set-zone' && /^[A-Za-z][\w/+-]{0,79}$/.test(zone),
+      'Use profile set-zone --user <id> --zone <IANA zone>');
+    const canonical=new Intl.DateTimeFormat('en',{timeZone:zone}).resolvedOptions().timeZone;
+    return withRuntime({write:true},async rt=>{
+      match(rt.userId,user);
+      rt.kv.setItem('luna_local_zone_v1',canonical);
+      return {userId:user,timeZone:canonical,effective:'next command',alertZone:'independent'};
+    });
+  }
+  if(action==='card')check(user&&args.shift()==='add','Use card add --user <id>.');
+  const apply=(action==='action'||action==='card'||offerUse) && take(args,'--apply',true);
   const write=apply || action==='commit' || action==='undo-commit';
   if (copy!==undefined) check(['status','capabilities','query','read','result'].includes(action),'Copies are read-only.');
   if (action==='backup' || action==='restore') {
@@ -120,12 +186,23 @@ async function main(action,args) {
   }
   if (action==='init') {
     check(args.length===0 && user===undefined,'Use init with no arguments.');
-    return withRuntime({init:true}, async rt=>({...await rt.send('status'),existing:!rt.created}));
+    return withRuntime({init:true}, async rt=>({...await rt.send('status'),...profileInfo(rt),existing:!rt.created}));
   }
   let payload;
-  if (action!=='action') {
-    check(Object.hasOwn(commands,action) && !args.length,'Use node luna.cjs help.');
-    payload=await input();
+  if (action!=='action' && action!=='card' && !offerUse) {
+    if(offerImport) {
+      const id=take(args,'--card');
+      const proof=write?{baseRevision:take(args,'--revision'),planDigest:take(args,'--digest')}:{};
+      check(id && !args.length,'Expected one explicit target --card <wallet-id>.');
+      const packet=await input();
+      const identity=JSON.stringify([packet.card?.ref,packet.generatedAt]);
+      const batchId='card-offers-'+require('node:crypto').createHash('sha256').update(identity).digest('hex');
+      const op={module:'flowNodes',action:'importCardOffers',id,data:{packet}};
+      payload={raw:{version:1,batchId,operations:[op]},...proof};
+    } else {
+      check(Object.hasOwn(commands,action) && !args.length,'Use node luna.cjs help.');
+      payload=await input();
+    }
     check(Object.keys(payload).every(k=>k==='expectedUserId' || commands[action].includes(k)),
       'Unexpected payload field. Send only the assistant command payload.');
     if (write) {
@@ -136,16 +213,22 @@ async function main(action,args) {
   }
   const result = await withRuntime({write,copy},async rt=>{
     const {userId}=rt;
-    match(userId,user,action==='action');
+    match(userId,user,action==='action'||action==='card'||offerUse);
+    if(offerUse)return {userId,...await require('./offer-use.cjs').useOffer(rt,args,apply)};
+    if(action==='card')return {userId,...await require('./cards.cjs').addCard(rt,args,apply)};
     if (action==='action') {
-      const {buildAction}=require('./actions.cjs');
-      const raw=buildAction(args,{now:new Date(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone});
+      const {resolveAction}=require('./actions.cjs');
+      const raw=await resolveAction(rt,args,{now:new Date(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone});
       const response=apply ? await rt.post(raw.batchId,raw.operations) : await rt.send('preview',{raw});
       return {userId,...response};
     }
     match(userId,payload.expectedUserId,user===undefined && !['status','capabilities'].includes(action));
-    return {userId,...(copy!==undefined?{copy}:{}),...await rt.send(action,payload)};
+    return {userId,...(copy!==undefined?{copy}:{}),...await rt.send(action,payload),
+      ...(['status','capabilities'].includes(action)?profileInfo(rt):{})};
   });
+  // The original packet stays with the caller. A preview needs only its
+  // target and summary, plus the two proofs for the unchanged file.
+  if(offerImport)delete result.raw;
   // Synchronization owns its opt-in policy and interval. Never run it inside
   // this transaction, after a failed operation, on a copy, or during a preview.
   if (write && fs.existsSync(syncFile)) {
@@ -166,7 +249,7 @@ if (require.main===module) {
   main(action,args).then(result=>{
     console.log(JSON.stringify({ok:true,version,action,...result}));
   }).catch(error=>{
-    console.error(JSON.stringify({ok:false,version,action,error:error.message}));
+    console.error(JSON.stringify({ok:false,version,action,error:error.message,...error.clarification}));
     process.exitCode=1;
   });
 }

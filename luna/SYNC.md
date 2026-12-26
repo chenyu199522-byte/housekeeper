@@ -2,6 +2,18 @@
 
 本版用同一套个人管家数据模型。Windows、Mac、Luna 各自保留本机资料和设置，交换加密变更。测试请先建三份空白资料。使用自己的私有共享目录，确保每台设备能读写同一个文件夹，并把同步文件下载到本机。设备间的文件传输由你选择的同步工具负责。Luna 没有内置 Google 登录、远程账户服务器或邮箱找回。
 
+## 先确认范围
+
+运行 `node luna.cjs sync scope` 只读查看三个范围和当前绑定。加上 `--scope journal` 等可单独查看。创建和加入时都必须明确选择相同的范围，没有默认选项。
+
+- `finance` 只同步财务及工作收入，包括账户、流水、银行卡奖励、积分、税务、订阅和财务提醒等。
+- `journal` 只同步日记和心情。
+- `all` 同步以上两项和日程、提醒、打卡、图书、档案等其他支持的记录。
+
+各范围包含防重复所需的回执。单独授权时，纯本域批次只保留编号、摘要、时间、计数、撤销标记及本域目标 ID 和操作，不传正文或撤销快照。跨域批次仅保留防重编号与摘要，在其他设备重试会拒绝再次写入。不要把日记内容写入交易备注等已选记录。设备设置、密钥和 Luna 通知回执不随同步传输。
+
+每份本机资料只能绑定一个范围固定的空间。退出、重连或恢复都不能更改范围。要换范围，请另建空白资料和同步空间，核对后再迁移。旧版未分范围的空间升级后会暂停。请先更新所有设备，仍保存密钥时可用 `sync export-key` 单独保存，再以原凭证选择 `--scope all` 重新加入。旧空间的历史仍包含此前同步的全部记录。旧客户端无法加入新空间。
+
 ## 登录与配对
 
 1. 在 Luna 运行 `node luna.cjs init`，记下本机 userId。登录资料和云盘密钥请由用户在受信任的本机终端输入，别发给聊天机器人。密码要求 12–128 个字符。账户名 3–80 个字符，支持字母、数字、汉字、@、点、加号、下划线、连字符。账号归一化后不区分大小写。
@@ -13,10 +25,11 @@
 以下 Bash 示例所用的 `$profile` 是本机资料 ID，`$exchange` 是本机能访问的共享目录绝对路径。命令中的 JSON 请使用私密输入流。示例中的文件如需暂存，应设为仅本人可读，放在共享目录以外，完成后安全移除。
 
 ```bash
+node luna.cjs sync scope --user "$profile" --scope finance
 # 第一台，输入只含 account 和 password
-node luna.cjs sync create --user "$profile" --folder "$exchange" < account.json
+node luna.cjs sync create --user "$profile" --scope finance --folder "$exchange" < account.json
 # 其他设备，输入含 account、password、key
-node luna.cjs sync join --user "$profile" --folder "$exchange" < join.json
+node luna.cjs sync join --user "$profile" --scope finance --folder "$exchange" < join.json
 node luna.cjs sync status
 node luna.cjs sync run --user "$profile"
 node luna.cjs sync auto on --user "$profile"
@@ -40,6 +53,10 @@ node luna.cjs sync disable --user "$profile"
 - 同步与灾难恢复分开管理。请看 [两份加密备份](BACKUP.md)。恢复旧资料应先在独立副本比对，避免把过期状态传播到其他设备。不要用旧数据库文件直接替换正在配对的主库。
 
 ## English
+
+Preview the scope with `node luna.cjs sync scope` before pairing. Create and join both require the same explicit selection. Choose `--scope finance` for financial records and work income, `--scope journal` for diaries and moods, or `--scope all` to include both plus supported calendar entries, reminders, habits, books and archives. Device settings, secrets and Luna alert acknowledgements stay local. Notes within selected records are included.
+
+Restricted spaces use minimal in-scope receipts for retry protection. Mixed batches retain only their batch identity and fingerprint, so retries on other devices are rejected. Use a separate local profile and a new space to change scope. Legacy spaces pause on upgrade. Update all clients, save the pairing key while still available, then rejoin with the original credentials and explicit `--scope all`. Earlier history remains in the old space. Legacy clients cannot join new spaces.
 
 Sync is off by default. Choose a private shared folder outside each local data directory. The folder must be independently available on all devices. Create one space, save its pairing key privately and join from each other device with the same account, password and key. The local profile ID is device-specific. Authentication is verified locally, with no central identity provider or email recovery. A name alone cannot grant access. Use a unique password and trusted devices.
 

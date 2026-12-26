@@ -60,8 +60,9 @@ function hundredths(raw, name, required = false, allowZero = false, max = 999999
 export function makeOffer(input, id = crypto.randomUUID()) {
   check(refPattern.test(id), '优惠编号无效。');
   const merchant = field(input.merchant,80,'商家',true);
-  const {channel, status, kind} = input;
-  check(Object.hasOwn(channels,channel) && Object.hasOwn(statuses,status), '请核实渠道与领取状态。');
+  const {status, kind} = input;
+  const channel = optionalChannel(input.channel);
+  check(typeof status==='string' && Object.hasOwn(statuses,status), '请核实领取状态。');
   const start = input.start || undefined, end = input.end || undefined;
   check((!start || validDate(start)) && (!end || validDate(end)) && !(start && end && start > end), '请核对优惠起止日期。');
   check(['fixed','rate','points'].includes(kind), '请核实返现类型。');
@@ -77,6 +78,13 @@ export function makeOffer(input, id = crypto.randomUUID()) {
   return Object.fromEntries(Object.entries({
     id, title, merchant, category, start, end, channel, ...reward, minCents, capCents, terms, status
   }).filter(([,value]) => value !== undefined));
+}
+// The desktop v1 packet represents an unverified channel by omitting it.
+// Never turn a blank value into permission to use the offer in both places.
+function optionalChannel(value) {
+  if(value == null || value==='unknown' || (typeof value==='string'&&!value.trim()))return undefined;
+  check(typeof value==='string' && Object.hasOwn(channels,value), '请核实适用渠道。');
+  return value;
 }
 const decimal = value => value == null ? '' : String(value / 100);
 export function formValues(offer) {
@@ -105,7 +113,6 @@ export function receiptOffer({raw, exportId, confirmed, pending}, {fields,needsC
   const merchant=field((fields.merchant||terms.split('\n')[0]).slice(0,80),80,'商家',true);
   const points=/(?:points?\b|miles?\b|积分|里程)/i.test(terms);
   const receipt={id:exportId,merchant,status:'enrolled',terms,title:merchant+(points?' · 积分奖励':' 优惠')};
-  if(points)receipt.category='积分';
   if(validDate(fields.end))receipt.end=fields.end;
   if(validDate(fields.start)&&(!receipt.end||fields.start<=receipt.end))receipt.start=fields.start;
   if(needsChannelOnly&&!points){
@@ -129,8 +136,8 @@ export function serializePacket(card, receipts=[]) {
     return makeOffer(formValues(o),o.id);
   });
   for(const o of receipts) {
-    check(o.status==='enrolled' && !o.channel && !!o.terms && refPattern.test(o.id) && !ids.has(o.id),'请核对领取回执。');
-    ids.add(o.id);offers.push(o);
+    check(o.status==='enrolled' && !optionalChannel(o.channel) && !!o.terms && refPattern.test(o.id) && !ids.has(o.id),'请核对领取回执。');
+    ids.add(o.id);offers.push({...o,channel:undefined,category:field(o.category,40,'分类')});
   }
   const identity=makeCard(card,card.ref);
   // The v1 importer expects an exact wallet product, not an issuer name.

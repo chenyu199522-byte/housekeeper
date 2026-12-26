@@ -61,6 +61,10 @@ The source is available under [YU’s noncommercial terms](LICENSE) for YU’s c
 
 已有确认回执无需再次领取。首次导出时分配固定编号，后续在原记录上补充渠道仍沿用该编号。删除后重建会产生新编号。搜索不影响导出范围，每份文件限一张卡、1 至 500 项、最大 1 MB。
 
+手动添加、批量粘贴和保存领取记录时，适用渠道与分类都可留空。插件会保留原条款，导出时省略未填写的字段。看到「渠道待核实」时，请先核对银行条款，再决定在线上或门店使用。
+
+Channel and category are optional. Blank fields are omitted from the exported file. Check the issuer’s terms before using an offer whose channel is unverified.
+
 ## 原文与本机翻译
 
 **建议从英文网页读取。** 插件保存读取时网页显示的文字。运通列表支持英文、简体中文及部分混排内容。若浏览器已把网页翻成中文，插件可能只读到中文，无法还原银行英文原句。相同优惠切换语言后可能被识别为不同条款，请核对后再导入。

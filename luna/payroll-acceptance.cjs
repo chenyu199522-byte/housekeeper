@@ -37,8 +37,8 @@ function profile(name) {
 try {
   fs.mkdirSync(exchange);
   const a=profile('one'),b=profile('two'),c=profile('three');
-  const {key}=a.run(['sync','create',...a.user,'--folder',exchange],credentials);
-  for(const d of [b,c])d.run(['sync','join',...d.user,'--folder',exchange],{...credentials,key});
+  const {key}=a.run(['sync','create',...a.user,'--scope','finance','--folder',exchange],credentials);
+  for(const d of [b,c])d.run(['sync','join',...d.user,'--scope','finance','--folder',exchange],{...credentials,key});
   const salary=['payroll','--mode','salary','--effective','2024-10-01','--name','Demo salary','--salary','4000','--basis','monthly','--cycle','monthly'];
   const hour=['工作模式','--mode','时薪','--effective','2024-11-01','--name','Demo shifts','--rate','25','--cycle','每两周'];
   const old=a.run(['preview',...a.user],{raw:{version:1,batchId:'do-not-guess',operations:[

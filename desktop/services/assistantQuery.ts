@@ -14,10 +14,11 @@ import {offerLabel,plainText,redactAIText} from '../electron/backup-reading.mjs'
 import {nextDate, nextOccurrence, isoDay, localDay, DAY} from './boardCountdown';
 import {recurringSchedule} from './recurringSchedule';
 import {readCardFlow,accountCardDisplayName} from './cardFlowModel';
-import {walletQueue} from './walletBenefits';
+import {profileOf,walletQueue} from './walletBenefits';
 import {walletProducts} from './walletProducts';
 import {isBusinessSapphire} from './walletCardType';
-import {compareOffers,getOffers,offerState,validCents,type CardOffer} from './cardOffers';
+import {offerGroups,offerCandidateNotice,getOffers,offerReview,offerState,validCents,type CardOffer} from './cardOffers';
+import {keyOf as cardOfferKey} from './assistantOfferReview';
 import {readableArchivedNode,readableFlowNodes} from './assistantFlowNodes';
 import {walletView} from './assistantWallet';
 import {readCardFlowActivity} from './cardFlowActivity';
@@ -121,7 +122,11 @@ export function assistantQueryCapabilities(external=false) {
     ...(key==='payrollPeriods'?{dateScope:'containingPeriod',amount:'grossCents is expected pay. receivedCents links existing income and must not be added to ledger totals.'}:{}),
     ...(key==='pointAccounts'?{balance:'points includes includedEstimate; never add them together'}:{}),
     ...(key==='walletCards'?{walletProducts:walletProducts.map(({key,name,type})=>({key,name,type})),offerComparison:{
-      required:['merchant','amountCents','channel'],channels:['store','online'],currency:'USD',
+      required:['merchant'],optional:['amountCents','channel'],channels:['store','online'],currency:'USD',
+      browse:'Omit either optional field to list all matching offers and terms. Never require a channel for recording usage.',
+      usage:'Use the card id, card revision and the selected match’s cardOfferId for recordOfferUse only after the user confirms actual use.',
+      offerChannels:['store','online','both','unknown'],unknownChannelEligible:false,
+      minimum:'minCents=0 means no minimum. Missing means unknown. Only recommend eligible=true.',
       result:'offerMatches',fields:nestedFields.offerMatches.split(' '),readOnly:true,
     }}:{}),
   }]));
@@ -143,9 +148,9 @@ function parseRequest(value:unknown):Request {
   if (q.merchant!==undefined || q.amountCents!==undefined || q.channel!==undefined) {
     if (q.archived) throw new Error('已归档卡片不参与消费优惠比较。');
     if (typeof q.merchant!=='string'||!q.merchant.trim()||q.merchant.trim().length>80||
-        !validCents(q.amountCents)||
-        !['store','online'].includes(q.channel))
-      throw new Error('比较优惠请同时提供 merchant（1–80 字）、amountCents（1–999999999 整数美分）和 channel（store 或 online）。');
+        q.amountCents!==undefined&&!validCents(q.amountCents)||
+        q.channel!==undefined&&!['store','online'].includes(q.channel))
+      throw new Error('查询优惠请提供 merchant（1–80 字）。可选填 amountCents（1–999999999 整数美分）和 channel（store 或 online）。');
   }
   if (q.platform!==undefined && !isWorkPlatform(q.platform)) throw new Error('工作平台无效。');
   if (q.vehicleId!==undefined && (!Number.isSafeInteger(q.vehicleId) || q.vehicleId<=0)) throw new Error('车辆 ID 无效。');
@@ -161,12 +166,13 @@ function collection(key:string):Row[] {
 }
 
 function offerSummary(offer:CardOffer,date:string) {
-  const {start,end,channel,rateBps,rewardCents,minCents,capCents}=offer;
+  const {start,end,rateBps,rewardCents,minCents,capCents}=offer;
   return {title:offerLabel(offer.title),merchant:offerLabel(offer.merchant),category:offerLabel(offer.category),
-    state:offerState(offer,date),start,end,channel,rateBps,rewardCents,minCents,capCents};
+    state:offerState(offer,date),start,end,...offerReview(offer,date),rateBps,rewardCents,minCents,capCents};
 }
 
-function selectedRows(user:User, q:Request, anchor:string):Row[] {
+type OfferRefs=Map<string,(string|undefined)[]>;
+function selectedRows(user:User, q:Request, anchor:string,refs?:OfferRefs):Row[] {
   const {source}=modules[q.module], [kind,field]=source.split(':');
   const own = (key:string) => collection(key).filter(r=>r.userId===user.id);
   if(source==='@payroll')return payrollRows(user,own('transactions') as Transaction[],q.module,q.date);
@@ -240,13 +246,17 @@ function selectedRows(user:User, q:Request, anchor:string):Row[] {
     }
     case '@walletCards': {
       if (q.merchant!==undefined) {
-        // compareOffers already scopes to visible, confirmed, active credit cards.
-        // Each card gets its best single match, or a reason it can't be recommended.
-        return compareOffers(user,q.merchant.trim(),q.amountCents,q.channel,anchor)
-          .map(({node,offer,eligible,savingsCents,reason})=>({
+        return offerGroups(user,q.merchant.trim(),q.amountCents,q.channel,anchor).map(matches=>{
+          const {node}=matches[0];
+          refs?.set(node.id,matches.map(m=>m.offer?.id));
+          return {
             id:node.id,accountId:node.accountId,name:offerLabel(node.name),cardType:node.cardType,active:node.active,date:anchor,
-            offerMatches:[{...(offer&&offerSummary(offer,anchor)),eligible,savingsCents,reason}],
-          }));
+            revision:profileOf(user,node.id)?.revision??0,
+            offerMatches:matches.map(({offer,eligible,savingsCents,reason})=>({
+              ...(offer&&offerSummary(offer,anchor)),eligible,savingsCents,reason,
+            })),
+          };
+        });
       }
       const {nodes,libraryArchivedIds}=readCardFlow(user);
       const archived=new Set(libraryArchivedIds),deleted=new Set(user.cardFlow?.libraryDeletedIds);
@@ -294,9 +304,9 @@ function selectedRows(user:User, q:Request, anchor:string):Row[] {
   }
 }
 
-const offerFields='title merchant category state start end channel rateBps rewardCents minCents capCents';
+const offerFields='title merchant category state start end channel rateBps rewardCents minCents capCents remainingCents remainingUses reviewReason';
 const nestedFields:Record<string,string>={base:Object.keys(studioLimits).join(' '),narrow:Object.keys(studioLimits).join(' '),benefits:'id title kind sub detail value period limitCents amountCents used origin date uncertain optional sources',sources:'key amountCents',officialSources:'title url',
-  offers:offerFields,offerMatches:offerFields+' eligible savingsCents reason',
+  offers:offerFields,offerMatches:offerFields+' cardOfferId eligible savingsCents reason',
   arrivalPlan:'id at status reason',
   ally300:'firstDeadline anchorMonth firstMetOn thisMonthCents brokenIndex deadline unverifiedCount otherConditionsPending periods',
   periods:'start end deposits spending creditSpending metOn payoutBy',qualifyingTransactions:'id date note',
@@ -367,6 +377,25 @@ function matchesText(value:unknown,needle:string):boolean {
 }
 
 export function queryAssistantRecords(user:User,input:unknown,external=false) {
+  return queryRecords(user,input,external);
+}
+
+// Keep extension pairing IDs outside projection, text filtering and serialization.
+// Derive the same opaque handle as walletOfferUsage for the requested page only.
+export async function queryAssistantRecordsWithOfferIds(user:User,input:unknown,external=false) {
+  const refs:OfferRefs=new Map();
+  const result=queryRecords(user,input,external,refs);
+  if(refs.size)await Promise.all(result.records.map(async row=>{
+    const ids=refs.get(row.id);
+    if(!ids)return;
+    await Promise.all(ids.map(async(id,index)=>{
+      if(id)row.offerMatches[index].cardOfferId=await cardOfferKey(user.id,row.id,id);
+    }));
+  }));
+  return result;
+}
+
+function queryRecords(user:User,input:unknown,external:boolean,refs?:OfferRefs) {
   const request=parseRequest(input);
   const q=request.module==='walletCards'&&typeof request.id==='string'?
     {...request,id:currentWalletCardId(user,request.id)}:request;
@@ -377,9 +406,9 @@ export function queryAssistantRecords(user:User,input:unknown,external=false) {
   const businessQuery=q.query&&['accounts','flowNodes','archivedFlowNodes','walletCards'].includes(q.module)&&isBusinessSapphire(q.query);
   // A recurrence query starts at its lower bound; an upper-bound-only query starts at its stored anchor.
   const anchor=from || (to ? '0001-01-01' : localDateKey());
-  const fields=q.merchant!==undefined?['id','name','cardType','active','date','offerMatches']:['id',...d.fields.split(' ')];
+  const fields=q.merchant!==undefined?['id','name','cardType','active','date','revision','offerMatches']:['id',...d.fields.split(' ')];
   const localDayField=q.module==='journal' || ['start','createdAt','addedAt'].includes(d.day);
-  const rows=selectedRows(user,q,anchor).filter(row=>{
+  const rows=selectedRows(user,q,anchor,refs).filter(row=>{
     if (q.id!==undefined && row.id!==q.id || q.vehicleId!==undefined && row.vehicleId!==q.vehicleId) return false;
     if (q.platform && (row.platform || (q.module==='workIncome'?'uber':null))!==q.platform) return false;
     if (q.accountId) {
@@ -409,5 +438,7 @@ export function queryAssistantRecords(user:User,input:unknown,external=false) {
   if (q.merchant===undefined) rows.sort((a,b)=>order(b).localeCompare(order(a)) || (q.module==='flowActivity' ? (b.time || '').localeCompare(a.time || '') : 0) || String(a.id).localeCompare(String(b.id)));
   const offset=q.offset??0, limit=q.limit??25;
   return {userId:user.id,module:q.module,total:rows.length,offset,limit,
+    ...(q.merchant!==undefined&&(q.amountCents===undefined||q.channel===undefined)?
+      {candidateOnly:true,notice:offerCandidateNotice}:{}),
     records:rows.slice(offset,offset+limit).map(r=>project(r,fields,q.id!==undefined))};
 }
