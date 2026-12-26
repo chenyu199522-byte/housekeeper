@@ -24,6 +24,14 @@ Once you’ve set up your jobs and habits, your assistant can log both shifts, r
 
 The desktop app supports English and Simplified Chinese. The Windows installer is unsigned. The Mac builds have an ad hoc signature only, without Developer ID signing or Apple notarization. Your system may block the app. Verify the download and keep system protections enabled.
 
+## A day with Dot and Luna
+
+Three jobs, nine hours, a journal entry and a habit check-in in one message. Dot showed both possible totals, depending on whether the $90 included the $15 tip. The test ledger recorded estimated earnings without creating a bank deposit. The bank bonuses at the end still needed verification.
+
+[Read the full English transcript](docs/dot-conversation.md) · [Original Chinese screenshot](docs/images/dot-conversation.png)
+
+<a href="docs/images/dot-conversation-en.png"><img src="docs/images/dot-conversation-en.png" width="560" alt="Condensed English translation of a conversation about shifts, journaling, an Uber credit and card offers"></a>
+
 ## Ask an AI assistant to set up Luna
 
 If you use Dot, Moose or another assistant, try sending it this request.
@@ -46,7 +54,7 @@ Back up before upgrading. Windows and Mac can [restore each other’s desktop ba
 
 Under Settings → Auto Backup → Folder backups, choose a local folder, a synced folder or removable storage. Back up one profile or all profiles every 1–168 hours and keep 1–100 copies. Check upload completion in your cloud client.
 
-All screenshots below use sample data. Select an image to view it at full size.
+The desktop views below use sample records with some localized names and labels. Select an image to view it at full size.
 
 ## Wallet
 
@@ -66,25 +74,45 @@ All screenshots below use sample data. Select an image to view it at full size.
 
 [![Dining credit usage, card benefits and annual fee progress](docs/images/benefits-en.png)](docs/images/benefits-en.png)
 
-### More to explore
+## Purchase rewards
 
-The following links open screenshots of the Chinese interface.
+Try a purchase amount to compare earning rates and estimated rewards by category.
 
-- [Purchase rewards](docs/images/earn-rates.png) lets you try a purchase amount and compare rates by category.
-- [Points & Miles](docs/images/points.png) tracks bank, hotel and airline balances, including standalone loyalty accounts.
-- [Expenses](docs/images/expenses.png) shows individual entries alongside recurring subscriptions and upcoming payments.
-- [Applications](docs/images/planner.png) uses your own records and rules to estimate when you might be eligible to apply again or receive another welcome bonus.
-- [Bank bonuses](docs/images/bank-offers.png) tracks deadlines, deposit requirements and payouts. Confirm terms and eligibility with the issuer.
+[![Purchase rewards](docs/images/earn-rates-en.png)](docs/images/earn-rates-en.png)
+
+## Points and miles
+
+Track bank points, hotel points and airline miles, including standalone loyalty accounts.
+
+[![Points and miles](docs/images/points-en.png)](docs/images/points-en.png)
+
+## Expenses and subscriptions
+
+See which expenses have posted and which subscription payments are still ahead.
+
+[![Expenses and subscriptions](docs/images/expenses-en.png)](docs/images/expenses-en.png)
+
+## Card application planning
+
+Use past opening and closing dates and your own rules to estimate when you might be eligible to apply again or receive a welcome bonus.
+
+[![Card application planning](docs/images/planner-en.png)](docs/images/planner-en.png)
+
+## Bank bonuses
+
+Track deposit requirements, deadlines and payouts. Confirm terms and eligibility with the issuer.
+
+[![Bank bonuses](docs/images/bank-offers-en.png)](docs/images/bank-offers-en.png)
 
 Housekeeper also includes work income, reminders, a calendar, a journal, habits, a bookshelf and archives. Personalization settings let you change the local display name and icon.
 
 ## Card Offers for Chrome
 
-Organize merchant offers in a side panel and export them to a specific card in Housekeeper. Supported U.S. offer pages include selected views from Chase, American Express, Bank of America, Citi, Wells Fargo and U.S. Bank. The extension interface is in Chinese. Page layouts and supported actions vary by provider.
+Organize merchant offers in a side panel and export them to a specific card in Housekeeper. Supported U.S. offer pages include selected views from Chase, American Express, Bank of America, Citi, Wells Fargo and U.S. Bank. **Card Offers 1.2.7 uses Chinese controls. The English panels below are translations for reference.** Page layouts and supported actions vary by provider.
 
 <p align="center">
-  <a href="docs/images/card-offers.png"><img src="docs/images/card-offers.png" width="39%" alt="Sample merchant offers"></a>
-  <a href="docs/images/card-offers-detail.png"><img src="docs/images/card-offers-detail.png" width="39%" alt="Supported providers in the extension"></a>
+  <a href="docs/images/card-offers-en.png"><img src="docs/images/card-offers-en.png" width="39%" alt="Sample merchant offers"></a>
+  <a href="docs/images/card-offers-detail-en.png"><img src="docs/images/card-offers-detail-en.png" width="39%" alt="Supported providers in the extension"></a>
 </p>
 
 1. Extract the extension ZIP to a permanent folder. In Chrome 116 or later, open `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the folder containing `manifest.json`.
