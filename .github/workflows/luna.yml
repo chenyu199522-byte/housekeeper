@@ -26,7 +26,7 @@ jobs:
   acceptance:
     name: Node 24 · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +53,10 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=2
       - name: Build isolated CLI from desktop sources
         run: node luna/build.cjs "$RUNNER_TEMP/luna-package"
+      - name: Stage the Linux package before creating test data
+        if: runner.os == 'Linux'
+        run: |
+          python3 luna/package.py "$RUNNER_TEMP/luna-package" "$RUNNER_TEMP/luna-release"
       - name: Verify actions against disposable profiles
         run: node "$RUNNER_TEMP/luna-package/acceptance.cjs"
       - name: Verify every query, cards, concurrent writes, undo and snapshots
@@ -80,3 +84,11 @@ jobs:
           node "$RUNNER_TEMP/luna-package/mirror-acceptance.cjs"
       - name: Verify financial round trips and the 24-hour interval
         run: node luna/integration.cjs "$RUNNER_TEMP/luna-package"
+      - name: Keep the tested Linux archive and checksum
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Housekeeper-Luna-Linux-x64
+          path: ${{ runner.temp }}/luna-release/*
+          compression-level: 0
+          if-no-files-found: error

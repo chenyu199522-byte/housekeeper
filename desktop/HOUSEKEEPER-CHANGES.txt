@@ -1,5 +1,12 @@
 Housekeeper · Independent adaptation by YU
 
+1.0.4 Windows, macOS and Luna release candidate - YU
+The Linux CLI and both desktop builds share version and ledger services.
+Adds opt-in one-way delivery from Dot, review before replacing local edits,
+scoped sync, multiple jobs, payroll, bank file reconciliation, card rewards,
+user preferences and encrypted Luna backup recovery. No service is connected
+by installation. The Windows build is unsigned. Mac builds use ad hoc signing.
+
 1.0.3 Windows and macOS - YU
 One desktop source, one version and one portable backup format. macOS support
 includes Apple silicon and Intel builds, Mac menus, shortcuts, window controls,

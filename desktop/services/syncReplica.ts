@@ -81,6 +81,13 @@ function bankReceipts(bank:Row,receiving=false,local?:Row) {
   });
   return {...bank,controlJobs};
 }
+// A local import schedule is only authorized for its original set of bindings.
+function bindingKeys(bank?:Row|null) {
+  if(!Array.isArray(bank?.bindings))return undefined;
+  return JSON.stringify(bank.bindings.map((b:Row)=>JSON.stringify(
+    [b.sourceAccountId,b.canonicalSourceAccountId,b.accountId,b.startDate]
+  )).sort());
+}
 function remap(value:any,from:string,to:string,ids?:Map<string,string>):any {
   if (Array.isArray(value)) return value.map(v=>remap(v,from,to,ids));
   if (value===null || typeof value!=='object') return value;
@@ -241,6 +248,11 @@ function load(userId:string,permission:Permission) {
     const pending=new Map(changes);
     check(pending.size===changes.length);
     const source=pending.has('p/bankImport')?pending.get('p/bankImport'):user.bankImport;
+    if(pending.has('p/bankImport')&&user.bankImport?.enabled){
+      const local=bindingKeys(user.bankImport);
+      check(local!==undefined && local===bindingKeys(source),
+        '银行绑定有变化。请先暂停本机自动导入，核对账户后再同步。 / Bank bindings changed. Pause automatic bank imports on this device and check the accounts before syncing.');
+    }
     const inbound=scope==='journal'?undefined:bankIds(source,owner,userId);
     const writes:[string,string][]=[];
     let changed=false;

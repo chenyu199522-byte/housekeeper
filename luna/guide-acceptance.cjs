@@ -18,6 +18,8 @@ function run(args,body={},reject=false){
 try{
   const entry=run(['help']);
   const rules=run(['guide']);
+  assert.equal(rules.rulesVersion,6);
+  assert.ok(rules.rules.includes('默认操作规范 v'+rules.rulesVersion));
   assert.equal(rules.rules,fs.readFileSync(path.resolve(__dirname,entry.skill),'utf8'));
   assert(!fs.existsSync(env.LUNA_HOME));
   const home=run(['init']);
@@ -126,5 +128,62 @@ try{
   assert.equal(query('transactions',{id:booked.targets[0].id})[0].assetAccountId,checking);
   act('no-default',lunch,true);
   assert.equal(query('transactions').length,4);
-  console.log(JSON.stringify({ok:true,calls,checks:['discovery','timezone','journal','append retry','note','habit correction','one meeting','expense and repayment','restore','opt-in only','editable preferences','per-user isolation','override','conflict','reset']}));
+  mixedDay();
+  console.log(JSON.stringify({ok:true,calls,checks:['discovery','timezone','journal','append retry','note','habit correction','one meeting','expense and repayment','restore','opt-in only','editable preferences','per-user isolation','override','conflict','reset','mixed day and partial retry','Uber miles and time','business Sapphire','expense separate from monthly Uber Cash']}));
 }finally{fs.rmSync(base,{recursive:true,force:true});}
+
+function mixedDay(){
+  env.LUNA_HOME=path.join(base,'mixed');
+  const user=['--user',run(['init']).userId];
+  run(['profile','set-zone',...user,'--zone','America/Los_Angeles']);
+  const date=run(['status']).localDate;
+  const read=(module,filter={})=>run(['query',...user],{query:{module,...filter}}).records;
+  const apply=(id,args)=>run(['action',...args,...user,'--source',id,'--apply']);
+  const op=operation=>['json','--operations',JSON.stringify([operation])];
+  const card=(source,name)=>run(['card','add',...user,'--source',source,'--name',name,'--apply']).card;
+  const business=card('setup-biz','大通商业蓝宝石卡');
+  assert.equal(business.product,'sapphireBusiness');
+  assert.ok(business.benefits.length && business.rewards.length && business.officialSources.length);
+  const gold=card('setup-gold','Amex Gold');
+  for(const [job,rate] of [['仓库','23'],['前台','19']])
+    apply('setup-'+job,['payroll','--name',job,'--mode','hourly','--rate',rate,'--effective',date]);
+  const habitId=apply('setup-walk',['习惯','--title','散步']).targets[0].id;
+  run(['preferences','set',...user],{expectedRevision:0,defaults:{habitId},rules:{日记:'只回已记'}});
+  assert.equal(run(['guide',...user]).preferences.defaults.habitId,habitId);
+  assert.equal(read('payrollShifts').length,0);
+  // “今天仓库上了 8 小时，Uber 跑了 3 小时 30 分，行驶 42 英里，赚了 70。
+  //  打卡。日记写‘傍晚有风。’ 外卖金卡实扣 18.20，本月首次用金卡 Uber Cash 10。”
+  const steps=[
+    ['shift',['shift','--job','仓库','--hours','8','--date',date]],
+    ['ride',op({module:'workIncome',action:'create',data:{date,platform:'uber',totalIncome:70,
+      workTime:'3.30',workTimeManuallyAdjusted:true,drivingMiles:42}})],
+    ['walk',['打卡','--date',date]],
+    ['diary',['日记','--date',date,'--content','傍晚有风。']],
+    ['meal',['消费','--date',date,'--account',gold.accountId,'--category','food','--description','外卖','--amount','18.20']],
+  ];
+  const perform=([part,args])=>apply('msg-91-'+part,args).applied;
+  for(const step of steps)assert.equal(perform(step),1);
+  const wallet=()=>read('walletCards',{date,id:gold.id})[0];
+  const benefit=w=>w.benefits.find(b=>b.id==='uber-cash');
+  const before=wallet(),item=benefit(before);
+  assert.equal(item.amountCents,undefined);
+  steps.push(['benefit',op({module:'flowNodes',action:'setBenefit',id:before.id,data:{date,
+    product:before.product,benefitId:item.id,period:item.period,expectedRevision:before.revision,
+    amountCents:1000,ownerConfirmed:true,reason:'本人确认本月首次用金卡 Uber Cash 10 美元'}})]);
+  // A retry after interruption must complete just the missing step.
+  assert.deepEqual(steps.map(perform),[0,0,0,0,0,1]);
+  assert.deepEqual(steps.map(perform),[0,0,0,0,0,0]);
+  assert.equal(benefit(wallet()).amountCents,1000);
+  assert.equal(wallet().revision,before.revision+1);
+  assert.deepEqual(read('journal',{date}).map(r=>r.content),['傍晚有风。']);
+  assert.deepEqual(read('habits').map(h=>[h.id,h.logs]),[[habitId,[date]]]);
+  assert.deepEqual(read('workIncome',{date}).map(r=>[r.platform,r.totalIncome,r.workMinutes,r.workMiles]),[['uber',70,210,42]]);
+  const summary=read('workDaySummary',{date})[0];
+  assert.equal(summary.hourlyGrossCents,18400);
+  assert.equal(summary.platformRecordedCents,7000);
+  assert.equal(summary.linkedPayReceivedCents,0);
+  const tx=read('transactions',{date});
+  assert.equal(tx.length,2);
+  assert.equal(tx.filter(t=>t.sourceType==='uber_daily').length,1);
+  assert.deepEqual(tx.filter(t=>t.type==='expense').map(t=>[t.assetAccountId,t.amount]),[[gold.accountId,18.2]]);
+}

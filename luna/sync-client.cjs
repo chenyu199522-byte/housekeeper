@@ -43,7 +43,7 @@ async function sync(argv){
   if(pair||scope!==undefined)describeScope(scope);
   const folder=pair?option(args,'--folder'):undefined;
   const mirror=pair&&option(args,'--mirror',true);
-  const automatic=pair&&(option(args,'--automatic',true)||mirror);
+  const automatic=pair&&option(args,'--automatic',true);
   const reviewId=action==='accept'?option(args,'--review-id'):undefined;
   if(action==='accept')check(option(args,'--confirm',true)&&/^[0-9a-f]{64}$/.test(reviewId||''),
     '请先询问用户。仅在同意用云端覆盖这次本机改动后指定 --review-id 和 --confirm。');

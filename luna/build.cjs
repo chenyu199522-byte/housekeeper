@@ -10,6 +10,8 @@ const esbuild = createRequire(path.join(desktop, 'package.json'))('esbuild');
 function build(target) {
   if (!target) throw Error('Usage: node build.cjs <empty-output-directory>');
   const out = path.resolve(target);
+  const {version} = require(path.join(desktop,'package.json'));
+  if(!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected a desktop release version.');
   fs.mkdirSync(out, {recursive:true});
   if (fs.lstatSync(out).isSymbolicLink() || fs.readdirSync(out).length) throw Error('Use an empty output directory.');
   const sync = fs.existsSync(path.join(desktop, 'services/syncReplica.ts'));
@@ -35,6 +37,7 @@ function build(target) {
   const digest = createHash('sha256').update(bytes).digest('hex');
   fs.writeFileSync(path.join(out,'bridge.cjs'),bytes,{flag:'wx'});
   fs.writeFileSync(path.join(out,'bridge.cjs.sha256'),digest+'  bridge.cjs\n',{flag:'wx'});
+  fs.writeFileSync(path.join(out,'release.json'),JSON.stringify({version})+'\n',{flag:'wx'});
   function copy(from, name = path.basename(from)) {
     if (fs.lstatSync(from).isSymbolicLink()) throw Error('Unexpected link: '+name);
     fs.cpSync(from,path.join(out,name),{recursive:true,force:false,errorOnExist:true});

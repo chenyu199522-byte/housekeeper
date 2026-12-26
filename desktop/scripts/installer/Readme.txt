@@ -1,4 +1,4 @@
-Housekeeper 1.0.3 Stable · Windows x64 · English / 简体中文
+Housekeeper 1.0.4 Release Candidate · Windows x64 · English / 简体中文
 
 Getting started
 Open Housekeeper from the Start menu. For a new profile the installer sets the
@@ -26,6 +26,11 @@ Pending backups will not upload automatically. Use Save latest copy to save
 the newest pending file manually. Housekeeper writes to the folder you choose.
 Set up sync in your cloud client and check there that files have uploaded.
 
+Receive from Dot
+If you keep your records in Luna, open Settings > Auto Backup > Device sync.
+Select Receive from Dot and pair using the same sync account, scope, key and private
+shared folder. New pairings start in manual mode. Local edits pause replacement for review.
+
 Security
 Choose a protection mode under Settings. The default mode stores records and
 backups without encryption. Keep your password safe if you turn on protection.
@@ -39,7 +44,7 @@ and benefits. Check issuer terms and eligibility. Enter personalized offers sepa
 Adding a card does not link a bank. Public builds use built-in artwork. You can
 import your own artwork under Settings. Keep the included notices and licenses.
 
-个人管家 1.0.3 正式版 · Windows x64
+个人管家 1.0.4 发布候选版 · Windows x64
 
 从开始菜单打开 Housekeeper。新建资料默认使用安装时选择的语言，已有资料沿用原设置。
 点击侧栏设置上方的「中文 / English」随时切换。窗口较窄时先打开侧栏。
@@ -47,6 +52,11 @@ import your own artwork under Settings. Keep the included notices and licenses.
 
 在「设置 → 个性化 → 应用名称与图标」修改后点「应用更改」，可随时重置。
 侧栏「赞助开发」提供 YU 的 Ko-fi 链接与二维码。新用户在前台累计使用两小时后只自动提醒一次。赞助完全自愿。
+
+从 Dot 接收
+平时交给 Dot 记账时，在「设置 → 自动备份 → 跨设备同步」选择「从 Dot 接收」。
+使用同一同步账户、范围、配对密钥和私有共享文件夹。本机有独立修改时会暂停，等你核对。
+仅在本机使用时无需开启同步。新配对默认手动，开启自动接收后才会定期检查。
 
 文件夹备份
 在「设置 → 自动备份 → 文件夹备份」选择本地文件夹、Google Drive 或 OneDrive 的同步文件夹，或可移动盘上的文件夹。

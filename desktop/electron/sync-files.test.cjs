@@ -57,7 +57,7 @@ test('mirror is a separate opt-in protocol and only the creating profile can res
   for(const [profile,role] of [[created,'publisher'],[joined,'receiver']]){
     assert.equal(profile.role,role)
     assert.equal(profile.mirror,true)
-    assert.equal(profile.automatic,true)
+    assert.equal(profile.automatic,false)
     assert.equal(profile.generation,0)
     assert.equal(profile.publisherId,created.deviceId)
     assert.equal(profile.signing,undefined)

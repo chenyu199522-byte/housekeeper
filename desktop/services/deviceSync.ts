@@ -92,6 +92,7 @@ export async function exclusiveProfileOperation<T>(work:()=>Promise<T>,checkedPr
 }
 export function changeSync(userId:string,action:Action,payload?:unknown,manual=true) {
   const joinMirror=action==='join'&&(payload as {mirror?:boolean})?.mirror===true;
+  const receiveNow=joinMirror&&(payload as {automatic?:boolean}).automatic===true;
   return exclusiveProfileOperation(async ():Promise<SyncStatus>=>{
     const invoke=invokeFor(userId);
     if ((action==='create'||action==='join')&&!isSyncScope((payload as {scope?:unknown})?.scope))
@@ -99,14 +100,17 @@ export function changeSync(userId:string,action:Action,payload?:unknown,manual=t
     const review=(payload as {mirrorReviewId?:unknown})?.mirrorReviewId;
     if (review!==undefined&&(action!=='sync'||!manual||typeof review!=='string'||!review.trim()))
       throw Error('Review the local records first');
-    if (action==='sync'||action==='resolve'||joinMirror) {
+    if (joinMirror) {
+      if (typeof (payload as {automatic?:unknown}).automatic!=='boolean') throw Error('Missing sync preference');
+      const {key:discard,...paired}=await invoke('join',payload);
+      if (!paired.mirror||!syncReady(paired)||paired.scope!==(payload as {scope:SyncScope}).scope||
+          paired.automatic!==receiveNow) throw Error('Expected a matching receiver');
+      // Manual pairing stops at the manifest. Do not load or exchange any records.
+      if (!receiveNow) return paired;
+    }
+    if (action==='sync'||action==='resolve'||receiveNow) {
       const {runSync}=await import('./syncReplica');
       checkOwner(userId);
-      if (joinMirror) {
-        const paired=await invoke('join',payload);
-        if (!paired.mirror||!syncReady(paired)||paired.scope!==(payload as {scope:SyncScope}).scope)
-          throw Error('Expected a matching receiver');
-      }
       const result=typeof review==='string'
         ?await runSync(userId,invoke,true,false,review)
         :await runSync(userId,invoke,manual,action==='resolve');
@@ -117,7 +121,7 @@ export function changeSync(userId:string,action:Action,payload?:unknown,manual=t
     }
     const {key:discard,...state}=await invoke(action,payload);
     return state;
-  },action==='sync'||joinMirror?userId:undefined);
+  },action==='sync'||receiveNow?userId:undefined);
 }
 
 const retryDelay=15*60_000;

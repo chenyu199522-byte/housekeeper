@@ -1,4 +1,4 @@
-# Housekeeper for Windows and Mac
+# Housekeeper for Windows, Mac and Linux
 
 [简体中文](README.md) · [1.0.2 Stable](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.2) · [Desktop source](desktop/) · [Extension source](extension/)
 
@@ -8,11 +8,11 @@ See what you owe, follow a purchase back to the card you used, and check which c
 
 Use the language switch in the sidebar. Open **Demo mode** to explore a sample profile. All screenshots show simulated accounts, transactions, offers and dates. Select an image to see it at full size.
 
-## Luna headless preview (source build)
+## 1.0.4 release candidate for Windows, Mac and Luna
 
-[Build and run Luna](luna/) · [Account and sync](luna/SYNC.md) · [Encrypted backups](luna/BACKUP.md)
+[Release notes](docs/releases/v1.0.4.md) · [Run Luna on Linux](luna/) · [Receive from Dot](luna/MIRROR.md) · [Encrypted backups](luna/BACKUP.md)
 
-Use Node.js 24 on Linux to manage schedules, habits, journal entries, accounts and rewards. Sync is off by default and can check every 24 hours. Build the desktop app from the matching source to use the new settings. The earlier releases below predate this feature. Start with synthetic records.
+You can use the desktop app entirely offline. An authorized assistant with command access can run Luna on Linux with Node.js 24. Sync is off by default and new pairings start in manual mode. To send only when you ask, leave Dot on manual and enable automatic reception on the computer. [Two-way sync](luna/SYNC.md) is available for editing on multiple devices. Sync requires a private shared folder and matching builds. The earlier releases below predate this feature.
 
 ## Cross-platform preview 1.0.3
 

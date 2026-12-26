@@ -6,7 +6,7 @@ import {sourceKey} from './bankSourceAdapter';
 const fixture=vi.hoisted(()=>({
   profile:{id:'local'} as Record<string,any>, data:new Map<string,string>(), store:vi.fn()
 }));
-vi.mock('./db',()=>({db:{},COLLECTION_KEYS:{users:'users',transactions:'tx',financeDebts:'debts'}}));
+vi.mock('./db',()=>({db:{createFullBackupPayload:()=>({})},COLLECTION_KEYS:{users:'users',transactions:'tx',financeDebts:'debts'}}));
 vi.mock('./assistantProfile',()=>({activeProfile:()=>fixture.profile}));
 vi.mock('./financeWriteQueue',()=>({financeWrite:(f:()=>Promise<unknown>)=>f()}));
 vi.mock('./financeCatalog',()=>({financeChanged:vi.fn()}));
@@ -47,6 +47,34 @@ async function exchange(changes:unknown[]=[]){
 }
 describe('paired bank identity',()=>{
   beforeEach(()=>{fixture.store.mockClear();});
+  const binding={sourceAccountId:'bank-a',accountId:'card-a',startDate:'2026-01-01'};
+  it.each([null,{bindings:[]},{bindings:[{...binding,accountId:'card-b'}]},
+    {bindings:[{...binding,sourceAccountId:'bank-b'}]},{bindings:[{...binding,startDate:'2025-01-01'}]},
+    {bindings:[{...binding,canonicalSourceAccountId:'bank-b'}]}])(
+    'never reuses a running local import for a deleted or changed binding %#',async remote=>{
+      const source={enabled:true,autoDiscover:true,bindings:[binding]};
+      init([],source);
+      await expect(exchange([['p/bankImport',remote]])).rejects.toThrow(/pause automatic bank imports/i);
+      expect(fixture.store).not.toHaveBeenCalled();
+      expect(fixture.profile.bankImport).toBe(source);
+    });
+  it.each([true,false])('keeps local job settings for an unchanged pairing (enabled=%s)',async enabled=>{
+    const second={...binding,sourceAccountId:'bank-b',accountId:'card-b'};
+    init([],{enabled,autoDiscover:false,bindings:[binding,second]});
+    const original=window.katanos;
+    const backup=vi.fn(async()=>({fileName:'copy',digest:'test'}));
+    Object.defineProperty(window,'katanos',{configurable:true,value:{assistantEntryBackup:backup,saveSnapshot:vi.fn()}});
+    try{
+      const sent=await exchange([['p/bankImport',{bindings:[second,binding],enabled:!enabled,autoDiscover:true,records:[]}]]);
+      expect(sent.get('p/bankImport')).not.toHaveProperty('enabled');
+      expect(sent.get('p/bankImport')).not.toHaveProperty('autoDiscover');
+      expect(backup).toHaveBeenCalledOnce();
+      expect(fixture.store).toHaveBeenCalledOnce();
+      expect(fixture.profile.bankImport).toMatchObject({enabled,autoDiscover:false,records:[]});
+    }finally{
+      Object.defineProperty(window,'katanos',{configurable:true,value:original});
+    }
+  });
   it('projects only new verified bank IDs and keeps text, raw evidence and local proof unchanged',async()=>{
     init([imported],bank);
     const records=await exchange();

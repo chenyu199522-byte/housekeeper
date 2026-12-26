@@ -56,8 +56,8 @@ function group(name){
   fs.mkdirSync(folder,{recursive:true});
   const make=id=>replica(dir,id);
   const credentials={account:'mirror-'+name,password:secret()};
-  function pair(peer,key,{scope='finance',mirror=true,auth=credentials,fail=false}={}){
-    return peer.sync(key?'join':'create',['--scope',scope,'--folder',folder,...(mirror?['--mirror']:[])],
+  function pair(peer,key,{scope='finance',mirror=true,automatic=mirror,auth=credentials,fail=false}={}){
+    return peer.sync(key?'join':'create',['--scope',scope,'--folder',folder,...(mirror?['--mirror']:[]),...(automatic?['--automatic']:[])],
       key?{...auth,key}:auth,fail);
   }
   return {make,pair,credentials,folder};
@@ -312,6 +312,47 @@ function initial(){
   assert.deepEqual(receiver.entries(),newest);
 }
 
+function onRequest(){
+  const {make,pair,credentials,folder}=group('on-request');
+  const cloud=make('source'),pc=make('auto-receive'),manual=make('manual-receive');
+  cloud.run(['account','register',...cloud.who],credentials);
+  const card=cloud.account();
+  cloud.spend('initial',card,'11.50','Existing expense');
+  const created=pair(cloud,null,{automatic:false});
+  const dir=path.join(folder,'Housekeeper-Mirror-'+created.spaceId);
+  assert.equal(created.automatic,false);
+  assert.equal(created.generation,0);
+  assert.equal(pair(pc,created.key).waiting,true);
+  const entry=cloud.spend('new',card,'12.34','Wait for an explicit request');
+  assert(!entry.sync);
+  assert.equal(cloud.sync('due').skipped,true);
+  assert.deepEqual(fs.readdirSync(dir),['pair']);
+  assert.equal(pc.sync().waiting,true);
+  assert.deepEqual(pc.entries(),[]);
+  const sent=cloud.sync();
+  assert(sent.sent>0);
+  assert.equal(cloud.status().automatic,false);
+  assert.equal(cloud.sync().sent,0);
+  pc.sync();
+  const original=cloud.entries();
+  assert.equal(original.length,2);
+  assert.deepEqual(pc.entries(),original);
+  assert.equal(pair(manual,created.key,{automatic:false}).automatic,false);
+  assert.equal(manual.sync('due').skipped,true);
+  assert.deepEqual(manual.entries(),[]);
+  manual.sync();
+  assert.deepEqual(manual.entries(),original);
+  cloud.spend('after',card,'14.80','Do not auto-publish after a one-time request');
+  pc.sync();
+  assert.deepEqual(pc.entries(),original);
+  assert.equal(cloud.sync('auto',['on']).automatic,true);
+  cloud.spend('explicit-auto',card,'6.00','Authorized automatic update');
+  pc.sync();
+  assert.equal(pc.entries().length,4);
+  assert.deepEqual(manual.entries(),original);
+  assert.equal(manual.status().automatic,false);
+}
+
 function simultaneous(){
   const {make,pair,credentials}=group('simultaneous');
   const cloud=make('source'),left=make('receiver-left'),right=make('receiver-right');
@@ -367,11 +408,13 @@ try{
   legacy();
   initial();
   simultaneous();
+  onRequest();
   console.log(JSON.stringify({ok:true,calls,financeCalls,profiles,isolated:true,checks:[
     'mirror identity','wrong account/key/scope','publisher action push','two receivers','replay',
     'edit and undo','local review','stale generation','late edit','confirmed overwrite','private data retained',
     'pending to posted','journal only','all data','legacy isolation','first pull','receiver confirmation','stale folder',
-    'automatic pairing','simultaneous reviews','pause automatic publishing'
+    'explicit automatic pairing','simultaneous reviews','pause automatic publishing',
+    'manual pairing does not transfer records','one-time publish stays manual','separate receiving switch'
   ]}));
 }
 finally{

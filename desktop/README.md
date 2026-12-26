@@ -1,4 +1,4 @@
-# 个人管家 Housekeeper 1.0.3 · 跨平台测试版
+# 个人管家 Housekeeper 1.0.4 · 发布候选版
 
 由 YU 独立维护，基于 Kevin Ricchiuto（Katania91）的 [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) 修改。与原项目及所列金融机构无隶属或背书关系。
 
@@ -10,7 +10,7 @@ YU 原创部分按[使用守则与许可](LICENSE)提供源码，限非商业用
 
 YU’s original contributions are available under the [noncommercial use rules and license](LICENSE). See Settings → About & support → Usage rules & license. Upstream and third-party licenses remain in effect.
 
-## Housekeeper 1.0.3 · Cross-platform preview
+## Housekeeper 1.0.4 · Release candidate
 
 Housekeeper is a bilingual Windows and macOS app for managing cards, income, spending, work and daily plans. The first public version starts at 1.0.0. Older 2.x entries in the change log describe private development builds. Switch between English and Simplified Chinese from the sidebar. Open Preview for an isolated sample profile. Personalization changes the local name and icon. The optional Ko-fi reminder appears once after two hours of foreground use on new profiles.
 
@@ -66,7 +66,7 @@ npm run check:licenses
 npm run build:portable
 ```
 
-构建双语安装包可执行 `npm run build:installer`。便携版输出目录为 release-portable-1.0.3/win-unpacked，重复打包请提供新的空位置，例如 `node scripts/build-portable.cjs ./release-next`。本地构建不会自动准备 FFmpeg 对应源码。分发 Windows 二进制前请先完成[分发核查](docs/RELEASE-CHECKLIST-YU.md)，并保留整个目录和许可文件。生成的程序没有数字签名。开发调试可运行 `npm run electron:dev`，建议先将 KATANOS_DATA_DIR 指向单独的空目录（绝对路径）。本快照仅附合成样例的基础回归测试，不含维护方机器上的集成测试、维护工具、环境变量或历史数据。
+构建双语安装包可执行 `npm run build:installer`。便携版输出目录为 release-portable-1.0.4/win-unpacked，重复打包请提供新的空位置，例如 `node scripts/build-portable.cjs ./release-next`。本地构建不会自动准备 FFmpeg 对应源码。分发 Windows 二进制前请先完成[分发核查](docs/RELEASE-CHECKLIST-YU.md)，并保留整个目录和许可文件。生成的程序没有数字签名。开发调试可运行 `npm run electron:dev`，建议先将 KATANOS_DATA_DIR 指向单独的空目录（绝对路径）。本快照仅附合成样例的基础回归测试，不含维护方机器上的集成测试、维护工具、环境变量或历史数据。
 
 ## 独立素材包
 

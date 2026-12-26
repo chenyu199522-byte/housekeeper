@@ -36,6 +36,13 @@ const pinned = [
 const extra = new Set(['node_modules/emoji-datasource', 'node_modules/tailwindcss', 'node_modules/vite'])
 const fallback = new Set(['discord-rpc@4.0.1', 'tr46@0.0.3'])
 const omitted = 'register-scheme@0.0.2'
+// npm can omit the optional register-scheme dependency tree on a clean runner.
+// Keep the exact original notices in the package even on those platforms.
+const optionalNotices = new Map([
+  ['bindings@1.5.0','85fde19744c84cfacb04aed732c0392ba221231b26090d3271d2ed865bfc0792'],
+  ['file-uri-to-path@1.0.0','75070206e4ee2a749be52444cecc05101ca8d314c9d6d335ff914046cbf086a0'],
+  ['node-addon-api@1.7.2','4fcf69bbecb999ec8fa0ece62bc8934b7cdd45061ac1a8b1939a09be64cd4352']
+])
 const files = new Map()
 function include(file, contents) {
   assert(/^[\w./-]+$/.test(file) && !file.includes('..') && !path.isAbsolute(file))
@@ -70,16 +77,22 @@ function packages() {
     const name = dir.split('node_modules/').pop()
     const id = name + '@' + item.version
     if (id === omitted) continue
-    const pkg = JSON.parse(read(dir + '/package.json'))
-    assert.equal(pkg.name, name)
-    assert.equal(pkg.version, item.version, 'Run npm ci for ' + id)
-    assert(pkg.license && pkg.license === item.license, 'Check license ' + id)
     const filename = 'npm/' + name.replace(/^@/, '').replace('/', '-') + '.txt'
-    if (!fallback.has(id)) {
-      const candidates = fs.readdirSync(path.join(root, dir)).filter(n => /^licen[cs]e(\.txt|\.md)?$/i.test(n))
-      assert.equal(candidates.length, 1, 'Check original license ' + id)
-      include(filename, read(dir + '/' + candidates[0]))
-    } else assert(files.has(filename))
+    if (item.optional && optionalNotices.has(id) && !fs.existsSync(path.join(root,dir))) {
+      const original = text(path.join(out,filename))
+      assert.equal(hash(original), optionalNotices.get(id), 'Check optional notice ' + id)
+      include(filename, original)
+    } else {
+      const pkg = JSON.parse(read(dir + '/package.json'))
+      assert.equal(pkg.name, name)
+      assert.equal(pkg.version, item.version, 'Run npm ci for ' + id)
+      assert(pkg.license && pkg.license === item.license, 'Check license ' + id)
+      if (!fallback.has(id)) {
+        const candidates = fs.readdirSync(path.join(root, dir)).filter(n => /^licen[cs]e(\.txt|\.md)?$/i.test(n))
+        assert.equal(candidates.length, 1, 'Check original license ' + id)
+        include(filename, read(dir + '/' + candidates[0]))
+      } else assert(files.has(filename))
+    }
     const kind = extra.has(dir) ? '构建与资源' : Object.hasOwn(lock[''].dependencies, name) ? '直接依赖' : '间接依赖'
     const license = name === 'lucide-react' ? 'ISC + Feather MIT' : item.license
     list.push('| ' + id + ' | ' + kind + ' | [' + license + '](' + filename + ') |')

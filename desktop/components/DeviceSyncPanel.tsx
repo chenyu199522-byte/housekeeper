@@ -157,8 +157,10 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         const paired=await syncStatus(userId).catch(()=>undefined);
         if (active()&&paired?.mirror&&syncReady(paired)) {
           close();setState(paired);
-          setError(localizedError(paired.error,en)||t('已连接，首次更新未完成。请检查文件夹后点“立即更新”。',
-            'Connected, but the first update did not finish. Check the folder and select Update now.'));
+          setError(localizedError(paired.error,en)||(automatic&&paired.automatic?
+            t('已连接，首次更新未完成。请检查文件夹后点“立即更新”。',
+              'Connected, but the first update did not finish. Check the folder and select Update now.'):
+            t('已连接，请核对自动接收开关。','Connected. Check the automatic updates setting.')));
           return;
         }
       }
@@ -176,15 +178,32 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       const next=await changeSync(userId,action,payload);
       if (!active()) return;
       setState(next);
+      if (next.automatic||!next.localReview) setHeldReview('');
       if ((mode==='create'||mode==='join'||mode==='receive')&&(!syncReady(next)||next.scope!==scope)) {setError(next.error||failed);return;}
       close();
+    });
+  }
+  function keepLocal() {
+    if (!review) return;
+    void run(async active=>{
+      // A Dot approval can arrive on the next poll. Persist the pause before
+      // collapsing the review so it also holds when this panel is closed.
+      const next=await changeSync(userId,'configure',{automatic:false}).catch(()=>undefined);
+      if (!active()) return;
+      if (next) setState(next);
+      if (!next||next.automatic!==false||!syncReady(next)||!next.mirror) {
+        setError(t('未能确认自动接收已关闭。请检查开关后重试，Dot 的确认仍可能生效。',
+          'Could not verify that automatic updates are off. Check the switch and try again. Dot approvals may still take effect.'));
+        return;
+      }
+      if (next.localReview?.reviewId===review.reviewId) setHeldReview(review.reviewId);
     });
   }
   function confirm() {
     if (!mode||disabled) return;
     if (mode==='resolve'||mode==='disable') {submit(mode);return;}
     if (!scopeValid||!folder||!accountValid||!authReady) return;
-    submit(mode==='receive'?'join':mode,{folder,automatic:mode==='receive'||automatic,scope,account:accountName,
+    submit(mode==='receive'?'join':mode,{folder,automatic,scope,account:accountName,
       password:password.current?.value,...(mode==='receive'?{mirror:true}:{}),
       ...(mode!=='create'?{key:keyInput.current?.value.trim()}:{})});
     clearCredentials();
@@ -215,7 +234,10 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const disable=t('停用并退出','Disable and sign out');
   const resolve=t('采用本机版本','Use this device’s version');
   const keyLabel=t('配对密钥','Pairing key');
-  const scheduleLabel=receiving?t('自动接收','Receive automatically'):t('每 24 小时自动同步','Sync automatically every 24 hours');
+  const scheduleLabel=receiving||mode==='receive'?t('自动接收','Receive automatically'):t('每 24 小时自动同步','Sync automatically every 24 hours');
+  const receiveAction=automatic?t('确认并接收','Confirm and receive'):t('仅配对','Pair only');
+  const sendingHint=t('自动发送由 Dot 控制。你可以让 Dot 只在你说“同步”时发送，电脑自动接收。',
+    'Dot controls sending. You can ask Dot to send only when you say “sync” and let this computer receive automatically.');
   const folderLabel=t('选择同步文件夹','Choose sync folder');
   const scopeLabel=t('同步范围','Sync scope');
   const names={
@@ -236,13 +258,15 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   return <section className="hk-fb hk-sync" aria-labelledby={id} translate="no">
     <div className="fb-row"><h3 id={id}>{receiving?<><CloudDownload size={18}/>{receive}</>:<><ArrowLeftRight size={18}/>{t('跨设备同步','Device sync')}</>}</h3>
       <span className="fb-pill" data-enabled={!!signedIn}>
-        {unavailable?t('不可用','Unavailable'):busy?t('处理中','Working'):state?.needsScope||review?t('已暂停','Paused'):signedIn?
+        {unavailable?t('不可用','Unavailable'):busy?t('处理中','Working'):review&&state?.automatic?t('待核对','Needs review'):state?.needsScope||review?t('已暂停','Paused'):signedIn?
           (receiving?(state.automatic?t('自动接收','Automatic'):t('手动接收','Manual')):
             state.automatic?t('自动同步','Automatic'):t('手动同步','Manual')):state?.accountId?t('已退出','Signed out'):state?t('已关闭','Off'):'—'}
       </span>
     </div>
     <p>{receiving?t('以 Dot 的账本为准。本机修改不会上传，覆盖前会在本机备份。',
       'Dot supplies the records. Local edits stay here. A local backup is made before replacement.'):
+      !unavailable&&state&&!state.accountId&&!signedIn?t('以 Dot 为准，选“从 Dot 接收”。多台设备都要编辑，先在一台上创建同步账户，再在其他设备登录并加入。',
+      'Choose Receive from Dot for one-way updates. To edit on multiple devices, create a sync account on one device and sign in on the others.'):
       t('每个空间只同步所选范围。系统密钥和设备设置留在本机。',
       'Each space syncs only its chosen modules. System keys and device settings stay on this device.')}</p>
     {!unavailable&&state?.needsScope&&<p className="fb-warning" role="status">{legacy}</p>}
@@ -257,16 +281,20 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       {receiving&&state.waiting&&<p role="status">{t('已连接，等待 Dot 发布首份数据。本机记录保持不变。',
         'Connected. Waiting for the first records from Dot. Your local data is unchanged.')}</p>}
       {review&&<div className="fb-confirm-info sync-warning" role="alert">
-        <strong>{en?`Paused · ${review.count} local differences`:`已暂停接收 · 本机有 ${review.count} 条不同记录`}</strong>
+        <strong>{en?`Review ${review.count} local differences`:`请核对本机的 ${review.count} 条不同记录`}</strong>
         <p>{en?`Cloud version ${review.generation} will replace local records in the selected scope after a local backup.`:
           `确认后将先在本机备份，再用云端第 ${review.generation} 版覆盖所选范围内的本机记录。`}</p>
-        {state.noticePending?<p>{t('差异通知尚未写入共享文件夹，可在此核对或稍后更新。',
-          'The review notice could not reach the shared folder. Review here or try updating later.')}</p>:
-          <p>{t('也可以在 Dot 确认。下一次检查会读取确认结果。','You can also confirm on Dot. The next check will read that decision.')}</p>}
+        {state.noticePending&&<p>{t('差异通知尚未写入共享文件夹，可在此核对或稍后更新。',
+          'The review notice could not reach the shared folder. Review here or try updating later.')}</p>}
+        <p id={id+'-hold'}>{state.automatic?
+          t('Dot 确认后，下次自动检查会应用该版本。选“暂时保留”可关闭自动接收。',
+            'The next automatic check will apply the version approved by Dot. Keep for now turns off automatic updates.'):
+          t('自动接收已关闭。只有点“立即更新”或重新开启自动接收，才会应用 Dot 已确认的版本。',
+            'Automatic updates are off. To apply a version approved by Dot, select Update now or turn automatic updates back on.')}</p>
         <div className="fb-actions">
-          {heldReview===review.reviewId?<button type="button" disabled={disabled} onClick={()=>setHeldReview('')}>
+          {!state.automatic&&heldReview===review.reviewId?<button type="button" disabled={disabled} onClick={()=>setHeldReview('')}>
             {t('重新核对','Review again')}</button>:<>
-            <button type="button" disabled={disabled} onClick={()=>setHeldReview(review.reviewId)}>{t('暂时保留','Keep for now')}</button>
+            <button type="button" disabled={disabled} aria-describedby={id+'-hold'} onClick={keepLocal}>{t('暂时保留','Keep for now')}</button>
             <button type="button" disabled={disabled||!review.reviewId} onClick={()=>submit('sync',{mirrorReviewId:review.reviewId})}>
               {t('确认用云端覆盖','Confirm cloud replacement')}</button>
           </>}
@@ -291,8 +319,10 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
           <RefreshCw size={15}/>{receiving?t('立即更新','Update now'):t('立即同步','Sync now')}</button>
           <button type="button" disabled={disabled} onClick={()=>{setShown('');setMode('disable');}}>{disable}</button></div>
       </div>
-      <p>{receiving?t('自动接收会在打开并解锁、恢复联网、切回窗口时和每分钟检查一次。关闭后仍可手动更新。',
-        'Automatic checks run on unlocked launch, reconnect, window focus and every minute. You can still update manually when off.'):
+      <p>{receiving?(state.automatic?
+        t('自动接收会在打开并解锁、恢复联网、切回窗口时和每分钟检查一次。关闭后仍可手动更新。',
+          'Automatic checks run on unlocked launch, reconnect, window focus and every minute. You can still update manually when off.'):
+        t('点“立即更新”接收一次，或开启自动接收。','Select Update now to receive once, or turn on automatic updates.')):
         t('到期时若应用未打开，下次打开并解锁后补同步。停用会保留共享文件夹中的历史。',
         'If the app is closed when sync is due, it catches up on the next unlocked launch. Disabling keeps shared history.')}</p>
       {!receiving&&conflicts>0&&<div className="fb-confirm-info sync-warning" role="alert">
@@ -366,14 +396,20 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         <div className="fb-confirm-info"><bdi dir="ltr">{folder||t('未选择文件夹','No folder selected')}</bdi>
           <button type="button" disabled={disabled} onClick={()=>void choose()}><FolderOpen size={15}/>{folderLabel}</button>
         </div>
-        {mode==='receive'?<div className="fb-confirm-info sync-warning" id={id+'-replace'}>
-          <strong>{en?`Dot will replace local records in ${scope?names[scope]:'the selected scope'}.`:
-            `Dot 将覆盖本机的${scope?'「'+names[scope]+'」':'所选范围'}记录。`}</strong>
-          <p>{t('确认后立即接收并开启自动更新。覆盖前本机先备份，发现本机独有修改时会暂停询问。本机修改不上传，设备设置和范围外数据不变。',
-            'Receive now and enable automatic updates. A local backup is made first. Local changes pause replacement for review and never upload. Device settings and other data stay unchanged.')}</p>
+        {mode==='receive'?<>
+        <label className="sync-auto"><input type="checkbox" role="switch" disabled={disabled} checked={automatic}
+          aria-describedby={id+'-receive'} onChange={e=>setAutomatic(e.target.checked)}/>{scheduleLabel}</label>
+        <small id={id+'-receive'}>{sendingHint}</small>
+        <div className="fb-confirm-info sync-warning" id={id+'-replace'}>
+          <strong>{automatic?t('配对后立即接收一次，之后自动检查更新。',
+            'Receive once after pairing, then check for updates automatically.'):
+            t('仅配对，不读取或更改账本。需要时点“立即更新”。',
+              'Pair only. No records are read or changed until you select Update now or enable automatic updates.')}</strong>
+          <p>{en?`When received, Dot’s version replaces local records in ${scope?names[scope]:'the selected scope'}. A local backup is made first. Local edits pause replacement for review and never upload. Device settings and other data stay unchanged.`:
+            `接收时，Dot 将覆盖本机的${scope?'「'+names[scope]+'」':'所选范围'}记录。覆盖前先备份，发现本机独有修改时暂停询问。本机修改不上传，设备设置和范围外数据不变。`}</p>
           <p>{t('有差异时会发送加密核对请求给 Dot，包含条数和版本等信息，不含记录内容。',
             'If there are differences, Dot gets an encrypted review request with a count and version. It contains no record content.')}</p>
-        </div>:<>
+        </div></>:<>
         <p>{t('请自行在每台设备上连接这个文件夹。资料敏感，请限制访问。传输取决于设备在线及文件夹同步进度。同步前请单独备份。',
           'Connect the folder on each device yourself. Restrict access to this sensitive data. Delivery depends on connectivity and folder sync. Keep a separate backup.')}</p>
         <label className="sync-auto"><input type="checkbox" disabled={disabled} checked={automatic}
@@ -385,7 +421,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         <button type="button" className={mode==='resolve'||mode==='disable'?'fb-confirm':'fb-primary'}
           disabled={disabled||(mode==='resolve'?(!conflicts||!details.length):mode==='disable'?!signedIn:(!scopeValid||!folder||!accountValid||!authReady))}
           aria-describedby={mode==='receive'?id+'-replace':undefined} onClick={confirm}>
-          {mode==='create'?create:mode==='join'?join:mode==='receive'?t('确认并接收','Confirm and receive'):mode==='disable'?t('确认退出','Confirm sign out'):t('确认采用本机版本','Confirm local version')}
+          {mode==='create'?create:mode==='join'?join:mode==='receive'?receiveAction:mode==='disable'?t('确认退出','Confirm sign out'):t('确认采用本机版本','Confirm local version')}
         </button>
       </div>
     </dialog>}

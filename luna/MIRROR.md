@@ -1,6 +1,14 @@
 # 从 Dot 接收 · Receive from Dot
 
-**平时只管告诉 Dot。** 比如“今天午饭用大通刷了 18.20 美元”。Dot 写进自己的账本后会发布最新版本。电脑收到后更新显示，不会把账目传回去。无需每笔确认。要换卡、改金额，还是直接告诉 Dot。
+**安装后默认不同步。** 如果只想在一台设备使用，无需配对。单向配对只建立连接，新配对的自动发送和自动接收默认都关闭。既有设置保留。
+
+| 希望怎么使用 | Dot 自动发送 | 电脑自动接收 |
+| --- | --- | --- |
+| 我说“同步到电脑”时才更新 | 关。说一次就发送一次 | 开 |
+| 每次记完都更新 | 开 | 开 |
+| 发送和接收都由我决定 | 关。说“同步到电脑”才发 | 关。点「立即更新」才收 |
+
+发送的是所选范围的最新版本，含之前已存的记录。关闭开关不会撤回已经发出的版本。电脑不会把本地账目传回 Dot。
 
 **只有电脑另外改过才停下来问。** 电脑保留当前记录，在所选范围内有本地差异时发一条加密的核对请求，不带本地账目内容。Dot 下次检查共享目录时能看到。想先留着就不批准。明确选择用云端覆盖后，电脑在下一次接收时保存操作前备份并更新。如果此间任一边又发生变化，旧同意无效。若需把某笔本地记录也留到云端，先告诉 Dot 具体内容，核对是否已经记过，再确认当前版本。
 
@@ -16,17 +24,18 @@
 ```bash
 node luna.cjs guide
 node luna.cjs sync create --mirror --user "$profile" --folder "$exchange" --scope finance < account.json
-node luna.cjs sync run --user "$profile"
+node luna.cjs sync status --user "$profile"
 ```
 
 沿用 [账户说明](SYNC.md) 的私有标准输入与凭据。账号 JSON 只有 account、password。配对输出中的 key 属于密钥，只交给本人，助手不要把返回值整段转发到聊天或日志。请在受信任环境保管密钥，避免把凭据文件放入共享目录。另一台 Luna 模拟接收端可用包含 account、password、key 的私有 JSON。
 
 ```bash
 node luna.cjs sync join --mirror --user "$other" --folder "$exchange" --scope finance < pairing.json
-node luna.cjs sync run --user "$other"
+node luna.cjs sync status --user "$other"
 ```
 
-- 只有创建端发出账本。自动模式下写完尝试发布。离线时本机记录仍在，待连接恢复用 `sync run` 重试，不要再记同一笔。Luna 是退出式程序，未运行时需要由外部任务调用。两端可以各自使用 `sync auto off` 或 `sync auto on`，都要带 --user 和资料 ID。
+- 用户要求同步一次时用 `node luna.cjs sync run --user "$profile"`，该操作不改变开关。单向模式在创建端发送，在接收端取回。仅查本地状态用 `sync status`。不要用 `sync run` 轮询手动模式。
+- 按用户选择在各端分别使用 `sync auto off` 或 `sync auto on`，都要带 --user 和资料 ID。首次配对明确加 `--automatic` 会立即尝试传输并开启以后的自动处理。只有创建端发出账本。自动模式下写完尝试发布。离线时本机记录仍在，恢复后重试同步，不要再记同一笔。Luna 是退出式程序，未运行时需要由外部任务调用。
 - 检查 `role`、`generation`、`waiting`、`localReview` 和 `localReviews`。发布成功只能说明已写入交换目录。收到核对请求时，先询问对应设备的用户，数量代表底层差异项，不能说是几笔消费。标记为 approved 的请求正在等待电脑接收，不要重复提问。noticePending 代表核对提示还未发出。只有用户同意本次覆盖时，才用本次核对编号执行以下命令。未收到批准、版本过期、来源不明时，停止覆盖。
 - 加密备份单独保留。只接收单向镜像不能用来恢复发布端密钥或替代完整备份。提醒和个人偏好由云端单独管理。请勿将密钥、API 设置和真实账单粘贴到聊天。
 
@@ -35,5 +44,7 @@ node luna.cjs sync accept --user "$profile" --review-id "$reviewId" --confirm
 ```
 
 ## English
+
+New pairings default to manual on both ends. For “send only when I ask”, leave automatic publishing off on Dot and switch **Receive automatically** on at the computer. A one-time `sync run` sends the latest selected scope without changing that preference. Only use `sync status` for a status check. Explicit `--automatic` at pairing requests an initial exchange as well as automatic updates.
 
 Set up a private shared folder and a new mirror space on Luna. Pick the same scope and sign in with the same sync credentials and pairing key on each receiver. Only the creator publishes. On the desktop choose **Receive from Dot**. The unlocked app checks roughly once a minute while automatic reception is enabled. A folder handoff does not confirm delivery to another computer. A local edit pauses replacement and sends a review request without the record contents. Keep it paused or explicitly approve that revision. Never reuse approval for a different revision. A cloud assistant must run a check to see pending requests. No outbound service or scheduler is provisioned by these commands.

@@ -42,6 +42,7 @@ afterEach(()=>{
 
 it('creates only on confirmation, hides the new key and keeps the schedule opt-in',async()=>{
   const view=render(<DeviceSyncPanel userId="a" lang="en"/>);
+  await screen.findByText(/Choose Receive from Dot for one-way updates/);
   fireEvent.click(await screen.findByRole('button',{name:'Create sync account'}));
   const panel=within(screen.getByRole('dialog'));
   expect(command.mock.calls.map(r=>r[1])).toEqual(['status']);
@@ -80,6 +81,7 @@ it('creates only on confirmation, hides the new key and keeps the schedule opt-i
 
 it('joins with a masked key, performs manual sync and can disable independently of backup',async()=>{
   render(<DeviceSyncPanel userId="a" lang="zh"/>);
+  await screen.findByText(/以 Dot 为准，选“从 Dot 接收”/);
   fireEvent.click(await screen.findByRole('button',{name:'登录并加入'}));
   const panel=within(screen.getByRole('dialog'));
   const field=panel.getByLabelText('配对密钥');
@@ -171,10 +173,13 @@ it('never invokes desktop sync in isolated demo mode',()=>{
 });
 
 const mirrorKey='HKM1-'+secret;
-async function prepareReceiver(){
+async function prepareReceiver(automatic=false){
   fireEvent.click(await screen.findByRole('button',{name:'从 Dot 接收'}));
   const panel=within(screen.getByRole('dialog'));
-  const confirm=panel.getByRole('button',{name:'确认并接收'}) as HTMLButtonElement;
+  const confirm=panel.getByRole('button',{name:'仅配对'}) as HTMLButtonElement;
+  const toggle=panel.getByRole('switch',{name:'自动接收',checked:false});
+  expect(panel.getByText(/仅配对，不读取或更改账本/)).toBeTruthy();
+  expect(panel.getByText(/自动发送由 Dot 控制.*只在你说“同步”时发送/)).toBeTruthy();
   fireEvent.change(panel.getByLabelText('同步账户'),{target:{value:account}});
   fireEvent.change(panel.getByLabelText('同步密码'),{target:{value:password}});
   fireEvent.change(panel.getByLabelText('配对密钥'),{target:{value:' '+mirrorKey+' '}});
@@ -186,18 +191,57 @@ async function prepareReceiver(){
   expect(panel.getByText(/Dot 将覆盖本机的「财务与工作」记录/)).toBeTruthy();
   expect(panel.getByText(/本机修改不上传，设备设置和范围外数据不变/)).toBeTruthy();
   expect(panel.queryByText(/24 小时/)).toBeNull();
+  if (automatic) {
+    fireEvent.click(toggle);
+    expect(panel.getByRole('button',{name:'确认并接收'})).toBe(confirm);
+    expect(panel.getByText(/配对后立即接收一次/)).toBeTruthy();
+  }
   expect(command.mock.calls.every(c=>c[1]==='status')).toBe(true);
   expect(runSync).not.toHaveBeenCalled();
   return confirm;
 }
 
-it('joins Dot only after confirming scope, pulls immediately and keeps manual updates after pausing',async()=>{
+it('pairs without reading records by default and receives once on explicit manual update',async()=>{
+  const view=render(<DeviceSyncPanel userId="a" lang="zh"/>);
+  fireEvent.click(await prepareReceiver());
+  await screen.findByText('手动接收');
+  expect(command.mock.calls.filter(c=>c[1]!=='status')).toEqual([
+    ['a','join',{folder,account,password,scope:'finance',key:mirrorKey,mirror:true,automatic:false}]
+  ]);
+  expect(screen.getByText('尚未接收')).toBeTruthy();
+  expect(screen.getByRole('switch',{name:'自动接收',checked:false})).toBeTruthy();
+  expect(runSync).not.toHaveBeenCalled();
+  view.unmount();
+  render(<DeviceSyncPanel userId="a" lang="en"/>);
+  const update=await screen.findByRole('button',{name:'Update now'});
+  expect(screen.getByRole('switch',{name:'Receive automatically',checked:false})).toBeTruthy();
+  expect(runSync).not.toHaveBeenCalled();
+  fireEvent.click(update);
+  await waitFor(()=>expect(runSync).toHaveBeenCalledExactlyOnceWith('a',expect.any(Function),true,false));
+  expect(state.automatic).toBe(false);
+});
+
+it('does not keep an unsaved automatic preference across pairing dialogs',async()=>{
+  render(<DeviceSyncPanel userId="a" lang="en"/>);
+  const open=await screen.findByRole('button',{name:'Receive from Dot'});
+  fireEvent.click(open);
+  expect(screen.getByText(/Dot controls sending/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch',{name:'Receive automatically',checked:false}));
+  expect(screen.getByRole('button',{name:'Confirm and receive'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+  fireEvent.click(open);
+  expect(screen.getByRole('switch',{name:'Receive automatically',checked:false})).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Pair only'})).toBeTruthy();
+  expect(command.mock.calls.every(c=>c[1]==='status')).toBe(true);
+});
+
+it('joins Dot with explicit automatic reception, pulls immediately and keeps manual updates after pausing',async()=>{
   vi.mocked(runSync).mockImplementation(async()=>{
     state={...state,lastSuccess:'2026-12-22T12:30:00Z',lastReceivedAt:'2026-12-20T11:20:00Z',generation:14,received:3};
     return state;
   });
   render(<DeviceSyncPanel userId="a" lang="zh"/>);
-  fireEvent.click(await prepareReceiver());
+  fireEvent.click(await prepareReceiver(true));
   const update=await screen.findByRole('button',{name:'立即更新'});
   expect(command).toHaveBeenCalledWith('a','join',{folder,account,password,scope:'finance',key:mirrorKey,mirror:true,automatic:true});
   expect(runSync).toHaveBeenCalledExactlyOnceWith('a',expect.any(Function),true,false);
@@ -230,6 +274,9 @@ it('keeps local changes on hold and confirms only the current cloud replacement 
   expect((await screen.findByRole('alert')).textContent).toContain('3 local differences');
   expect(screen.queryByRole('button',{name:'Use this device’s version'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Keep for now'}));
+  await screen.findByText(/Automatic updates are off.*Update now/);
+  expect(command).toHaveBeenCalledWith('a','configure',{automatic:false});
+  expect(screen.getByRole('switch',{checked:false})).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Confirm cloud replacement'})).toBeNull();
   expect(runSync).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'Review again'}));
@@ -239,10 +286,55 @@ it('keeps local changes on hold and confirms only the current cloud replacement 
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('persists Keep for now through reopening, reconnect and polling until a manual update',async()=>{
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder,mirror:true,role:'receiver',
+    localReview:{count:1,reviewId:'b'.repeat(64),generation:6}};
+  const view=render(<DeviceSyncPanel userId="a" lang="zh"/>);
+  fireEvent.click(await screen.findByRole('button',{name:'暂时保留'}));
+  await screen.findByRole('button',{name:'重新核对'});
+  view.unmount();
+  render(<DeviceSyncPanel userId="a" lang="zh"/>);
+  await screen.findByText(/自动接收已关闭.*立即更新.*重新开启自动接收/);
+  expect(state.automatic).toBe(false);
+  vi.useFakeTimers();
+  const stop=scheduleDeviceSync('a')!;
+  try {
+    await vi.advanceTimersByTimeAsync(3100);
+    window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(121000);
+    expect(runSync).not.toHaveBeenCalled();
+  } finally {stop();vi.useRealTimers();}
+  fireEvent.click(screen.getByRole('button',{name:'立即更新'}));
+  await waitFor(()=>expect(runSync).toHaveBeenCalledExactlyOnceWith('a',expect.any(Function),true,false));
+  expect(state.automatic).toBe(false);
+});
+
+it.each(['rejected','still enabled'])('does not report a pause when configuration is %s',async outcome=>{
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder,mirror:true,role:'receiver',
+    localReview:{count:2,reviewId:'b'.repeat(64),generation:5}};
+  render(<DeviceSyncPanel userId="a" lang="zh"/>);
+  const keep=await screen.findByRole('button',{name:'暂时保留'});
+  if (outcome==='rejected') command.mockRejectedValueOnce(Error('write failed'));
+  else command.mockResolvedValueOnce(state);
+  fireEvent.click(keep);
+  await screen.findByText(/未能确认自动接收已关闭/);
+  expect(screen.getByRole('switch',{checked:true})).toBeTruthy();
+  expect(screen.getByText('待核对')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'重新核对'})).toBeNull();
+  expect(screen.queryByText(/^自动接收已关闭/)).toBeNull();
+  expect(runSync).not.toHaveBeenCalled();
+  fireEvent.click(keep);
+  await screen.findByRole('button',{name:'重新核对'});
+  fireEvent.click(screen.getByRole('switch'));
+  await screen.findByRole('button',{name:'暂时保留'});
+  expect(state.automatic).toBe(true);
+});
+
 it('reports a partial pairing without retrying the password when the first pull fails',async()=>{
   vi.mocked(runSync).mockRejectedValueOnce(Error('folder offline'));
   render(<DeviceSyncPanel userId="a" lang="zh"/>);
-  fireEvent.click(await prepareReceiver());
+  fireEvent.click(await prepareReceiver(true));
   await screen.findByText(/已连接，首次更新未完成/);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByText('尚未接收')).toBeTruthy();
@@ -315,6 +407,27 @@ it('checks Dot on launch, focus, online and once per minute, independent of the 
   }finally{stop();}
   await vi.advanceTimersByTimeAsync(130000);
   expect(runSync).toHaveBeenCalledTimes(6);
+});
+
+it('never schedules a manual pairing until automatic reception is enabled',async()=>{
+  vi.useFakeTimers();
+  const stop=scheduleDeviceSync('a')!;
+  try {
+    const request={mirror:true,scope:'all',folder,account,password,key:mirrorKey};
+    await expect(changeSync('a','join',request)).rejects.toThrow(/preference/);
+    expect(command).not.toHaveBeenCalled();
+    const paired=await changeSync('a','join',{...request,automatic:false});
+    expect(paired).toMatchObject({role:'receiver',automatic:false,loggedIn:true});
+    await vi.advanceTimersByTimeAsync(65000);
+    for (const name of ['online','focus']) {
+      window.dispatchEvent(new Event(name));
+      await vi.advanceTimersByTimeAsync(61000);
+    }
+    expect(runSync).not.toHaveBeenCalled();
+    await changeSync('a','configure',{automatic:true});
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(runSync).toHaveBeenCalledExactlyOnceWith('a',expect.any(Function),false,false);
+  } finally {stop();}
 });
 
 it('does not self-trigger on join, grant timed approvals or schedule a publisher',async()=>{

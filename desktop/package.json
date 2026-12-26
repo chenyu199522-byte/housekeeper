@@ -3,7 +3,7 @@
   "description": "Housekeeper · 个人管家 · Bilingual personal finance, work and daily planner",
   "author": "YU",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.4",
   "housekeeperAttribution": "Modified by YU from KatanOS 1.0.9. See LICENSE for YU contributions, LICENSE-KatanOS and HOUSEKEEPER-CHANGES.txt for upstream credits.",
   "license": "LicenseRef-YU-NonCommercial-1.1",
   "type": "module",

@@ -884,7 +884,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       const material=JSON.stringify({key:keyString(key),seed:keyString(seed),profile,scope,protocol,...binding})
       const secret=wrapped?safeStorage.encryptString(material).toString('base64'):material
       state={...(rejoining?state:{}),account,accountId,spaceId,scope,protocol,deviceId,enabled:true,
-        folder,automatic:p.automatic===undefined?mirror:p.automatic===true,secret,wrapped,error:undefined}
+        folder,automatic:p.automatic===true,secret,wrapped,error:undefined}
       if(mirror){
         Object.assign(state,binding,{mirror:true,generation:state.generation||0})
         if(action==='create')state.signing=seal(key,profile+'/publisher/'+spaceId,{priv:pairing.priv}).toString('base64')
