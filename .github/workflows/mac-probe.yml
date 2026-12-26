@@ -1,0 +1,61 @@
+name: Isolated Mac startup probe
+on:
+  push:
+    branches: [macos]
+    paths: [.github/workflows/mac-probe.yml]
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: macos-15-intel
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Isolate native launch, readiness and renderer creation
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d /private/tmp/hk-probe-XXXXXX)
+          curl -fsSL --retry 2 -o "$tmp/runtime.zip" https://github.com/electron/electron/releases/download/v39.8.10/electron-v39.8.10-darwin-x64.zip
+          echo "de5389b3a1a8803fa50e2a2c2a9a8816f1fd5d996ac66a217c04396109d42e6b  $tmp/runtime.zip" | shasum -a 256 -c -
+          ditto -x -k "$tmp/runtime.zip" "$tmp"
+          cd "$tmp"
+          app=Electron.app/Contents/Resources/app
+          mkdir -p "$app/dist"
+          cp -R "$GITHUB_WORKSPACE/desktop/electron" "$app/"
+          cp "$GITHUB_WORKSPACE/desktop/package.json" "$app/"
+          cp "$GITHUB_WORKSPACE/desktop/build-resources/yu/icon.png" Electron.app/Contents/Resources/housekeeper.png
+          echo '<html><body>fixture</body></html>' > "$app/dist/index.html"
+          cd "$app"
+          node -e "const p=require('./package.json');p.main='probe.cjs';require('fs').writeFileSync('package.json',JSON.stringify(p))"
+          cat >probe.cjs <<'JS'
+          const {app}=require('electron');
+          console.error('Probe start',app.isPackaged);
+          const stop=error=>{console.error('Probe error',error.stack || error);app.exit(2)};
+          process.on('uncaughtExceptionMonitor',stop);
+          process.on('unhandledRejection',stop);
+          app.whenReady().then(()=>console.error('Probe ready'));
+          app.on('browser-window-created',()=>{console.error('Probe created window');setTimeout(()=>app.exit(0),2000)});
+          try { require('./electron/main.cjs');console.error('Probe loaded'); }catch(e){stop(e)}
+          JS
+          cd "$tmp"
+          codesign --force --deep --sign - Electron.app
+          for mode in narrow inherited; do
+            mkdir "$tmp/$mode"
+            args=()
+            if [[ $mode == narrow ]]; then
+              args=(-i "HOME=$tmp" "PATH=$PATH" "USER=$USER" "TMPDIR=$tmp/" LANG=en_US.UTF-8)
+            fi
+            env "${args[@]}" KATANOS_DATA_DIR="$tmp/$mode" ELECTRON_ENABLE_LOGGING=1 \
+              Electron.app/Contents/MacOS/Electron --inspect=0 --remote-debugging-port=0 --use-mock-keychain --disable-background-networking --disable-component-update &
+            pid=$!
+            sleep 8
+            if kill -0 "$pid" 2>/dev/null; then
+              sample "$pid" 1 -file "$tmp/trace" || true
+              head -n 50 "$tmp/trace" || true
+              kill "$pid" || true
+            fi
+            wait "$pid" || true
+            ls "$tmp/$mode"
+          done
