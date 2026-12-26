@@ -20,7 +20,7 @@ https://github.com/Katania91/KatanOS
 
 KatanOS © 2020-2026 Kevin Ricchiuto
 KatanOS upstream license: Apache License, Version 2.0 (LICENSE-KatanOS)
-YU original contributions: LicenseRef-YU-NonCommercial-1.0 (LICENSE)
+YU original contributions: LicenseRef-YU-NonCommercial-1.1 (LICENSE)
 
 YU developed and maintains the independent Housekeeper adaptation. Upstream
 does not publish this edition or receive sponsorship through its support page.

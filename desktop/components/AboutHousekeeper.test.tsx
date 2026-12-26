@@ -17,7 +17,7 @@ it('shows both contributors with the AI role identified and keeps the upstream c
   expect(container.querySelector('pre')).toBeNull();
   expect(screen.getByRole('button',{name:/使用守则与许可/}).getAttribute('aria-expanded')).toBe('false');
   for (const [name,term] of [
-    [/使用守则与许可/,'LicenseRef-YU-NonCommercial-1.0'],
+    [/使用守则与许可/,'LicenseRef-YU-NonCommercial-1.1'],
     [/原作者声明/,'KatanOS © 2020-2026 Kevin Ricchiuto'],
     [/KatanOS 许可/,'END OF TERMS AND CONDITIONS'],
     [/本版修改说明/,'Independent adaptation by YU'],

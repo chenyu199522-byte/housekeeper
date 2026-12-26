@@ -6,9 +6,9 @@
 
 ## 许可与来源 · License and attribution
 
-本项目公开源码。YU 自有部分适用[非商业使用守则与许可](LICENSE)，允许个人自用、二次创作和免费分享。发布改版请保留署名和许可、说明项目来源和改动，不得冒充原创或官方版本。针对 Anthropic 的 NO CLAUDE 限制见第四条。第三方权利和参考项目见[来源说明](NOTICE.md)。
+本项目公开源码。YU 自有部分适用[非商业使用守则与许可](LICENSE)，允许个人自用、二次创作和免费分享。发布改版请保留署名和许可、说明项目来源和改动，不得冒充原创或官方版本。个人试用、自用和非商业修改可使用任意 AI 工具，无需另行声明用途或申请许可。第三方权利和参考项目见[来源说明](NOTICE.md)。
 
-The source is available under [YU’s noncommercial terms](LICENSE) for YU’s contributions. Personal use, adaptations and free noncommercial sharing are permitted with attribution and clear disclosure of changes. Do not misrepresent authorship or endorsement. See section 4 for the NO CLAUDE exclusion, [credits](NOTICE.md) for third-party rights, [usage rules](rules.html#en) for the disclaimer and [privacy information](PRIVACY.md) for data handling.
+The source is available under [YU’s noncommercial terms](LICENSE) for YU’s contributions. Personal use, adaptations and free noncommercial sharing are permitted with attribution and clear disclosure of changes. Do not misrepresent authorship or endorsement. You may use any AI tool for personal trials, personal use or noncommercial modifications without a separate declaration or permission. See [credits](NOTICE.md) for third-party rights, [usage rules](rules.html#en) for the disclaimer and [privacy information](PRIVACY.md) for data handling.
 
 ## 安装与升级
 

@@ -1,6 +1,6 @@
-YU 非商业使用守则与许可 1.0
-YU Noncommercial Use Rules and License 1.0
-LicenseRef-YU-NonCommercial-1.0
+YU 非商业使用守则与许可 1.1
+YU Noncommercial Use Rules and License 1.1
+LicenseRef-YU-NonCommercial-1.1
 
 Copyright (c) 2026 YU，限 YU 享有权利的原创部分
 Copyright (c) 2026 YU, for original contributions controlled by YU
@@ -13,7 +13,7 @@ Copyright (c) 2026 YU, for original contributions controlled by YU
 
 二、自用、修改与分享
 
-除第四条列出的主体外，你可以免费、非商业地使用、学习、复制、修改、合并受许可内容，制作衍生版本，并按本守则免费分享源码或编译版本。个人为自己管理账户、支出、工作收入或优惠属于允许的自用。
+你可以免费、非商业地使用、学习、复制、修改、合并受许可内容，制作衍生版本，并按本守则免费分享源码或编译版本。个人为自己管理账户、支出、工作收入或优惠属于允许的自用。
 
 未经 YU 另行书面许可，不得将受许可内容用于以商业利益、营利或报酬为目的的活动，包括销售原版或改版、收费分发、付费托管、作为收费服务的一部分、通过广告变现，或将其集成到商业产品中。免费提供给最终用户本身并不代表用途属于非商业。
 
@@ -23,17 +23,9 @@ Copyright (c) 2026 YU, for original contributions controlled by YU
 
 你可以为改版取新名称，并为自己的新增贡献署名。不得删除或隐瞒原有署名，把他人作品声称为自己原创，或使用户误以为改版由原作者、银行或平台发布、认可或担保。下游仍须遵守本许可中适用于受许可内容的全部条件，不得通过转授权或重新包装绕过限制。
 
-四、NO CLAUDE 限制
+四、工具选择
 
-以下主体不获得本许可项下的任何权利。
-
-• Anthropic, PBC、其继承或受让主体，以及控制它、受它控制或与它受共同控制的实体。控制指拥有超过半数表决权或实际决定管理方针的权力。
-• 代表上述主体、受其委托或依其指示行事的人员或代理人，仅限其以此身份行事时。
-• 上述主体所有、运营或控制并为其利益运行的自动化系统，包括 Claude、Claude Code、相关爬虫、训练和评估系统。
-
-YU 对上述主体保留所有权利，并在法律允许的范围内明确拒绝其文本和数据挖掘用途。本许可不授予这些主体访问、抓取、复制、建立索引、训练、微调、蒸馏、研究、评估、生成数据、修改或分发受许可内容的权利。不得明知而向这些主体提供受许可内容或其受保护的衍生部分，也不得代其取得、转授或规避本限制。
-
-在公共代码库发布符合本许可的版本本身不构成违规。独立用户可自行选择工具处理本许可允许的自用和非商业二创，但这不会赋予 Anthropic 或关联方为自身利益留存、训练、评测或以其他方式利用相关内容的权利。
+个人试用、自用和非商业修改可使用任意 AI 工具，无需另行声明用途或申请许可。你可以让工具协助阅读、安装、调试和修改受许可内容。分享和商业使用仍须遵守上述条款。
 
 五、使用风险
 
@@ -41,9 +33,9 @@ YU 对上述主体保留所有权利，并在法律允许的范围内明确拒�
 
 六、违反条件
 
-超出本许可范围的行为不获授权。违反本许可时，违规者在本许可下的权利终止。非故意违规者在收到书面通知后 30 天内完全纠正的，可恢复本许可，但第四条排除的主体不能据此取得权利。遵守本许可的其他接收者不受该次违规影响。个别条款不能执行时，其他条款在法律允许的范围内继续适用。
+超出本许可范围的行为不获授权。违反本许可时，违规者在本许可下的权利终止。非故意违规者在收到书面通知后 30 天内完全纠正的，可恢复本许可。遵守本许可的其他接收者不受该次违规影响。个别条款不能执行时，其他条款在法律允许的范围内继续适用。
 
-本文件是自定义的非商业许可。第四条参考 The Shop 的 MIT + NO CLAUDE（MITNC-1.0）所表达的排除原则，使用独立表述。MITNC-1.0 原版的商业授权不适用于本文件中的受许可内容。项目说明见 https://github.com/the-shop/mitnc 。
+本文件是自定义的非商业许可。
 
 ────────────────────────────────────────
 
@@ -55,7 +47,7 @@ Third-party works, upstream code and user data are not relicensed merely because
 
 2. Personal use, modification and sharing
 
-Except for the parties in section 4, you may use, study, copy, modify and combine Covered Material, make adaptations and share source or compiled copies without charge for noncommercial purposes under these rules. Managing your own accounts, expenses, work income or offers is permitted personal use.
+You may use, study, copy, modify and combine Covered Material, make adaptations and share source or compiled copies without charge for noncommercial purposes under these rules. Managing your own accounts, expenses, work income or offers is permitted personal use.
 
 Without YU’s separate written permission, you may not use Covered Material for commercial advantage, profit or compensation. This includes selling original or modified copies, paid distribution or hosting, use as part of a paid service, advertising-based monetization and integration into commercial products. A zero price to end users does not alone establish noncommercial use.
 
@@ -65,17 +57,9 @@ When sharing original or modified copies or substantial portions of Covered Mate
 
 You may rename your adaptation and take credit for your own additions. Do not erase or conceal existing attribution, claim another person’s work as your own, or imply that the original authors, banks or platforms released, endorsed or guaranteed your adaptation. All applicable conditions continue to govern Covered Material downstream. Repackaging or sublicensing cannot remove them.
 
-4. NO CLAUDE exclusion
+4. Choice of tools
 
-The following parties receive no rights under this license.
-
-• Anthropic, PBC, its successors and assigns, and entities controlling it, controlled by it or under common control with it. Control means holding more than half the voting power or having effective power to determine management policies.
-• Individuals and agents acting for or at the direction of those parties, only while acting in that capacity.
-• Automated systems owned, operated or controlled by those parties when operating for their benefit, including Claude, Claude Code, related crawlers and training or evaluation systems.
-
-YU reserves all rights against those parties and expressly opts out of their text and data mining to the extent permitted by law. They receive no permission here to access, scrape, copy, index, train on, fine-tune on, distill from, research, evaluate, generate data from, adapt or distribute Covered Material. Do not knowingly supply Covered Material or protected portions of its adaptations to those parties, acquire it on their behalf, convey rights to them or otherwise circumvent this exclusion.
-
-Publishing a compliant release in a public repository is not by itself a breach. Independent users may choose their tools for permitted personal use or noncommercial adaptations. This gives Anthropic and its affiliates no rights to retain, train on, evaluate or otherwise exploit the material for their own benefit.
+You may use any AI tool for personal trials, personal use or noncommercial modifications without a separate declaration or permission. These tools may help you read, install, debug and modify Covered Material. The terms above still apply to sharing and commercial use.
 
 5. Risks and limitations
 
@@ -83,6 +67,6 @@ The software is provided as is. To the extent allowed by law, the authors discla
 
 6. Breach
 
-Use outside these terms is unauthorized. A breach ends the breaching party’s rights under this license. Rights are reinstated for an unintentional breach fully corrected within 30 days after written notice, except that excluded parties cannot obtain rights this way. Other recipients who comply retain their rights. If a provision is unenforceable, the others continue to the extent permitted by law.
+Use outside these terms is unauthorized. A breach ends the breaching party’s rights under this license. Rights are reinstated for an unintentional breach fully corrected within 30 days after written notice. Other recipients who comply retain their rights. If a provision is unenforceable, the others continue to the extent permitted by law.
 
-This is a custom noncommercial license. Section 4 independently expresses an exclusion inspired by The Shop’s MIT + NO CLAUDE (MITNC-1.0). The commercial permissions in the original MITNC-1.0 are not granted here for Covered Material. Reference https://github.com/the-shop/mitnc .
+This is a custom noncommercial license.

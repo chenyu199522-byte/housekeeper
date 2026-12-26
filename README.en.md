@@ -72,7 +72,7 @@ Review the [usage rules](extension/rules.html) and [privacy information](extensi
 
 **YU** develops and maintains Housekeeper with **OpenAI Codex** as AI co-author. The desktop app builds on [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) by Kevin Ricchiuto (Katania91). This independent project has no affiliation with or endorsement from the listed banks or merchants.
 
-YU’s original contributions are source-available under the [YU Noncommercial Use Rules and License](LICENSE). Eligible users may use, modify and share them for free for noncommercial purposes. Keep attribution and notices, identify changes and do not misrepresent authorship. Section 4 covers the NO CLAUDE restriction. Upstream and third-party works retain their own licenses.
+YU’s original contributions are source-available under the [YU Noncommercial Use Rules and License](LICENSE). You may use, modify and share them for free for noncommercial purposes. Keep attribution and notices, identify changes and do not misrepresent authorship. You may use any AI tool for personal trials, personal use or noncommercial modifications without a separate declaration or permission. Upstream and third-party works retain their own licenses.
 
 [Upstream license](desktop/LICENSE-KatanOS) · [Notice](desktop/NOTICE) · [Changes](desktop/HOUSEKEEPER-CHANGES.txt) · [Third-party notices](desktop/THIRD_PARTY_NOTICES.md) · [Extension credits](extension/NOTICE.md) · [FFmpeg and Opus source and build information](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Housekeeper-1.0.0-FFmpeg-source-Electron-39.8.10.zip)
 

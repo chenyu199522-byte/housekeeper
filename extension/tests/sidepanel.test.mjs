@@ -26,7 +26,10 @@ test('rules are a local, optional-to-open link in the shared panel header',()=>{
   assert.match(page,/Independent users may still choose their tools/);
   assert.doesNotMatch(page,/<(?:script|form|iframe|img)\b|https?:\/\//i);
   assert.match(page,/href="LICENSE"/);
-  assert.match(read('LICENSE'),/NO CLAUDE/);
+  for (const terms of [page, read('LICENSE')]) {
+    assert.match(terms, /可使用任意 AI 工具/);
+    assert.match(terms, /may use any AI tool/);
+  }
   assert.match(page,/href="rules\.css"/);
   assert.doesNotMatch(read('rules.css'),/@import|url\s*\(/i);
 });

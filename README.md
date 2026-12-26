@@ -81,7 +81,7 @@
 
 **YU** 负责开发与维护，**OpenAI Codex** 为 AI 联合作者。桌面版基于 Kevin Ricchiuto（Katania91）的 [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) 修改。项目独立维护，与所列银行及商家无隶属或背书关系。
 
-本项目公开源码。YU 自有部分适用[非商业使用守则与许可](LICENSE)，允许符合条件的个人自用、修改和免费分享。分享时需保留署名和声明，改版须标明来源与修改。禁止未经许可商用或冒充原创，NO CLAUDE 限制详见第四条。上游与第三方作品分别保留原许可。
+本项目公开源码。YU 自有部分适用[非商业使用守则与许可](LICENSE)，允许个人自用、修改和免费分享。分享时需保留署名和声明，改版须标明来源与修改。禁止未经许可商用或冒充原创。个人试用、自用和非商业修改可使用任意 AI 工具，无需另行声明用途或申请许可。上游与第三方作品分别保留原许可。
 
 [上游许可](desktop/LICENSE-KatanOS) · [原始声明](desktop/NOTICE) · [修改说明](desktop/HOUSEKEEPER-CHANGES.txt) · [第三方声明](desktop/THIRD_PARTY_NOTICES.md) · [插件来源](extension/NOTICE.md) · [FFmpeg 与 Opus 对应源码及构建说明](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Housekeeper-1.0.0-FFmpeg-source-Electron-39.8.10.zip)
 

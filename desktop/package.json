@@ -5,7 +5,7 @@
   "private": true,
   "version": "1.0.1",
   "housekeeperAttribution": "Modified by YU from KatanOS 1.0.9. See LICENSE for YU contributions, LICENSE-KatanOS and HOUSEKEEPER-CHANGES.txt for upstream credits.",
-  "license": "LicenseRef-YU-NonCommercial-1.0",
+  "license": "LicenseRef-YU-NonCommercial-1.1",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
