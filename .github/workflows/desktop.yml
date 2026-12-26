@@ -64,7 +64,6 @@ jobs:
     needs: exchange
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
         include:
           - {os: macos-26, platform: macOS, arch: arm64, source: Windows}

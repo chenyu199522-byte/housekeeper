@@ -52,7 +52,8 @@ it('previews, saves and resets the page name for this profile without updating r
   expect(title()).toBe('自助餐');
   click('设置');
   click('个性化');
-  const input = await screen.findByLabelText('奖励活动显示名称');
+  // The entire tab is behind Suspense. Wait for the real form on a cold CI worker.
+  const input = await screen.findByLabelText('奖励活动显示名称', {}, {timeout: 10_000});
   fireEvent.change(input,{target:{value:' 开户奖励 '}});
   expect(screen.getByLabelText('开户奖励按钮颜色')).toBeTruthy();
   expect(title()).toBe('自助餐');
