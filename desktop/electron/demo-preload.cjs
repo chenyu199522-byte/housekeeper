@@ -28,6 +28,8 @@ contextBridge.executeInMainWorld({func:()=>{
 
 contextBridge.exposeInMainWorld('katanos',{
   demoMode:true,
+  initialLanguage:process.argv.filter(arg=>arg.startsWith('--hk-initial-language=')).pop()==='--hk-initial-language=en'?'en':'zh',
+  setDisplayLanguage:language=>ipcRenderer.invoke('demo:setDisplayLanguage',language),
   reloadDemoPreview:()=>ipcRenderer.invoke('demo:reloadPreview'),
   assistantEntryBackup:input=>ipcRenderer.invoke('demo:assistantEntryBackup',input),
   assistantUndoRow:input=>ipcRenderer.invoke('demo:assistantUndoRow',input),

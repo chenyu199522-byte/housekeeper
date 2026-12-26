@@ -1,5 +1,11 @@
 Housekeeper · Independent adaptation by YU
 
+1.0.3 Windows and macOS - YU
+One desktop source, one version and one portable backup format. macOS support
+includes Apple silicon and Intel builds, Mac menus, shortcuts, window controls,
+per-user storage and the local assistant interface. macOS test builds have
+an ad hoc signature only. The Windows speech helper stays on Windows.
+
 1.0.2 Stable · YU
 YU Noncommercial Use Rules and License 1.1 applies the same terms to all AI tools.
 Individuals may use any AI tool for personal trials, personal use or noncommercial

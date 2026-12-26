@@ -14,7 +14,7 @@ function lockSession(ses) {
   });
 }
 
-function bindWindow(ipcMain,win) {
+function bindWindow(ipcMain,win,changeLanguage) {
   const contents=win.webContents;
   const deny=event=>event.preventDefault();
   for (const event of ['will-navigate','will-frame-navigate','will-redirect','will-attach-webview'])
@@ -30,6 +30,11 @@ function bindWindow(ipcMain,win) {
     return fn(...args);
   });
   const snapshots=memoryBackups();
+  handle('setDisplayLanguage',language=>{
+    if (language!=='en' && language!=='zh') return false;
+    changeLanguage(language);
+    return true;
+  });
   handle('saveSnapshot',snapshots.saveSnapshot);
   handle('assistantEntryBackup',snapshots.backup);
   handle('assistantUndoRow',snapshots.undoRow);
@@ -58,8 +63,34 @@ function demoWindowSize({width,height}) {
   return {width:Math.min(1280,width),height:Math.min(820,height)};
 }
 
+function demoMenu(language,win) {
+  const {macMenu}=require('./mac-desktop.cjs');
+  const template=macMenu(language,()=>{
+    if (win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+  // Keep editing shortcuts, without exposing external Services in the demo.
+  for (const group of template) {
+    group.submenu=group.submenu.filter(item=>item.role!=='services');
+    if (group.role==='windowMenu') {
+      for (const item of group.submenu) if (item.click) item.label=language==='en'?'Show Demo Window':'显示体验窗口';
+    }
+  }
+  return template;
+}
+
+function demoTitle(language) {
+  return language==='en'?'Housekeeper Demo':'Housekeeper 体验';
+}
+
 function startDemo() {
   const {app,protocol,session,BrowserWindow,ipcMain,Menu,screen}=require('electron');
+  const mac=process.platform==='darwin';
+  const requested=process.env.HK_DEMO_LANGUAGE;
+  delete process.env.HK_DEMO_LANGUAGE;
+  const selected=requested==='en'||requested==='zh'?requested:undefined;
   const profile=process.env.HK_DEMO_RESERVATION
     ? claimReservation(process.env.HK_DEMO_RESERVATION)
     : createDemoProfile();
@@ -73,35 +104,46 @@ function startDemo() {
   for(const name of ['appData','userData','sessionData','crashDumps','temp']) app.setPath(name,profile.root);
   app.setAppLogsPath(profile.root);
   app.commandLine.appendSwitch('user-data-dir',profile.root);
-  app.commandLine.appendSwitch('lang','zh-CN');
+  if (selected || !mac) app.commandLine.appendSwitch('lang',selected==='en'?'en-US':'zh-CN');
   app.commandLine.appendSwitch('disable-background-networking');
   app.commandLine.appendSwitch('disable-component-update');
   app.commandLine.appendSwitch('host-resolver-rules','MAP * ~NOTFOUND');
   app.commandLine.appendSwitch('force-webrtc-ip-handling-policy','disable_non_proxied_udp');
   app.enableSandbox();
-  app.setName('Housekeeper 体验');
+  app.setName(demoTitle(selected));
   if (process.platform === 'win32') app.setAppUserModelId((require('../package.json').housekeeperAppId || 'app.yu.housekeeper') + '.demo');
   protocol.registerSchemesAsPrivileged([{scheme,privileges:{
     standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,
   }}]);
   app.once('window-all-closed',()=>app.quit());
   app.whenReady().then(async()=>{
-    Menu.setApplicationMenu(null);
+    const language=selected || (mac&&!/^zh(?:-|$)/i.test(app.getPreferredSystemLanguages()[0]||app.getLocale())?'en':'zh');
+    if (!mac) Menu.setApplicationMenu(null);
     // No persist: prefix. All renderer IDB, caches, cookies and localStorage
     // disappear together even if the OS has not yet released a temp file.
     const ses=session.fromPartition('housekeeper-demo',{cache:false});
     lockSession(ses);
     const win=new BrowserWindow({
       ...demoWindowSize(screen.getPrimaryDisplay().workAreaSize),frame:false,resizable:true,minimizable:true,maximizable:true,
-      fullscreenable:true,show:false,backgroundColor:'#111318',title:'Housekeeper 体验',
+      fullscreenable:true,show:false,backgroundColor:'#111318',title:demoTitle(language),
       webPreferences:{
         preload:path.join(__dirname,'demo-preload.cjs'),session:ses,
+        additionalArguments:['--hk-initial-language='+language],
         sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInWorker:false,
         nodeIntegrationInSubFrames:false,webviewTag:false,webSecurity:true,allowRunningInsecureContent:false,
         devTools:false,spellcheck:false,navigateOnDragDrop:false,
       },
     });
-    bindWindow(ipcMain,win);
+    let active;
+    function changeLanguage(next) {
+      if (next===active) return;
+      active=next;
+      app.setName(demoTitle(next));
+      win.setTitle(demoTitle(next));
+      if (mac) Menu.setApplicationMenu(Menu.buildFromTemplate(demoMenu(next,win)));
+    }
+    changeLanguage(language);
+    bindWindow(ipcMain,win,changeLanguage);
     win.on('page-title-updated',event=>event.preventDefault());
     win.webContents.once('render-process-gone',()=>{if(!win.isDestroyed()) win.destroy();});
     await win.loadURL(entry);
@@ -112,4 +154,4 @@ function startDemo() {
   }).catch(()=>app.exit(1));
 }
 
-module.exports={startDemo,lockSession,bindWindow,demoWindowSize};
+module.exports={startDemo,lockSession,bindWindow,demoWindowSize,demoMenu};

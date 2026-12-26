@@ -5,6 +5,7 @@ import './styles/tailwind.css';
 import './styles/material-themes.css';
 import App from './App';
 import {ProtectionGate} from './components/Protection';
+import {configureDisplayLanguage} from './services/langlib/display';
 import './styles/apple-system.css';
 import './styles/workspace.css';
 import './styles/display-density.css';
@@ -31,6 +32,8 @@ if (finish) {
   void import('./services/storage').then(service => service.restoreClassicStorage())
     .then(() => finish(true), () => finish(false));
 } else {
+  // The cold-start lock screen renders before App can load a profile's language.
+  configureDisplayLanguage(window.katanos?.initialLanguage || 'zh');
   const root = ReactDOM.createRoot(rootElement);
   root.render(
     <React.StrictMode>

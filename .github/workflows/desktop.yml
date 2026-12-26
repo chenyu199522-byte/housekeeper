@@ -1,0 +1,127 @@
+name: Desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - desktop/**
+      - LICENSE
+      - .github/workflows/desktop.yml
+  pull_request:
+    paths:
+      - desktop/**
+      - LICENSE
+      - .github/workflows/desktop.yml
+
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: desktop
+    shell: bash
+env:
+  TZ: America/Los_Angeles
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+  GIT_CONFIG_COUNT: '2'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+  GIT_CONFIG_KEY_1: url.https://github.com/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com/
+
+jobs:
+  exchange:
+    name: Export synthetic backup · ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, platform: Windows}
+          - {os: macos-26, platform: macOS}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node scripts/test-migration.cjs export migration-out
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sample-${{ matrix.platform }}
+          path: desktop/migration-out/katanos-backup-migration.json
+          retention-days: 2
+          if-no-files-found: error
+
+  package:
+    name: ${{ matrix.platform }} · ${{ matrix.arch }}
+    needs: exchange
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, platform: Windows, arch: x64, source: macOS}
+          - {os: macos-26, platform: macOS, arch: arm64, source: Windows}
+          - {os: macos-15-intel, platform: macOS, arch: x64, source: Windows}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      HK_MIGRATION_SOURCE: ${{ matrix.source }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: sample-${{ matrix.source }}
+          path: desktop/migration-in
+      - name: Read backup from ${{ matrix.source }} and verify architecture
+        run: |
+          test "$(node -p process.arch)" = "${{ matrix.arch }}"
+          node scripts/test-migration.cjs import migration-in
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund --fetch-retries=2
+      - name: Type, version and license checks
+        run: |
+          npm run typecheck
+          npm run check:licenses
+          node scripts/check-desktop.cjs
+      - name: Verify Windows prerequisites
+        if: runner.os == 'Windows'
+        run: node scripts/test-windows.cjs --prepare
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          npm run build:installer -- release-windows
+          node scripts/test-windows.cjs release-windows
+      - name: Build and test the mounted Mac disk image
+        if: runner.os == 'macOS'
+        run: |
+          npm run build:mac
+          npm run test:mac
+      - name: Restore the other platform's data in the packaged desktop app
+        run: node scripts/test-installed-restore.cjs migration-in
+      - name: Run desktop regression tests
+        run: npm test
+      - name: Test navigation, zoom and wallet views
+        run: node --test --test-concurrency=1 tests/navigation/*.test.cjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Housekeeper-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            desktop/release-mac/*.dmg
+            desktop/release-mac/*.dmg.sha256
+            desktop/release-windows/*-Windows-x64.exe
+            desktop/release-windows/*-Windows-x64.exe.sha256

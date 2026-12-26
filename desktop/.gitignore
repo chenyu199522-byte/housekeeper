@@ -13,3 +13,5 @@ backups/
 artwork-packs/
 *.sqlite*
 *.db
+migration-in/
+migration-out/

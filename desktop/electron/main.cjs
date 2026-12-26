@@ -146,7 +146,7 @@ app.on('second-instance', (_event,argv) => {
   if(restoreClassic||argv.includes('--bank-import-background')||argv.includes('--restore-classic-storage'))return;
   showWindow();
 });
-app.commandLine.appendSwitch('lang', nativeText('zh-CN', 'en-US'));
+if (!isMac) app.commandLine.appendSwitch('lang', nativeText('zh-CN', 'en-US'));
 if (process.platform === 'win32') app.setAppUserModelId(require('../package.json').housekeeperAppId || 'app.yu.housekeeper');
 if (!app.isPackaged) {
   app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', 'file://*');
@@ -194,7 +194,7 @@ const {createMaintenance,restoreClassicFiles}=require('./storage-maintenance.cjs
 const profileFiles=require('./profile-files.cjs');
 const maintenance=createMaintenance(roots,()=>!mainWindow?.isVisible()||require('electron').powerMonitor.getSystemIdleTime()>=30);
 ipcMain.handle('katanos:storageStats',()=>maintenance.stats());
-if (!restoreClassic) ipcMain.handle('katanos:openDemo', () => require('./demo-launch.cjs').openDemo(app));
+if (!restoreClassic) ipcMain.handle('katanos:openDemo', () => require('./demo-launch.cjs').openDemo(app,displayLanguage));
 require('./login-start.cjs').installLoginStart({
   ipcMain,app,getWindow:()=>mainWindow,platform:process.platform,execPath:process.execPath,
   isolated:restoreClassic || Boolean(process.env.KATANOS_DATA_DIR), packagedLocation:app.isPackaged,
