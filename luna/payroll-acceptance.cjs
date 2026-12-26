@@ -345,6 +345,111 @@ function platformWindows(){
   assert.equal(d.query('transactions').length,1);
   console.log('PASS 30-minute reported Uber / store window overlap, both earnings retained, no invented elapsed hours');
 }
+function emptyPayrollPeers(label) {
+  const folder=path.join(dir,label);
+  fs.mkdirSync(folder);
+  const peers=['a','b','c'].map(name=>profile(label+'-'+name));
+  const [a]=peers;
+  const {key}=a.run(['sync','create',...a.user,'--scope','finance','--folder',folder],credentials);
+  for(const peer of peers.slice(1)) peer.run(['sync','join',...peer.user,'--scope','finance','--folder',folder],{...credentials,key});
+  for(const peer of peers) assert.deepEqual(peer.query('payroll'),[]);
+  return peers;
+}
+
+function concurrentNewJobs(withEntries) {
+  // Start both scenarios in separate fresh sync spaces. No shared payroll
+  // profile exists when the three independent first writes happen.
+  const peers=emptyPayrollPeers(withEntries?'new-with-entries':'new-only');
+  const date='2024-08-09';
+  const configs=[
+    ['仓库','hourly','--rate','23','--normal-hours','8','--factor','1.5','--cycle','weekly'],
+    ['便利店','hourly','--rate','18.50','--cycle','biweekly'],
+    withEntries?['礼品卡','business']:['办公室','salary','--salary','4100','--basis','monthly','--cycle','monthly'],
+  ];
+  const requests=[],versions=[],entries=[];
+  function write(peer,source,args) {
+    const result=peer.action(source,args);
+    assert.equal(result.applied,1);
+    const id=result.targets[0].id;
+    requests.push({source,args,id});
+    return id;
+  }
+  for(const [index,peer] of peers.entries()) {
+    const [name,kind,...terms]=configs[index];
+    const id=write(peer,'new-job-'+index,['payroll','--name',name,'--mode',kind,'--effective',date,...terms]);
+    const local=peer.query('payroll',{date});
+    assert.equal(local.length,1);
+    assert.equal(local[0].id,id);
+    versions.push(local[0]);
+    if(withEntries) {
+      const report=index===2?['business','--gross','120','--cost','100','--note','offline sale']:
+        index===0?['shift','--hours','8','--overtime','3']:['shift','--net-hours','2'];
+      entries.push(write(peer,'new-entry-'+index,[...report,'--id',id,'--date',date]));
+    }
+  }
+  assert.equal(new Set(versions.map(v=>v.id)).size,3);
+  for(const peer of [...peers,...peers]) peer.sync();
+  for(const peer of peers) {
+    for(const {source,args,id} of requests) {
+      const replay=peer.action(source,args);
+      assert.equal(replay.applied,0);
+      assert.equal(replay.targets[0].id,id);
+    }
+    const merged=peer.query('payroll');
+    assert.equal(merged.length,3);
+    for(const version of versions) assert.deepEqual(merged.find(v=>v.id===version.id),version);
+    const shifts=peer.query('payrollShifts');
+    const sales=peer.query('businessEntries');
+    const [day]=peer.query('workDaySummary',{date});
+    assert.equal(shifts.length,withEntries?2:0);
+    assert.equal(sales.length,withEntries?1:0);
+    assert.equal(day.combinedCents,withEntries?34450:0);
+    assert.equal(peer.query('transactions').length,0);
+    if(withEntries) {
+      for(const [i,cents] of [28750,3700].entries()) {
+        const shift=shifts.find(row=>row.id===entries[i]);
+        assert.equal(shift.versionId,versions[i].id);
+        assert.equal(shift.grossCents,cents);
+        assert.equal(shift.minutes,i===0?660:120);
+      }
+      assert.equal(day.hourlyGrossCents,32450);
+      assert.equal(day.businessNetCents,2000);
+      assert.equal(sales[0].versionId,versions[2].id);
+      assert.equal(sales[0].id,entries[2]);
+      assert.equal(sales[0].note,'offline sale');
+      assert.equal(sales[0].netCents,2000);
+    } else {
+      assert.equal(day.salaryJobs.length,1);
+      assert.equal(day.salaryJobs[0].monthlyCents,410000);
+      assert.equal(peer.query('payrollPeriods',{date}).find(row=>row.versionId===versions[2].id).grossCents,
+        Math.round(410000 * 23 / 31)); // Aug 9–31 inclusive. Only the first pay period is prorated.
+    }
+  }
+  console.log('PASS three first jobs merge across fresh replicas with stable IDs and zero replay writes',withEntries?'including shifts and sale':'without entries');
+}
+
+function concurrentSameNameJobs() {
+  const peers=emptyPayrollPeers('same-name');
+  const date='2024-08-09';
+  const ids=peers.map((peer,i)=>peer.action('different-source-'+i,
+    ['payroll','--name','仓库','--mode','hourly','--rate',String(20+i),'--effective',date]).targets[0].id);
+  assert.equal(new Set(ids).size,3);
+  peers[0].sync();
+  for(const peer of [peers[1],peers[2],peers[0]]) {
+    const reply=peer.run(['sync','run',...peer.user]);
+    assert.ok(reply.conflicts>0);
+    assert.equal(reply.received,0);
+  }
+  for(const [index,peer] of peers.entries()) {
+    const jobs=peer.query('payroll');
+    assert.equal(jobs.length,1);
+    assert.equal(jobs[0].id,ids[index]);
+    assert.equal(jobs[0].name,'仓库');
+    assert.equal(jobs[0].rateCents,(20+index)*100);
+  }
+  console.log('PASS concurrent first jobs sharing a name but not an ID stop for review on all three replicas');
+}
+
 function independentShiftEdits() {
   const folder=path.join(dir,'shift-independent');
   fs.mkdirSync(folder);
@@ -502,6 +607,9 @@ try {
   payChanges();
   timeAndCostChecks();
   platformWindows();
+  concurrentNewJobs(false);
+  concurrentNewJobs(true);
+  concurrentSameNameJobs();
   independentShiftEdits();
   concurrentShiftEdits();
   fs.mkdirSync(exchange);

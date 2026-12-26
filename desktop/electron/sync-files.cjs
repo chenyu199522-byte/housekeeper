@@ -187,17 +187,26 @@ function duplicateCharges(heads,history,origins){
 // Each record tracks its own causal parents. Nothing relies on wall-clock ordering.
 // Concurrent edits remain different heads until an explicit, version-bound resolution.
 // Work is still one validated profile field. Two devices can independently
-// report work against the same confirmed jobs. Reconstruct their common
+// create distinct jobs or report shifts against confirmed jobs. Reconstruct the
 // snapshot from the actual parent packets, never from timestamps or names.
 // Only aggregate wholly disjoint jobs. Ambiguity leaves the normal conflict.
 function parallelWork(heads,archive){
-  let versions=[...heads.values()],base
+  let versions=[...heads.values()],base,emptyRoot=false
   const layers=[],visited=new Set()
   for(;;){
     const unique=new Map(versions.map(v=>[v.fp,v]))
     if(unique.size===1){base=versions[0].value;break}
     const parents=[...versions[0].parents].sort()
-    if(!parents.length||versions.some(v=>canonical([...v.parents].sort())!==canonical(parents)))return
+    if(versions.some(v=>canonical([...v.parents].sort())!==canonical(parents)))return
+    if(!parents.length){
+      // Before the first work write there is no p/workIncome packet. Only
+      // consider pristine, independent creations, never two pre-existing books.
+      if([...archive.values()].filter(v=>!v.parents.length).length!==versions.length)return
+      layers.push([...unique.values()].map(v=>v.value))
+      base={version:1,revision:0,jobs:[],entries:[],links:[],payroll:[]}
+      emptyRoot=true
+      break
+    }
     for(const id of parents){
       if(visited.has(id)||!archive.has(id))return
       visited.add(id)
@@ -207,19 +216,45 @@ function parallelWork(heads,archive){
   }
   while(layers.length){
     if(!base || base.version!==1 || !Array.isArray(base.jobs) || !Array.isArray(base.entries) ||
-       !Array.isArray(base.links) || !Array.isArray(base.payroll) || !Number.isSafeInteger(base.revision))return
-    const {entries,revision,...settings}=base
+       !Array.isArray(base.links) || !Array.isArray(base.payroll??[]) || !Number.isSafeInteger(base.revision))return
+    const {entries,revision,jobs:existingJobs,payroll:existingTerms=[],...settings}=base
     const template=canonical(settings)
-    const jobs=new Map(base.payroll.filter(v=>v&&['hourly','business'].includes(v.kind)).map(v=>[v.jobId,v.kind]))
+    const names=new Set(),identities=new Set(),added=new Map()
+    const nameKey=name=>name.normalize('NFKC').trim().toLowerCase()
+    for(const job of existingJobs){
+      identities.add(job.id)
+      names.add(nameKey(job.name))
+      if(job.config?.payrollName)names.add(nameKey(job.config.payrollName))
+    }
+    for(const term of existingTerms)identities.add(term.id)
+    const prefix=(list,reference)=>Array.isArray(list)&&list.length>=reference.length&&
+      reference.every((item,i)=>canonical(item)===canonical(list[i]))
     const locked=new Set(base.links.flatMap(l=>[l.entryId,...(l.allocations||[]).map(a=>a.entryId)]))
     const original=new Map(entries.map(row=>[row.id,row])),rows=new Map(original)
     const touched=new Set(),windows=[]
     let nextRevision=revision
     for(const snapshot of layers.pop()){
       if(!snapshot||snapshot.revision<=revision||!Number.isSafeInteger(snapshot.revision)||!Array.isArray(snapshot.entries))return
-      const {entries:incoming,revision:incomingRevision,...config}=snapshot
-      if(canonical(config)!==template)return
+      const {entries:incoming,revision:incomingRevision,jobs:jobList,payroll:terms,...config}=snapshot
+      if(canonical(config)!==template||!prefix(jobList,existingJobs)||!prefix(terms,existingTerms))return
+      const addedJobs=jobList.slice(existingJobs.length),addedTerms=terms.slice(existingTerms.length)
+      if(addedJobs.length!==addedTerms.length||
+        (emptyRoot&&(!addedJobs.length||incomingRevision!==addedJobs.length+incoming.length)))return
       const seen=new Set(),owned=new Set()
+      for(const [i,job] of addedJobs.entries()){
+        const term=addedTerms[i]
+        if(!job||!term||!job.id||!term.id||job.id!==term.jobId||term.trackId!==term.id||
+           term.kind!==job.kind||!['hourly','business','salary','driver'].includes(term.kind)||
+           (term.kind==='driver'?job.id!=='work-platform':job.id!==term.id)||job.archived||
+           typeof job.name!=='string'||!nameKey(job.name)||job.config?.payrollName||
+           identities.has(job.id)||identities.has(term.id)||names.has(nameKey(job.name)))return
+        names.add(nameKey(job.name))
+        identities.add(job.id)
+        identities.add(term.id)
+        owned.add(job.id)
+        added.set(job.id,{job,term})
+      }
+      const jobs=new Map(terms.filter(v=>['hourly','business'].includes(v.kind)).map(v=>[v.jobId,v.kind]))
       for(const row of incoming){
         if(!row||typeof row.id!=='string'||!row.id||seen.has(row.id))return
         seen.add(row.id)
@@ -247,7 +282,10 @@ function parallelWork(heads,archive){
     windows.sort((a,b)=>a[0]-b[0])
     if(windows.some(([start],i)=>i>0&&start<windows[i-1][1]))return
     const additions=[...rows.keys()].filter(id=>!original.has(id)).sort()
-    base={...base,revision:nextRevision,entries:[...original.keys(),...additions].map(id=>rows.get(id))}
+    const ordered=[...added.keys()].sort().map(id=>added.get(id))
+    base={...base,revision:nextRevision,entries:[...original.keys(),...additions].map(id=>rows.get(id)),
+      jobs:[...existingJobs,...ordered.map(pair=>pair.job)],payroll:[...existingTerms,...ordered.map(pair=>pair.term)]}
+    emptyRoot=false
   }
   return base
 }

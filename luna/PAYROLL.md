@@ -77,7 +77,7 @@ node luna.cjs action payroll-link --user "$profile" --source link-001 --id "$ver
 - 各岗位按当地开班日独立计算。同岗位时段重叠会拒绝。当天只有总时长时，先更正原班次或补全起止，再区分同一岗位的多段工作。
 - 不同岗位的时段交叉时，先看预览中的 `timeReview.overlaps`，只核对交叉部分。若时间错了则修正。本人确认确实兼任时，把原预览中的 `raw`、`baseRevision`、`planDigest` 交给 `commit`，保留两份报酬。重叠分钟只表示时段交集，休息位置可能未知。日汇总中的 `unverified` 表示只有时长等信息，不能据此断言没有冲突。各平台在线时长和时薪班次不可直接相加当作实际经过的时间。
 - 登记司机日报后复查 `workDaySummary.timeReview`。双方给出起止时刻才能对照。标有 `includesPlatformWindow` 的时间交叉仅表示可能同时在线，不证明期间一直工作。分别保留收入，不扣工时或工资。助手可以只核对有疑问的时段。
-- 多台设备离线报工前，应先同步好各自岗位。同一批已同步的档案中，各端只报不同岗位或更正各自班次，可自动合并。改到同一岗位、删除记录、修改档案、关联到账、更正基于不同版本或两端提供了交叉时段时，请核对冲突再处理。旧客户端要先更新。
+- 同一配对空间内，空白工作资料可在各端分别新建不同岗位，也可以带上首批待收款班次和经营记录。各端已有相同基线时，分别新增不同岗位、给不同岗位报工或更正也可合并。新岗位重名或编号冲突时先核对。改到同一岗位、删除记录、修改档案、关联到账、更正基于不同版本或两端提供了交叉时段时，请核对冲突再处理。旧客户端要先更新。
 - 当地时钟跳时或重复，改报实际净工时。用 `--net-hours` 明确总时长，避免夏令时多算或少算一小时。
 - 同一张礼品卡的销售后来补成本时，按 `businessEntries` 查原记录，再用 `business --id 工作版本 --date 原日期 --entry-id 原记录 --revision 最新修订号 --cost 30`。更正用新的来源编号，重试沿用更正编号。
 
@@ -99,3 +99,5 @@ A profile can have several hourly jobs, salaries, driver reports and business re
 For a worked shift select a unique `--job` or version `--id`. Ask which job if several match. Use `--hours 8 --overtime 3` for eleven hours in total, or `--net-hours 11` if the total already includes overtime. Apply only confirmed multipliers and rules. An overnight shift belongs to the start date. For corrections read the shift ID, version, date and revision from `payrollShifts`. Retry with the original source and arguments.
 
 Use `workDaySummary` for hourly gross, platform reports including cash tips, and business profit with known costs. Salaries, unsettled balances and actual deposits are separate. Reconcile a verified deposit once with `payroll-link` and check `payrollPeriods`. Check timeReview for overlapping shifts across jobs. Confirm any overlap before committing the preview. Report actual net hours when clocks change. Update an existing sale with --entry-id and --revision. CLI amounts use dollars and fields ending in `Cents` use cents.
+
+On test.7 or later, paired devices can start with empty work profiles and independently add distinct jobs with their first unsettled entries. For existing profiles, start from the same synchronized version. Review overlapping shifts, ambiguous names and concurrent changes to the same job before proceeding. Check each replica after sync.

@@ -432,7 +432,7 @@ test('a shift in a shared deposit allocation remains protected even when the lin
 
 test('a previously paid shift cannot silently become unpaid during independent offline work',async t=>{
   const {a,b,original}=await workPair(t)
-  const paid=correct(original,'a-old',{paid:'已收款'})
+  const paid=correct(original,'a-old',{paid:'已到账'})
   await sync(a,workRecords(paid))
   assert.deepEqual((await sync(b,workRecords(original))).changes,workRecords(paid))
   await sync(a,workRecords(report(paid,morning)))
@@ -457,4 +457,119 @@ test('resolving a separate reviewed item does not discard either unreviewed work
   await b('finish',{token:accepted.token})
   const pulled=await sync(a,left)
   assert.deepEqual(new Map(pulled.changes),new Map([...workRecords(joined),todo('right')]))
+})
+
+function addJob(base,id,name,kind='hourly'){
+  const previous=base??{version:1,revision:0,jobs:[],payroll:[],entries:[],links:[]}
+  const config=kind==='hourly'?{rate:'23.00',factor:'1.5',cycle:'每月'}:{mode:'经营收支',cycle:'每月'}
+  const job={id,name,kind,config}
+  const version={id,trackId:id,jobId:id,kind,effectiveDate:'2026-01-01',cycle:'monthly'}
+  if(kind==='hourly')version.rateCents=2300
+  return {...previous,revision:previous.revision+1,jobs:[...previous.jobs,job],payroll:[...previous.payroll,version]}
+}
+const invoice={id:'a-invoice',jobId:'sales',date:'2026-01-04',title:'模拟服务',
+  values:{businessGross:'100.00',businessCost:'20.00',paid:'待收款',payrollPeriod:'2026-01-01'}}
+
+test('three devices can create disjoint jobs in an empty space without reporting any work',async t=>{
+  const {pair,folder,device}=await fixture(t)
+  const {a,b,dir}=await pair()
+  const c=await device('third')
+  await c('join',{...credentials,folder,key:(await a('export-key')).key})
+  for(const client of [a,b,c])assert.deepEqual((await sync(client,[])).changes,[])
+  const warehouse=addJob(null,'warehouse','仓库')
+  const sales=addJob(null,'sales','经营','business')
+  const studio=addJob(null,'studio','画室')
+  await sync(a,workRecords(warehouse))
+  const two=await sync(b,workRecords(sales))
+  assert.deepEqual(two.changes,workRecords(addJob(sales,'warehouse','仓库')))
+  const expected=addJob(addJob(sales,'studio','画室'),'warehouse','仓库')
+  const three=await sync(c,workRecords(studio))
+  assert.deepEqual(three.changes,workRecords(expected))
+  for(const [client,records] of [[a,workRecords(warehouse)],[b,two.changes]]){
+    const result=await sync(client,records)
+    assert.equal(result.sent,0)
+    assert.deepEqual(result.changes,three.changes)
+  }
+  assert.equal(await packetCount(dir),3)
+})
+
+test('new hourly and business jobs with their first reports can be reconstructed for another offline edit',async t=>{
+  const {a,b,dir}=await (await fixture(t)).pair()
+  const sales=addJob(null,'sales','经营','business')
+  const left=report(addJob(null,'warehouse','仓库'),morning)
+  const right=report(sales,invoice)
+  const combined=report(report(addJob(sales,'warehouse','仓库'),invoice),morning)
+  await sync(a,workRecords(left))
+  assert.deepEqual((await sync(b,workRecords(right))).changes,workRecords(combined))
+  assert.deepEqual((await sync(a,workRecords(left))).changes,workRecords(combined))
+  const nextLeft=correct(combined,morning.id,{extraMinutes:'60'})
+  const nextRight=correct(combined,invoice.id,{businessCost:'25.00'})
+  const expected=correct(nextLeft,invoice.id,{businessCost:'25.00'})
+  await sync(a,workRecords(nextLeft))
+  assert.deepEqual((await sync(b,workRecords(nextRight))).changes,workRecords(expected))
+  assert.deepEqual((await sync(a,workRecords(nextLeft))).changes,workRecords(expected))
+  for(const client of [a,b]){
+    const retry=await sync(client,workRecords(expected))
+    assert.deepEqual([retry.sent,retry.received,retry.conflicts],[0,0,0])
+  }
+  assert.equal(await packetCount(dir),4)
+})
+
+test('new disjoint jobs are appended after unchanged shared work history',async t=>{
+  const {a,b,original}=await workPair(t)
+  const left=addJob(original,'sales','经营','business')
+  const right=addJob(original,'art','画室')
+  const expected=report(addJob(right,'sales','经营','business'),invoice)
+  const submitted=report(left,invoice)
+  await sync(a,workRecords(submitted))
+  assert.deepEqual((await sync(b,workRecords(right))).changes,workRecords(expected))
+  assert.deepEqual((await sync(a,workRecords(submitted))).changes,workRecords(expected))
+})
+
+test('independent initial work packets reject ambiguous identity or evidence of prior activity',async t=>{
+  const left=addJob(null,'warehouse','Warehouse')
+  const second=addJob(null,'sales','经营','business')
+  const legacy=addJob(null,'old','旧工作')
+  delete legacy.payroll
+  const cases=[
+    ['same name',addJob(null,'second','Warehouse')],
+    ['equivalent name',addJob(null,'second',' ＷＡＲＥＨＯＵＳＥ ')],
+    ['same ID',addJob(null,'warehouse','经营','business')],
+    ['legacy timeline',{...second,payroll:second.payroll.map(({trackId,...v})=>v)}],
+    ['unmatched payroll entry',{...second,payroll:[]}],
+    ['a successor instead of a new track',{...second,payroll:second.payroll.map(v=>({...v,trackId:'warehouse'}))}],
+    ['no payroll records',legacy],
+    ['unexplained extra revision',{...second,revision:2}],
+    ['an already paid report',report(second,{...invoice,values:{...invoice.values,paid:'已到账'}})],
+  ]
+  for(const [name,right] of cases)await t.test(name,async t=>{
+    const {a,b}=await (await fixture(t)).pair()
+    await sync(a,workRecords(left))
+    const review=await sync(b,workRecords(right))
+    assert.deepEqual(review.details,[workKey])
+    assert.deepEqual(review.changes,[])
+    assert.deepEqual((await sync(a,workRecords(left))).details,[workKey])
+  })
+})
+
+test('initial job and report packets cannot reuse an entry ID from a different job',async t=>{
+  const {a,b}=await (await fixture(t)).pair()
+  const left=report(addJob(null,'warehouse','仓库'),morning)
+  const right=report(addJob(null,'sales','经营','business'),{...invoice,id:morning.id})
+  await sync(a,workRecords(left))
+  const review=await sync(b,workRecords(right))
+  assert.deepEqual(review.details,[workKey])
+  assert.deepEqual(review.changes,[])
+})
+
+test('adding a new job cannot hide changed terms of an existing job',async t=>{
+  const {a,b,original}=await workPair(t)
+  const added=addJob(original,'sales','经营','business')
+  const retuned=addJob(original,'art','画室')
+  retuned.jobs=retuned.jobs.map(job=>job.id==='studio'?{...job,config:{...job.config,rate:'26.00'}}:job)
+  retuned.payroll=retuned.payroll.map(v=>v.jobId==='studio'?{...v,rateCents:2600}:v)
+  await sync(a,workRecords(added))
+  const result=await sync(b,workRecords(retuned))
+  assert.deepEqual(result.details,[workKey])
+  assert.deepEqual(result.changes,[])
 })
