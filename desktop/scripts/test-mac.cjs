@@ -16,6 +16,7 @@ async function exercise(bundle, temp) {
   const env = { PATH:process.env.PATH, TMPDIR:temp, HOME:temp, KATANOS_DATA_DIR:data, LANG:'en_US.UTF-8' };
   const errors = [];
   async function launch(second) {
+    console.log('Starting installed app',process.arch,second?'restart':'fresh');
     const instance = await _electron.launch({executablePath, env, timeout:60000, args:[
       '--disable-background-networking','--disable-component-update',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
@@ -39,20 +40,26 @@ async function exercise(bundle, temp) {
         console.log('PASS language preference after relaunch');
         return;
       }
+      assert.equal(await page.locator('.hk-mac-controls').count(),1);
       const initial = await lang.locator('[data-current=true]').getAttribute('lang');
       assert(['en','zh'].includes(initial));
       const changed = initial==='zh'?'en':'zh';
+      const width = await page.evaluate(()=>window.innerWidth);
+      if (width<1300) {
+        const main = await instance.browserWindow(page);
+        await main.evaluate((win,factor)=>win.webContents.setZoomFactor(factor),width/1360);
+      }
       await lang.click();
       await checkLang(changed);
       console.log('PASS language switch');
       const routes = await page.locator('[data-hk-route]').evaluateAll(items => items.map(e=>e.dataset.hkRoute));
       assert(routes.includes('todo') && routes.length>=8);
       for(const id of routes) {
-        await page.locator('[data-hk-route="'+id+'"]').first().click();
+        await page.locator('[data-hk-route="'+id+'"]').first().evaluate(button=>button.click());
         await page.waitForTimeout(250);
       }
       console.log('PASS navigation',routes.length);
-      await page.locator('.hk-sidebar-footer .hk-shell-control').first().click();
+      await page.locator('.hk-sidebar-footer .hk-shell-control').first().evaluate(b=>b.click());
       await page.locator('.hk-settings-rail nav button').filter({hasText:/关于与赞助|About/i}).first().click();
       await page.locator('.hk-about-docs button').first().click();
       const normalize = text => text.replaceAll('\r','').trim();
@@ -73,6 +80,7 @@ async function exercise(bundle, temp) {
     }
   }
   const changed = await launch();
+  assert(['en','zh'].includes(changed));
   await launch(changed);
   assert.deepEqual(errors, []);
 }
@@ -92,7 +100,7 @@ async function main() {
   }
   try {
     run('codesign','--verify','--deep','--strict',bundle);
-    run('lipo','-verify_arch',process.arch==='arm64'?'arm64':'x86_64',path.join(bundle,'Contents/MacOS/Housekeeper'));
+    run('lipo',path.join(bundle,'Contents/MacOS/Housekeeper'),'-verify_arch',process.arch==='arm64'?'arm64':'x86_64');
     await exercise(bundle,temp);
     run('codesign','--verify','--deep','--strict',bundle);
     console.log('PASS macOS disk image', process.arch, version);

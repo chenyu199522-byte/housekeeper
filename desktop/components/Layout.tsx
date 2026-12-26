@@ -39,6 +39,7 @@ import FloatingPomodoro from './layout/FloatingPomodoro';
 import TimeUsageCard from './layout/TimeUsageCard';
 import Select from './Select';
 import WindowControls from './WindowControls';
+import {isMacDesktop} from './layout/desktopPlatform';
 import {useWindowFullscreen} from './layout/useWindowFullscreen';
 import {activeWindowEscapeLayer} from './layout/windowEscape';
 import ModalPortal from './ModalPortal';
@@ -153,6 +154,7 @@ const Layout: React.FC<LayoutProps> = ({
     const [journalEmojiPickerTarget, setJournalEmojiPickerTarget] = useState<'new' | string | null>(null);
     const [storageStatus, setStorageStatus] = useState({ ready: false, idbAvailable: false, migrated: false });
     const showWindowBar = !isFullscreen;
+    const mac = isMacDesktop();
 
     const [draftUser, setDraftUser] = useState<User | null>(user);
     const [settingsBase, setSettingsBase] = useState(user);
@@ -695,6 +697,7 @@ const Layout: React.FC<LayoutProps> = ({
 
 
 
+    const titlebarControls = <WindowControls lang={lang} isFullscreen={isFullscreen} onToggle={() => void requestFullscreen(!isFullscreen)} />;
     const compactActions = (
         <div className="hk-compact-actions window-no-drag xl:hidden flex items-center gap-2">
             <button ref={menuTrigger} onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label={isMobileMenuOpen ? '关闭导航' : '打开导航'} aria-expanded={isMobileMenuOpen} aria-controls="app-sidebar" className="hk-press p-2 rounded-lg">
@@ -707,7 +710,7 @@ const Layout: React.FC<LayoutProps> = ({
                 className="hk-shell-control flex items-center gap-2 px-2.5 py-2 rounded-lg border text-[10px] font-bold"
             >
                 <Search size={16} />
-                <kbd className="hk-shell-key hidden sm:inline px-1.5 py-0.5 rounded text-[10px]">Ctrl K</kbd>
+                <kbd className="hk-shell-key hidden sm:inline px-1.5 py-0.5 rounded text-[10px]">{mac ? '⌘ K' : 'Ctrl K'}</kbd>
             </button>
         </div>
     );
@@ -747,13 +750,13 @@ const Layout: React.FC<LayoutProps> = ({
             {isCommandOpen && <CommandPalette key={user.id} user={user} onNavigate={onNavigate} onClose={() => setIsCommandOpen(false)} />}
 
             {showWindowBar && (
-                <div className="hk-window-bar hk-window-titlebar relative z-[60] flex items-center justify-between window-drag border-b">
-                    {compactActions}
+                <div data-mac={mac || undefined} className="hk-window-bar hk-window-titlebar relative z-[60] flex items-center justify-between window-drag border-b">
+                    {mac ? titlebarControls : compactActions}
                     {heading(<div className="hk-brand-row flex items-center gap-2">
                         <img src={appLogo} alt="" width={18} height={18} />
                         <span translate="no" title={identity.name} className="truncate text-xs font-semibold tracking-wide">{identity.name}</span>
                     </div>)}
-                    <WindowControls lang={lang} isFullscreen={isFullscreen} onToggle={() => void requestFullscreen(!isFullscreen)} />
+                    {mac ? compactActions : titlebarControls}
                 </div>
             )}
 
@@ -794,7 +797,7 @@ const Layout: React.FC<LayoutProps> = ({
                         >
                             <Search size={14} />
                             <span className="flex-1 text-left">{t('search', lang)}</span>
-                            <kbd className="hk-shell-key px-1.5 py-0.5 rounded text-[10px]">Ctrl K</kbd>
+                            <kbd className="hk-shell-key px-1.5 py-0.5 rounded text-[10px]">{mac ? '⌘ K' : 'Ctrl K'}</kbd>
                         </button>
                     </div>
 
@@ -1394,10 +1397,10 @@ const Layout: React.FC<LayoutProps> = ({
                                                 <span>点击关闭按钮时</span>
                                                 <SettingsSelect aria-label="点击关闭按钮时" className="bg-slate-900 border border-white/10 rounded-lg px-3 py-2" value={draftUser.closeBehavior || 'quit'} onChange={e => handleDraftChange('closeBehavior', e.target.value)}>
                                                     <option value="quit">自动保存并退出</option>
-                                                    <option value="tray">自动保存并最小化到托盘</option>
+                                                    <option value="tray">{mac ? '自动保存并隐藏到菜单栏' : '自动保存并最小化到托盘'}</option>
                                                 </SettingsSelect>
                                             </label>
-                                            <p className="text-xs text-slate-400">保存更改后生效，下次启动继续使用。托盘图标可打开窗口，右键可退出；Esc 可离开全屏。</p>
+                                            <p className="text-xs text-slate-400">{mac ? '保存后生效。可从菜单栏重新打开窗口，按 ⌘Q 退出，按 Esc 离开全屏。' : '保存更改后生效，下次启动继续使用。托盘图标可打开窗口，右键可退出；Esc 可离开全屏。'}</p>
                                         </section>}
                                         <div>
                                             <h2 className="text-2xl font-bold text-white mb-1">{t('systemSettings', lang)}</h2>

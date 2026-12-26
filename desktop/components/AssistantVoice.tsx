@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Mic, Square, X } from 'lucide-react'
+import { isMacDesktop } from './layout/desktopPlatform'
 import type { SpeechResult, VoiceCapabilities } from '../electron/speech/provider'
 
 type VoiceBridge = {
@@ -48,6 +49,17 @@ export function AssistantVoice({ inputRef, onInsert, disabled = false }: VoicePr
     }
     return cancel
   }, [disabled])
+  if (isMacDesktop()) return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <button type="button" disabled={disabled} onClick={() => {
+        inputRef.current?.focus()
+        setHint('请按 Mac 的听写快捷键。可在「系统设置」的「键盘」中查看或启用听写。')
+      }}>
+        <Mic size={16} aria-hidden />系统听写
+      </button>
+      {hint && <span className="hk-ai-note" role="status">{hint}</span>}
+    </div>
+  )
   if (!api?.listenAssistantVoice || !api.assistantVoiceStatus) return null
 
   const discard = () => {

@@ -41,7 +41,7 @@ jobs:
           GIT_CONFIG_VALUE_0: ssh://git@github.com/
         run: |
           test "$(node -p process.arch)" = "${{ matrix.arch }}"
-          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --fetch-retries=2
       - name: Check TypeScript and notices
         run: |
           npm run typecheck
@@ -50,6 +50,8 @@ jobs:
         run: npm run build:mac
       - name: Test the app copied from the mounted DMG
         run: npm run test:mac
+      - name: Verify storage, backup, login and native controls
+        run: node --test tests/mac/*.test.cjs electron/{mac-desktop,login-start,backup-files,app-identity}.test.cjs tests/artwork/storage.test.cjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Housekeeper-macOS-${{ matrix.arch }}

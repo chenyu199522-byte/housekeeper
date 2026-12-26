@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {BadgeCheck,Check,Columns2,Copy,Languages,Minus,Plus,Rows2} from 'lucide-react';
 import type {CardOffer} from '../services/cardOffers';
 import {offerReading} from '../services/offerReading';
+import {isMacDesktop} from './layout/desktopPlatform';
 
 export function CopyText({text,label,caption=false}:{text:string;label:string;caption?:boolean}){
   const [status,set]=useState('');
@@ -12,7 +13,7 @@ export function CopyText({text,label,caption=false}:{text:string;label:string;ca
         if(!await window.katanos.copyText(text))throw Error();
       }else await navigator.clipboard.writeText(text);
       set('已复制');
-    }catch{set('请选中文字后按 Ctrl+C');}
+    }catch{set(isMacDesktop()?'请选中文字后按 ⌘C':'请选中文字后按 Ctrl+C');}
   }
   return <button type="button" className={'wo-copy'+(caption?' wo-copy-name':'')} title={label}
     aria-label={label} onClick={copy} data-done={status==='已复制'}>

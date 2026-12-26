@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld('katanos', {
     classicResult: ok => ipcRenderer.invoke('katanos:classicResult',ok===true),
   } : {}),
   storageStats: () => ipcRenderer.invoke('katanos:storageStats'),
-  ...(process.platform === 'win32' && !process.argv.includes('--hk-classic-maintenance') ? {
+  ...(['win32','darwin'].includes(process.platform) && !process.argv.includes('--hk-classic-maintenance') ? {
     onOpenAssistant: (id, callback) => {
       const profile = launcherProfile = {id};
       const listener = (_event, owner) => {
@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('katanos', {
       };
     },
     assistantLauncherStatus: () => ipcRenderer.invoke('katanos:assistantLauncherStatus'),
+    ...(process.platform === 'win32' ? {
     assistantVoiceStatus: () => ipcRenderer.invoke('katanos:assistantVoiceStatus'),
     listenAssistantVoice: async (language, onReady) => {
       const profile = launcherProfile;
@@ -89,6 +90,7 @@ contextBridge.exposeInMainWorld('katanos', {
     },
     stopAssistantVoice: () => ipcRenderer.invoke('katanos:stopAssistantVoice'),
     cancelAssistantVoice: () => ipcRenderer.invoke('katanos:cancelAssistantVoice'),
+    } : {}),
     onAssistantLauncherChanged: callback => {
       const listener = (_event, id) => { if (launcherProfile?.id === id) callback(); };
       ipcRenderer.on('katanos:assistantLauncherChanged', listener);
@@ -101,11 +103,13 @@ contextBridge.exposeInMainWorld('katanos', {
       return ipcRenderer.invoke('katanos:setAssistantLauncher', launcherProfile.id, key, enabled);
     },
   } : {}),
-  loginStartStatus: () => ipcRenderer.invoke('katanos:loginStartStatus'),
-  setLoginStart: enabled => {
-    if (!navigator.userActivation?.isActive) return Promise.reject(new Error(nativeText('请亲自操作启动开关。', 'Click the launch switch to change this setting.')));
-    return ipcRenderer.invoke('katanos:setLoginStart',enabled);
-  },
+  ...(['win32','darwin'].includes(process.platform) && !process.argv.includes('--hk-classic-maintenance') ? {
+    loginStartStatus: () => ipcRenderer.invoke('katanos:loginStartStatus'),
+    setLoginStart: enabled => {
+      if (typeof enabled !== 'boolean' || !navigator.userActivation?.isActive) return Promise.reject(new Error(nativeText('请亲自操作启动开关。', 'Click the launch switch to change this setting.')));
+      return ipcRenderer.invoke('katanos:setLoginStart',enabled);
+    },
+  } : {}),
   generateAI: input => ipcRenderer.invoke('katanos:generateAI',input),
   cancelAI: id => ipcRenderer.invoke('katanos:cancelAI',id),
   assistantEntryReady: userId => ipcRenderer.invoke('katanos:assistantEntryReady',userId),

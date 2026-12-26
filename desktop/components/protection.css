@@ -8,6 +8,7 @@ html[data-hk-locked] dialog:not(.hk-curtain)::backdrop{background:transparent}
 .hk-curtain form{display:grid;justify-items:stretch;gap:14px;text-align:center;width:min(390px,90vw);padding:26px;background:#1a1b24;border:1px solid #ffffff18;border-radius:22px;margin-bottom:40px}
 .hk-curtain form>svg{margin:auto;color:var(--hk-accent,#df3170)}
 .hk-protection{font-size:14px;color:#f7f7fb;line-height:1.55}
+.hk-protection code{display:block;margin-block:6px 14px;padding:8px 10px;border-radius:8px;background:var(--hk-field);font-size:13px;overflow-wrap:anywhere;user-select:text}
 .hk-protection h1,.hk-protection h2{font-size:24px;font-weight:700;line-height:1.25}
 .hk-protection p,.hk-protection small{display:block;color:#c1c5d3;font-size:13px;line-height:1.6}
 .hk-protection p[role=alert]{color:#ffadb0}

@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import {isMacDesktop} from '../layout/desktopPlatform';
 import {
   ArrowDown,
   ArrowUp,
@@ -114,7 +115,8 @@ export function StudioBar({
       <div className="studio-actions">
         <button
           type="button"
-          title="撤销 (Ctrl+Z)"
+          title={isMacDesktop()?'撤销 (⌘Z)':'撤销 (Ctrl+Z)'}
+          aria-keyshortcuts="Control+z Meta+z"
           aria-label="撤销"
           disabled={saving || !history[0]}
           onClick={undo}
@@ -123,7 +125,8 @@ export function StudioBar({
         </button>
         <button
           type="button"
-          title="重做 (Ctrl+Y)"
+          title={isMacDesktop()?'重做 (⇧⌘Z)':'重做 (Ctrl+Y)'}
+          aria-keyshortcuts="Control+y Meta+Shift+z"
           aria-label="重做"
           disabled={saving || !history[1]}
           onClick={redo}

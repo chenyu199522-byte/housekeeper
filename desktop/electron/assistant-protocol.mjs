@@ -22,7 +22,10 @@ cardHistory 按 cardEligibility.id 准确选同一张信用卡，填 data.cardId
 后台维护以当前版本 capabilities 中的 mutations、queryModules 和 bank 为准。指定模块与准确 ID 后，preview 返回本次操作、受影响记录和正式收支差额（美分）。commit 需要同一次预览的 revision 与 digest。result --user ID --batch-id BATCH 可读取该批次目标与回执。archive 和 restore 需要 data.reason；按 archivedItems、archivedFlowGroups、archivedFlowNodes 或 archivedSettlements 定位归档记录。
 撤回普通助手批次时，先以 {"batchId":"原批次编号","reason":"已确认的撤回原因"} 执行 undo-preview，再使用原文件、预览版本与摘要执行 undo-commit。最近批次可整批撤回。便签、清单、书籍、习惯或日记的一次单条录入，可在其他记录修改后按原批次独立撤回；期间同一记录已有更改会拒绝。银行流水的具体处置使用 bank 的专用预览和纠错，不可用普通交易编辑。
 
-连接本机的 Dot 或 Codex 从 Housekeeper.exe 所在目录执行 .\\assistant\\housekeeper.cmd capabilities --start 读取当前资料、模块和字段。query 按日期、名称等查原始 ID，apply 执行明确授权的批次。离线文件方式也可先读取本资源包，取得现有记录的准确 ID、类别和项目 ID。将待添加或修改的内容输出成一个 UTF-8 JSON 文件，用户在“助手录入”中选择或粘贴，预览后确认。不要直接改数据库、镜像或完整备份。
+连接本机的 Dot 或 Codex 时，先读取当前资料、模块和字段。根据系统选择一条命令，安装位置不同时请使用实际路径。
+Windows 请从 Housekeeper.exe 所在目录执行 .\\assistant\\housekeeper.cmd capabilities --start
+macOS 请先安装 Node.js，然后执行 node "/Applications/Housekeeper.app/Contents/Resources/assistant/scripts/housekeeper.cjs" capabilities --start
+query 按日期、名称等查原始 ID，apply 执行明确授权的批次。离线文件方式也可先读取本资源包，取得现有记录的准确 ID、类别和项目 ID。将待添加或修改的内容输出成一个 UTF-8 JSON 文件，用户在“助手录入”中选择或粘贴，预览后确认。不要直接改数据库、镜像或完整备份。
 顶层仅允许：{"version":1,"batchId":"本次唯一编号","operations":[{"module":"todos","action":"create","id":"本条唯一编号","data":{"text":"已确认内容"}}]}。
 action 可用 create、update，或模块声明的 append、check、classify、linkExpense 等专用操作。update / classify 必须指定准确 id；create 建议指定唯一 id，省略时由软件按批次稳定生成。相同 batchId 重放不会重复录入；同编号不同内容拒绝。一个文件最多 200 条操作。不得附 userId、凭据、设置或未知字段。批次中先创建被引用的账户/类别/项目，再创建引用它们的记录。金额不猜、日期不猜、身份不猜；未知关联留空或向用户确认。
 

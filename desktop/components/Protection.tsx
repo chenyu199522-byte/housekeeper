@@ -1,6 +1,8 @@
 import React,{createContext,useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Check,FolderOpen,LockKeyhole,ShieldCheck,Shield,UnlockKeyhole,X,Minus} from 'lucide-react'
+import {isMacDesktop} from './layout/desktopPlatform'
+import {MacWindowControls} from './layout/MacWindowControls'
 import './protection.css'
 
 const modes=[
@@ -60,9 +62,19 @@ function Curtain({state,retry,failure}:{state:ProtectionState;retry:()=>void;fai
     catch {setError('未解锁。请检查密码，连续出错时请稍等再试。');input.current?.focus()}
     finally{setBusy(false)}
   }
+  const minimize=()=>void api.minimize()
+  const close=()=>state.cold?void api.confirmClose?.('quit'):window.dispatchEvent(new Event('katanos:openExitPrompt'))
+  const closeDisabled=state.migrating&&!state.cold
+  const mac=isMacDesktop()
   return createPortal(<dialog className="hk-curtain" aria-label="管家保护" ref={dialog} onCancel={e=>e.preventDefault()}>
-    <header><span>Housekeeper</span><button aria-label="最小化" onClick={()=>void api.minimize()}><Minus size={18}/></button>
-      <button aria-label="关闭管家" disabled={state.migrating&&!state.cold} onClick={()=>state.cold?void api.confirmClose?.('quit'):window.dispatchEvent(new Event('katanos:openExitPrompt'))}><X size={18}/></button></header>
+    <header>
+      {mac&&<MacWindowControls close={close} minimize={minimize} closeDisabled={closeDisabled}/>}
+      <span>Housekeeper</span>
+      {!mac&&<>
+        <button aria-label="最小化" onClick={minimize}><Minus size={18}/></button>
+        <button aria-label="关闭管家" disabled={closeDisabled} onClick={close}><X size={18}/></button>
+      </>}
+    </header>
     <form onSubmit={submit} className="hk-protection">
       <LockKeyhole size={32} aria-hidden/>
       <h1>{state.damaged?'保护设置无法读取':state.locked?'解锁个人管家':'正在转换资料'}</h1>
@@ -102,7 +114,7 @@ export function ProtectionGate({children}:{children:React.ReactNode}){
 
 export function ProtectionSettings(){
   const state=useProtection()
-  if(!state)return <p>请在 Windows 桌面版中设置保护。</p>
+  if(!state)return <p>请在桌面版中设置保护。</p>
   return <SettingsForm state={state} key={state.revision}/>
 }
 function SettingsForm({state}:{state:ProtectionState;key?:number}){
@@ -161,8 +173,13 @@ function SettingsForm({state}:{state:ProtectionState;key?:number}){
       </fieldset>
     </form>
     <h3>Dot 和 Codex</h3>
-    <p>把文件夹中的 housekeeper.cmd 路径交给本机助手。Codex 用户也可以双击 install-skill.cmd 安装接入说明。无需另外安装 Node。</p>
-    <button type="button" onClick={()=>void api.externalAccessFolder?.().catch(()=>setError('请从完整解压的程序目录打开 assistant 文件夹。'))}><FolderOpen size={16}/>打开接入文件夹</button>
+    {isMacDesktop()?<>
+      <p>请先安装 Node.js，再从下方打开接入文件夹。在终端中切换到这个文件夹，运行以下命令查看可用功能。</p>
+      <code>node scripts/housekeeper.cjs capabilities --start</code>
+      <p>使用 Codex 时，可在同一文件夹运行以下命令安装接入说明。</p>
+      <code>node scripts/install-housekeeper-skill.cjs</code>
+    </>:<p>把文件夹中的 housekeeper.cmd 路径交给本机助手。Codex 用户也可以双击 install-skill.cmd 安装接入说明。无需另外安装 Node。</p>}
+    <button type="button" onClick={()=>void api.externalAccessFolder?.().catch(()=>setError(isMacDesktop()?'请在访达中右键点按应用并选择「显示包内容」，然后打开 Contents/Resources/assistant。':'请从完整解压的程序目录打开 assistant 文件夹。'))}><FolderOpen size={16}/>打开接入文件夹</button>
   </section>
 }
 

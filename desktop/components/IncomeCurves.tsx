@@ -9,6 +9,7 @@ import type {buildAssetFlow} from '../services/assetFlow'
 import {FlowOriginPicture,flowIdentities} from './FlowOriginPicture'
 import {FlowDetailDialog,type FlowLine} from './FlowDetailDialog'
 import {platformRewardHint,rewardHint} from '../services/flowPurchaseReward'
+import {isMacDesktop} from './layout/desktopPlatform'
 import './income-curves.css'
 const symbols={'利息':Coins,'活动奖励':Gift,'返现':Gift,'银行奖励':Landmark,'工资':BriefcaseBusiness,'工作收入':BriefcaseBusiness,'平台收入':Car,'购物':ShoppingBag,'充电':PlugZap,'餐饮':Utensils,'超市':ShoppingCart,'房租':KeyRound,'酒店':Hotel,'机票':Plane,'出行':Car,'退款':Undo2}
 const fmt=s=>s.replaceAll('-','/')
@@ -101,13 +102,14 @@ function OriginButton({card,identity,open,action,toggle,visit}:{
  const pending=useRef<number>()
  const cancel=()=>window.clearTimeout(pending.current)
  useLayoutEffect(()=>cancel,[])
- const hint=[toggle?'单击'+(open?'收起':'展开'):'仅一个分类',visit?'双击查看'+action+'（Ctrl+Enter）':null].filter(Boolean).join('，')
+ const shortcut=isMacDesktop()?'⌘ Return':'Ctrl+Enter'
+ const hint=[toggle?'单击'+(open?'收起':'展开'):'仅一个分类',visit?'双击查看'+action+'（'+shortcut+'）':null].filter(Boolean).join('，')
  const face=<><FlowOriginPicture identity={identity} name={card.name}/>
    <span className="nf-caption"><span>{card.name}</span>{toggle&&(open?<ChevronUp/>:<ChevronDown/>)}</span>
  </> 
  if(!toggle&&!visit)return <span className="nf-origin" title={card.name}>{face}</span>
  return <button type="button" className="nf-origin" title={card.name+' · '+hint} aria-expanded={open}
-   aria-description={hint} aria-keyshortcuts={visit?'Control+Enter':undefined}
+   aria-description={hint} aria-keyshortcuts={visit?'Control+Enter Meta+Enter':undefined}
    onMouseDown={event=>{if(event.detail===2)cancel()}}
    onClick={event=>{
     event.stopPropagation()

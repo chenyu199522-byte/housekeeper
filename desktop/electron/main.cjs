@@ -11,7 +11,15 @@ const path = require('path');
 const fs = require('fs/promises');
 const os = require('os');
 const {readInstallerLanguage, localizeDialogs} = require('./desktop-language.cjs');
-const initialLanguage = readInstallerLanguage(app.isPackaged, process.resourcesPath);
+const isMac = process.platform === 'darwin';
+let initialLanguage = readInstallerLanguage(app.isPackaged, process.resourcesPath);
+let macFullscreen;
+function updateMacMenu() {
+  if (isMac && !restoreClassic) {
+    const {macMenu} = require('./mac-desktop.cjs');
+    Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu(displayLanguage, showWindow)));
+  }
+}
 let displayLanguage = initialLanguage;
 const nativeText = (zh, en) => displayLanguage === 'en' ? en : zh;
 const dialog = localizeDialogs(nativeDialog, () => displayLanguage);
@@ -25,7 +33,7 @@ let isQuitting = false;
 let tray = null;
 let artworkLibrary;
 const applyArtworkTray = value => {
-  if (process.platform !== 'win32') return;
+  if (process.platform !== 'win32' && !isMac) return;
   const image = value ? require('electron').nativeImage.createFromDataURL(value) : undefined;
   identity.setArtwork(image && !image.isEmpty() ? image : undefined);
 };
@@ -47,16 +55,21 @@ let revealMainWindow;
 const windowsIconPath = process.platform !== 'win32' ? undefined : app.isPackaged
   ? path.join(process.resourcesPath, 'housekeeper.ico')
   : path.join(__dirname, '../build-resources/yu/icon.ico');
+const defaultIcon = isMac ? require('electron').nativeImage.createFromPath(app.isPackaged
+  ? path.join(process.resourcesPath, 'housekeeper.png')
+  : path.join(__dirname, '../build-resources/yu/icon.png')) : windowsIconPath;
+const menuBarImage = icon => isMac ? icon.resize({width:18,height:18,quality:'best'}) : icon;
 const identity = require('./app-identity.cjs').createAppIdentity({
   nativeImage: require('electron').nativeImage,
-  defaultIcon: windowsIconPath,
+  defaultIcon,
   onChange({name, icon}) {
+    if (isMac && icon && !icon.isEmpty()) app.dock?.setIcon(icon);
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (name) mainWindow.setTitle(name);
       if (icon && process.platform === 'win32') mainWindow.setIcon(icon);
     }
     if (tray && !tray.isDestroyed()) {
-      if (icon && process.platform === 'win32') tray.setImage(icon);
+      if (icon) tray.setImage(menuBarImage(icon));
       if (name) refreshTray();
     }
   },
@@ -71,6 +84,11 @@ const showWindow = () => {
   if (deferredFullScreen !== undefined) {
     const enabled = deferredFullScreen;
     deferredFullScreen = undefined;
+    if (macFullscreen) {
+      revealMainWindow();
+      macFullscreen.set(enabled);
+      return;
+    }
     if (mainWindow.isFullScreen() !== enabled) mainWindow.setFullScreen(enabled);
   }
   return revealMainWindow();
@@ -93,18 +111,19 @@ ipcMain.handle('katanos:setDisplayLanguage', (_event, language) => {
   if (language !== displayLanguage) {
     displayLanguage = language;
     assistantLauncher?.setDisplayLanguage(language);
+    updateMacMenu();
     refreshTray();
   }
   return true;
 });
 const ensureTray = async () => {
   if (tray && !tray.isDestroyed()) return;
-  const icon = windowsIconPath ? identity.icon : await app.getFileIcon(process.execPath, { size: 'small' });
+  const icon = defaultIcon ? menuBarImage(identity.icon) : await app.getFileIcon(process.execPath, { size: 'small' });
   if (tray && !tray.isDestroyed()) return;
   tray = new Tray(icon);
   refreshTray();
   tray.on('double-click', showWindow);
-  tray.on('click', showWindow);
+  if (!isMac) tray.on('click', showWindow);
 };
 const appStartTimestamp = new Date();
 const SECRET_PREFIX = 'enc$';
@@ -152,12 +171,14 @@ app.whenReady().then(()=>{
   monitor.on('resume',()=>lock.check());
   monitor.on('lock-screen',()=>{if(lock.state().mode==='idle')lock.lock()});
 });
-if (!restoreClassic && process.platform === 'win32') {
+if (!restoreClassic && (process.platform === 'win32' || isMac)) {
   assistantLauncher = require('./assistant-launcher.cjs').installAssistantLauncher({
     ipcMain, getWindow:() => mainWindow, showWindow, refreshTray, dataRoot, initialLanguage, locked:()=>lock.check(),
     desktop:{BrowserWindow, screen, Menu, globalShortcut},
     onClear:() => assistantSpeech?.cancel(),
   });
+}
+if (assistantLauncher && !isMac) {
   const {installSpeech, localSpeechProvider} = require('./speech/index.cjs');
   assistantSpeech = installSpeech({
     ipcMain, getWindow:() => mainWindow, profileMatches:assistantLauncher.profileMatches,
@@ -428,10 +449,12 @@ const createWindow = () => {
     if (identity.name !== 'Housekeeper') event.preventDefault();
   });
   win.webContents.on('before-input-event',(_event,e)=>{if(e.type==='keyDown')lock.touch()});
-  if (assistantLauncher) {
+  if (assistantSpeech) {
     win.on('blur',assistantSpeech.cancel);
     win.on('hide',assistantSpeech.cancel);
     win.on('minimize',assistantSpeech.cancel);
+  }
+  if (assistantLauncher) {
     win.once('closed', assistantLauncher.clear);
     win.webContents.on('did-navigate', assistantLauncher.clear);
     win.webContents.on('render-process-gone', assistantLauncher.clear);
@@ -440,12 +463,18 @@ const createWindow = () => {
   const publishFullscreen = enabled => {
     if (!win.webContents.isDestroyed()) win.webContents.send('katanos:fullScreenChanged', deferredFullScreen ?? enabled);
   };
-  win.on('enter-full-screen', () => publishFullscreen(true));
-  win.on('leave-full-screen', () => publishFullscreen(false));
+  if (isMac) {
+    macFullscreen = require('./mac-desktop.cjs').macFullscreen(win, publishFullscreen);
+  } else {
+    win.on('enter-full-screen', () => publishFullscreen(true));
+    win.on('leave-full-screen', () => publishFullscreen(false));
+  }
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || input.key !== 'F11' || input.alt || input.control || input.meta || input.shift) return;
     event.preventDefault();
-    if (!input.isAutoRepeat) win.setFullScreen(!win.isFullScreen());
+    if (input.isAutoRepeat) return;
+    if (macFullscreen) macFullscreen.set(!macFullscreen.get());
+    else win.setFullScreen(!win.isFullScreen());
   });
   watchWindowStartup({
     win, ipcMain, wantsWindow: () => wantsWindow, createSplash: createStartupSplash,
@@ -607,13 +636,14 @@ ipcMain.handle('katanos:setFullScreen', async (event, enabled) => {
     }
     return next;
   }
-  if (win.isFullScreen() !== next) win.setFullScreen(next);
+  if (macFullscreen) macFullscreen.set(next);
+  else if (win.isFullScreen() !== next) win.setFullScreen(next);
   return next;
 });
 
 ipcMain.handle('katanos:isFullScreen', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  return win ? deferredFullScreen ?? win.isFullScreen() : false;
+  return win ? deferredFullScreen ?? macFullscreen?.get() ?? win.isFullScreen() : false;
 });
 
 ipcMain.handle('katanos:minimize', async (event) => {
@@ -872,6 +902,12 @@ ipcMain.handle('katanos:openLogFolder', async () => {
 });
 
 app.whenReady().then(() => {
+  if (isMac && !restoreClassic) {
+    const language = app.getPreferredSystemLanguages()[0] || app.getLocale();
+    displayLanguage = initialLanguage = /^zh(?:-|$)/i.test(language) ? 'zh' : 'en';
+    assistantLauncher?.setDisplayLanguage(initialLanguage);
+    updateMacMenu();
+  }
   applyContentSecurityPolicy();
   const allowPermission = (contents, permission, origin) => {
     if (!contents || contents !== mainWindow?.webContents || permission !== 'geolocation') return false;
@@ -928,7 +964,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 app.on('before-quit', (event) => {
-  if (!isQuitting && mainWindow && !mainWindow.isDestroyed()) {
+  if (!isQuitting && mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
     event.preventDefault();
     mainWindow.webContents.send('katanos:requestClose', true);
     return;

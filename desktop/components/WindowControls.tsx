@@ -2,6 +2,8 @@
 import React from 'react';
 import { Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { useTranslation } from '../services/useTranslation';
+import { isMacDesktop } from './layout/desktopPlatform';
+import { MacWindowControls } from './layout/MacWindowControls';
 
 interface WindowControlsProps {
   lang: string;
@@ -11,7 +13,7 @@ interface WindowControlsProps {
 }
 
 const WindowControls: React.FC<WindowControlsProps> = ({ lang, className, isFullscreen, onToggle }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(lang);
 
   const handleMinimize = () => {
     if (window.katanos?.minimize) {
@@ -22,6 +24,10 @@ const WindowControls: React.FC<WindowControlsProps> = ({ lang, className, isFull
   const handleClose = () => {
     window.dispatchEvent(new CustomEvent('katanos:openExitPrompt'));
   };
+
+  if (!isFullscreen && isMacDesktop()) {
+    return <MacWindowControls close={handleClose} minimize={handleMinimize} fullscreen={onToggle} />;
+  }
 
   return (
     <div className={`window-no-drag flex items-center gap-2 ${className || ''}`.trim()}>

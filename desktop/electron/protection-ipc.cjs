@@ -29,6 +29,15 @@ async function convertMirrors(dataRoot,names) {
   }
   for(const name of ['meta.json','users.json'])await convert(path.join(appDir,name))
 }
+function assistantAccessPaths({platform,execPath,resourcesPath}) {
+  if (platform==='darwin') {
+    const folder=path.posix.join(resourcesPath,'assistant')
+    return {folder,cli:path.posix.join(folder,'scripts','housekeeper.cjs')}
+  }
+  const paths=platform==='win32'?path.win32:path
+  const folder=paths.join(paths.dirname(execPath),'assistant')
+  return {folder,cli:paths.join(folder,'housekeeper.cmd')}
+}
 function installProtection({ipcMain,getWindow,dataRoot,names,flush,onLock,shell,app}) {
   const lock=createLock(dataRoot,s=>{
     if(s.locked)onLock()
@@ -68,12 +77,12 @@ function installProtection({ipcMain,getWindow,dataRoot,names,flush,onLock,shell,
   send('externalAccessFolder',async()=>{
     authorized()
     if(!app.isPackaged)throw Error('请在完整程序包里打开。')
-    const folder=path.join(path.dirname(process.execPath),'assistant')
-    await fs.access(path.join(folder,'housekeeper.cmd'))
+    const {folder,cli}=assistantAccessPaths(process)
+    await fs.access(cli)
     if(await shell.openPath(folder))throw Error('无法打开外部助手文件夹。')
     return true
   })
   setInterval(()=>lock.check(),1000).unref()
   return {lock,serialize}
 }
-module.exports={installProtection,convertMirrors}
+module.exports={installProtection,convertMirrors,assistantAccessPaths}

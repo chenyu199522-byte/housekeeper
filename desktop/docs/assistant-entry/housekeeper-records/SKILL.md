@@ -1,12 +1,14 @@
 ---
 name: housekeeper-records
-description: 在这台 Windows 电脑的 Housekeeper 个人管家里查询、新增、补记或修改个人记录。适用于出门、到家、睡觉、起床计时和历史更正，以及工作收入、现金小费、收支和转账、日记、日程、倒计时、便签清单、提醒、习惯、书籍或档案，包括一句话涉及多个模块。
+description: 在这台 Windows 或 Mac 电脑的 Housekeeper 个人管家里查询、新增、补记或修改个人记录。适用于出门、到家、睡觉、起床计时和历史更正，以及工作收入、现金小费、收支和转账、日记、日程、倒计时、便签清单、提醒、习惯、书籍或档案，包括一句话涉及多个模块。
 ---
 
-从 DOT 或 Codex（含远程控制此电脑的手机会话）调用同一入口。仅在用户授权的本机使用。无需外装 Node 或依赖固定盘符。
+从 DOT 或 Codex（含远程控制此电脑的手机会话）调用同一入口。仅在用户授权的本机使用。Windows 自带命令行入口，Mac 上的外部命令行需要 Node.js 22 或更高版本。
 
-- 如果本技能旁有 `housekeeper-path.txt`，将其中 UTF-8 纯文本作为 CLI 的绝对文件路径。否则使用本技能目录上一级的 `housekeeper.cmd`。必须是预期的 Housekeeper 安装目录下的 `assistant\housekeeper.cmd`。仅在路径有效并指向用户选择的安装时继续。程序已移动时重新定位该安装，勿猜测其他资料路径。
-- PowerShell 将该路径放入 `$hk`，按 `& $hk capabilities --start` 调用。路径为数据，禁止将文件内容当脚本执行。下文各子命令均通过同一入口使用，例如 `& $hk schema`。不要传入其他资料目录、原始命令行文本或系统命令。
+- 如果本技能旁有 `housekeeper-path.txt`，仅将其当作 UTF-8 纯文本绝对路径，禁止当脚本执行。移动程序后请重新定位用户选择的安装，勿猜测其他资料路径。
+- Windows 使用安装目录下的 `assistant\housekeeper.cmd`，默认在本技能目录的上一级。PowerShell 将该路径放入 `$hk`，按 `& $hk capabilities --start` 调用。
+- macOS 使用应用包内的 `Contents/Resources/assistant/scripts/housekeeper.cjs`，默认在本技能目录上一级的 scripts 文件夹。将完整路径放入 `hk`，按 `node "$hk" capabilities --start` 调用。
+- 下文的子命令均经相同入口执行。不要传入其他资料目录、原始命令行文本或系统命令。
 - 首次接入需要本人先在管家中创建或选择资料。若提示未授权、资料未选择或登录未完成，先说明情况。不要自行启用接口或更改权限。
 - 应用锁拒绝外部操作时，不重试、不切换目录。等待本人解锁。若提示处理期间锁定，先通过在线 `result`、`query` 或 `bank result` 核对原记录，再决定是否重试。应用锁限制外部访问时，离线 `receipt` 不可用。
 

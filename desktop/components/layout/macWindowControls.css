@@ -1,0 +1,33 @@
+/* Keep the entire space between controls draggable and the title centered. */
+.hk-app .hk-window-titlebar[data-mac] {
+  display:grid;
+  grid-template-columns:minmax(72px,1fr) auto minmax(110px,1fr);
+  padding-inline:10px;
+}
+.hk-window-titlebar[data-mac] .hk-compact-actions { justify-self:end; grid-column:3; grid-row:1; }
+.hk-window-titlebar[data-mac] :is(.hk-brand-row,.hk-section-heading) {
+  grid-column:2; grid-row:1; max-inline-size:min(46vw,22rem,max(0px,100vw - 248px));
+}
+.hk-curtain header .hk-mac-controls { margin-inline-end:12px; }
+.hk-mac-controls {
+  display:flex; flex:none; align-items:center; width:max-content; -webkit-app-region:no-drag;
+}
+.hk-mac-controls button {
+  display:grid; place-items:center; position:relative;
+  width:24px; height:26px; border-radius:6px;
+  background:transparent; color:#20150c;
+}
+.hk-curtain header .hk-mac-controls button { padding:0; }
+.hk-mac-controls button::before {
+  content:""; grid-area:1/1; inline-size:13px; block-size:13px;
+  border-radius:50%; background:#ff5f57; box-shadow:inset 0 0 0 1px #0002;
+}
+.hk-mac-controls button:nth-child(2)::before { background:#febc2e; }
+.hk-mac-controls button:nth-child(3)::before { background:#28c840; }
+.hk-mac-controls button:disabled::before { background:#939393; }
+.hk-mac-controls button:focus-visible { outline:2px solid var(--hk-accent-ink,#94d6ff); outline-offset:-1px; }
+.hk-mac-controls svg { grid-area:1/1; position:relative; width:10px; height:10px; stroke-width:3; opacity:0; }
+.hk-mac-controls:is(:hover,:focus-within) button:enabled svg { opacity:1; }
+@media (forced-colors:active),(prefers-contrast:more),(hover:none) {
+  .hk-mac-controls svg { opacity:1; }
+}

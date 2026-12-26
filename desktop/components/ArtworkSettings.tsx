@@ -3,9 +3,10 @@ import {Check,ImagePlus,Layers,Trash2} from 'lucide-react';
 import {cancelArtwork,changeArtwork,previewArtwork,useArtworkLibrary,type PackInfo,type Preview} from '../services/artwork';
 import {financeArtworkSlots} from './financeArtworkSlots';
 import defaultLogo from '../assets/yu/home.svg';
+import {isMacDesktop} from './layout/desktopPlatform';
 import './artwork-settings.css';
 
-const labels:Record<string,string>={'app.logo':'侧栏标志','app.tray':'托盘图标',...financeArtworkSlots};
+const labels:Record<string,string>={'app.logo':'侧栏标志','app.tray':isMacDesktop()?'菜单栏图标':'托盘图标',...financeArtworkSlots};
 function Summary({item}:{item:PackInfo}){
   return <span className="art-summary"><strong>{item.name}</strong><small>v{item.version} · {item.count} 张</small></span>;
 }
@@ -90,7 +91,7 @@ export default function ArtworkSettings(){
             <button type="button" disabled={busy} aria-label={'移除 '+item.name+' '+item.version} onClick={()=>{setRemoving(item.key);setNotice('');setError('')}}><Trash2 size={15}/></button></div>}
         </div>)}
       </div>
-      <p>导入 .hkassets 文件后可预览。启用后立即生效，当前 Windows 用户共用，更新软件时保留。</p>
+      <p>{isMacDesktop()?'导入 .hkassets 文件后可预览。启用后立即生效，当前 Mac 用户共用，更新软件时保留。':'导入 .hkassets 文件后可预览。启用后立即生效，当前 Windows 用户共用，更新软件时保留。'}</p>
     </>}
     {(error||warning)&&<p className="art-error" role="alert">{error||warning}</p>}
     {(notice||busy)&&<p role="status">{busy?'正在处理素材…':notice}</p>}

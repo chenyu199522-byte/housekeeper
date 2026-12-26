@@ -37,6 +37,43 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it.each([
+  ['MacIntel', '⌘ K', 'metaKey'],
+  ['Win32', 'Ctrl K', 'ctrlKey'],
+] as const)('keeps search and window actions accessible on %s', async (platform, shortcut, key) => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+  const minimize = vi.fn();
+  vi.stubGlobal('katanos', {minimize});
+  const user = await db.profile.ensureCurrent();
+  const {container} = mount({...user, borderlessFullscreen:false, language:'zh'});
+  const bar = container.querySelector('.hk-window-titlebar')!;
+  expect(bar.classList.contains('window-drag')).toBe(true);
+  expect([...container.querySelectorAll('kbd.hk-shell-key')].map(k => k.textContent)).toEqual([shortcut, shortcut]);
+  const mac = platform === 'MacIntel';
+  const buttons = bar.querySelectorAll<HTMLButtonElement>(mac ? '.hk-mac-controls button' : '.hk-window-control');
+  expect(buttons.length).toBe(3);
+  expect(mac ? bar.firstElementChild?.classList.contains('hk-mac-controls') : bar.lastElementChild?.classList.contains('window-no-drag')).toBe(true);
+  const close = vi.fn();
+  window.addEventListener('katanos:openExitPrompt', close, {once:true});
+  fireEvent.click(buttons[mac ? 0 : 2]);
+  fireEvent.click(buttons[mac ? 1 : 0]);
+  expect(close).toHaveBeenCalledOnce();
+  expect(minimize).toHaveBeenCalledOnce();
+  const keys = {key:'k', [key]:true};
+  // jsdom has no layout engine, so it omits scrollIntoView.
+  const originalScroll = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  try {
+    fireEvent.keyDown(document, keys);
+  } finally {
+    if (originalScroll) HTMLElement.prototype.scrollIntoView = originalScroll;
+    else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  }
+  const search = await screen.findByLabelText('搜索记录和模块');
+  fireEvent.keyDown(search, keys);
+  expect(screen.queryByLabelText('搜索记录和模块')).toBeNull();
+});
+
 it('upgrades without enrollment and keeps the manual entry directly above preview', async () => {
   data.set('chronos_users', JSON.stringify([{id:'existing',username:'U',language:'zh'}]));
   const profile = await db.profile.ensureCurrent();
