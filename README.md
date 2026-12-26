@@ -1,45 +1,50 @@
 # 个人管家 Housekeeper
 
-[English](README.en.md) · [1.0.2 正式版](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.2) · [桌面版源码](desktop/) · [插件源码](extension/)
+[English](README.en.md) · [1.0.4 正式版](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.4) · [桌面源码](desktop/) · [Luna 源码](luna/) · [插件源码](extension/)
 
-把银行卡、日常收支和信用卡福利放在一起看。打开卡夹查本期要还多少，沿收支流向找到具体消费，再回到那张卡核对积分、返现和还没用完的抵扣。
+**说一遍今天做了什么，让你的 AI 助手分开记好。** Housekeeper 把收支、卡片福利、工作收入、日记和习惯放在一起。你可以直接用 Windows 或 Mac，也可以把无界面的 **Luna** 部署到 AI 助手能操作的 Linux 电脑上，平时用对话记录，需要时回到大屏看明细。
 
-**Windows x64 · macOS（测试版）· 简体中文 / English · 可用模拟数据体验**
+> 今天仓库干了 3 小时，便利店也干了 3 小时。晚上跑了 3 小时 Uber，挣了 70 美元，开了 42 英里。帮我给「工作满 8 小时」打卡，日记写「事情太多，有点累。」
 
-第一次打开，点侧栏的「预览模式」就能试用。下方截图均来自演示资料，点击图片可放大。金额、卡号尾号、活动和日期都是示例。
+设好工作和习惯后，助手可以分别登记两份时薪、Uber 收入和里程，完成一次打卡，并把原话写进日记。预计工资和实际到账分开算。第一次缺少时薪就问时薪，两张卡都有同一张优惠券就问用了哪张。你可以随时调整[个人规则](luna/PREFERENCES.md)。
 
-## 1.0.4 发布候选版 · Windows、Mac 和 Luna
+## 下载 1.0.4
 
-[版本说明](docs/releases/v1.0.4.md) · [Linux 上使用 Luna](luna/) · [从 Dot 接收](luna/MIRROR.md) · [加密备份与恢复](luna/BACKUP.md)
+| 用在哪里 | 下载 | 第一次使用 |
+| --- | --- | --- |
+| Windows x64 | [安装包 EXE](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-Windows-x64.exe) | 打开侧栏「预览模式」，用模拟资料试一遍 |
+| Mac · Apple 芯片 | [arm64 安装包 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-macOS-arm64.dmg) | 苹果菜单 → 关于本机，确认芯片后拖入「应用程序」 |
+| Mac · Intel | [x64 安装包 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-macOS-x64.dmg) | 同上 |
+| Linux x64 · AI 助手 | [Luna ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-Luna-Linux-x64.zip) | 需要 Node.js 24 和命令执行权限，[使用指南](luna/README.md) |
+| Chrome · 可选 | [Card Offers 1.2.7](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Card-Offers-1.2.7.zip) | 解压后[加载扩展程序](extension/README.md) |
 
-电脑单独使用时无需连接。把日常记账交给 Dot，可让有命令执行权限的助手通过 Node.js 24 调用 Luna。安装后默认不同步，新配对也默认手动。想说“同步到电脑”时才发送，让 Dot 保持手动发送，在电脑开启自动接收。两端都需要编辑时可选[双向同步](luna/SYNC.md)。这些功能需要新版和私有共享文件夹。下面的历史版本没有新入口。
+[完整源码](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-source.zip) · [插件独立源码](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Card-Offers-1.2.7-source.zip) · [SHA-256 校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/SHA256SUMS.txt) · [更新说明](docs/releases/v1.0.4.md)
 
-## 跨平台测试版 1.0.3
+桌面版支持简体中文和英文。Windows 安装包未签名。Mac 使用临时签名，尚无 Developer ID 签名和 Apple 公证，系统可能阻止打开。请核对下载来源与校验值，保留系统安全设置。
 
-[下载 Windows 和 Mac 测试版、源码及校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.3) · [查看自动测试](https://github.com/chenyu199522-byte/housekeeper/actions/workflows/desktop.yml)
+## 让 AI 助手帮你部署
 
-在 Mac 上打开苹果菜单 → 关于本机。显示 Apple 芯片时选 **arm64**，显示 Intel 处理器时选 **x64**。将 DMG 里的 Housekeeper 拖入「应用程序」。测试版使用本地临时签名，尚未取得 Developer ID 签名和 Apple 公证，系统可能阻止打开。请保留系统安全设置。
+使用 Dot、Moose 或其他 AI 助手时，可以直接把这段话发给它。
 
-两端共用 `main` 上的桌面源码、版本号、数据库结构与备份格式。换电脑前，先分别备份两台设备。在原电脑导出完整 JSON，在新电脑打开「设置 → 自动备份 → 从文件恢复」。完整恢复会替换目标资料，建议先用空白资料测试。密钥和备份目录需要在新电脑上重新设置。[迁移和测试说明](docs/desktop.md)
+> 请在你有权限操作的 Linux x64 电脑上部署个人管家 Luna。先检查 Node.js 24、命令执行权限和持久私有存储。从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.4 下载 Luna ZIP 和 SHA256SUMS.txt，核对后解压。运行 `node luna.cjs guide`，用独立模拟资料执行 `node guide-acceptance.cjs`。发现旧资料先停下来问我。确认我的资料目录、时区和币种后再初始化，读回给我看。先别开同步、外部备份或主动通知。
 
-## 稳定版下载
+助手可以代办下载、校验、初始化和日常记录。定时提醒需要平台能按时唤醒助手。**Dot 已在 Debian 上用模拟资料实测。Moose 尚未独立验证。** 具体能自动完成哪些步骤取决于平台权限。Luna 不会自行登录银行或发起真实交易。
 
-| 项目 | 直接安装或加载 | 单独下载源码 | 使用与构建 |
-| --- | --- | --- | --- |
-| 个人管家 1.0.2 | [Windows x64 安装包 · EXE](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Housekeeper-1.0.2-Windows-x64.exe) | [桌面软件源码 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Housekeeper-1.0.2-source.zip) | [桌面版说明](desktop/README.md) |
-| Card Offers 1.2.6 | [Chrome 插件 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Card-Offers-1.2.6.zip) | [插件源码及测试 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Card-Offers-1.2.6-source.zip) | [插件说明](extension/README.md) |
+## 什么时候同步，由你决定
 
-桌面版可以独立使用。安装包尚未进行数字签名，下载后可用 PowerShell 的 `Get-FileHash .\Housekeeper-1.0.2-Windows-x64.exe` 对照 [SHA-256 校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/SHA256SUMS.txt)。切换中英文只需点击侧栏的语言按钮。
+- **只在本机使用**。安装后默认关闭同步，无需配对。
+- **我说同步才发送**。在「设置 → 自动备份 → 跨设备同步 → 从 Dot 接收」配对，只开电脑的自动接收。平时数据留在 Luna。你说「同步到电脑」后，助手发送一次所选范围的最新记录。之后新增的内容等下次再发。
+- **每次记完都更新**。再打开助手端自动发送。电脑打开并解锁时会定期检查。如果本地另有改动，先保留并请你核对。需要在多端编辑时可选[每 24 小时双向同步](luna/SYNC.md)。
 
-## 1.0.2 使用许可更新
+[单向接收](luna/MIRROR.md)需要相同的同步账号、配对密钥、资料范围和双方都能读写的私有共享文件夹。可选财务、日记或全部。设备间传输由你选用的同步工具完成，登录同一 AI 账号不会自动建立连接。请勿把运行中的数据库直接放入共享目录。
 
-个人可以用 Claude、Claude Code 或其他 AI 工具阅读、安装、调试和修改代码。个人试用、自用和非商业修改无需另行声明用途或申请许可。分享、署名和商业使用条件见[许可全文](LICENSE)。
+## 升级与备份
 
-## 1.0.1 新增统一备份
+升级前请先备份。Windows 和 Mac 可以互相恢复[桌面完整备份](docs/desktop.md)。完整恢复会覆盖目标资料，请先在空白环境核对。**桌面 JSON 不能直接导入 Luna**，另见 [Luna 加密备份与恢复](luna/BACKUP.md)。
 
-打开 **设置 → 自动备份 → 文件夹备份**，选择本地文件夹、Google Drive 或 OneDrive 的同步文件夹，或可移动盘上的文件夹。可备份全部资料或当前用户的资料，每隔 1–168 小时备份一次，保留 1–100 份。你可以暂停定时备份、立即备份，或从历史记录恢复。
+在「设置 → 自动备份 → 文件夹备份」选择本地目录、网盘同步目录或可移动盘，可选全部资料或当前用户，每 1–168 小时备份一次，保留 1–100 份。写入本地目录后，请在网盘客户端确认是否上传成功。
 
-**升级会保留原有本地定时设置。** 旧版云端自动交付已停用，积压的备份不会自动补传。如有待交付文件，可点「另存最新备份」手动保存最新一份。管家只把文件写入所选文件夹，云同步由你配置并在网盘客户端核实。
+以下截图均来自演示资料，点击图片可放大。
 
 ## 我的卡夹
 

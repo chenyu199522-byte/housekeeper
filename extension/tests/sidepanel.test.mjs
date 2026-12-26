@@ -36,7 +36,7 @@ test('rules are a local, optional-to-open link in the shared panel header',()=>{
 
 test('panel opens in the clicked tab only, no global fallback',async t=>{
   const m=JSON.parse(readFileSync(new URL('../manifest.json',import.meta.url)));
-  assert.equal(m.version,'1.2.6');
+  assert.equal(m.version,'1.2.7');
   assert.equal(m.minimum_chrome_version,'116');
   assert.equal(m.side_panel,undefined);
   assert.equal(m.action.default_popup,undefined);
