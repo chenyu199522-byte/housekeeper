@@ -23,11 +23,11 @@ test('rules are a local, optional-to-open link in the shared panel header',()=>{
   const page=read('rules.html');
   assert.match(page,/使用本插件即表示你接受本守则/);
   assert.match(page,/id="en" lang="en"/);
-  assert.match(page,/Independent users may still choose their tools/);
+  assert.match(page,/without a separate declaration or permission/);
   assert.doesNotMatch(page,/<(?:script|form|iframe|img)\b|https?:\/\//i);
   assert.match(page,/href="LICENSE"/);
   for (const terms of [page, read('LICENSE')]) {
-    assert.match(terms, /可使用任意 AI 工具/);
+    assert.match(terms, /可使用任意 AI 工具，无需另行声明用途或申请许可/);
     assert.match(terms, /may use any AI tool/);
   }
   assert.match(page,/href="rules\.css"/);
@@ -36,7 +36,7 @@ test('rules are a local, optional-to-open link in the shared panel header',()=>{
 
 test('panel opens in the clicked tab only, no global fallback',async t=>{
   const m=JSON.parse(readFileSync(new URL('../manifest.json',import.meta.url)));
-  assert.equal(m.version,'1.2.5');
+  assert.equal(m.version,'1.2.6');
   assert.equal(m.minimum_chrome_version,'116');
   assert.equal(m.side_panel,undefined);
   assert.equal(m.action.default_popup,undefined);

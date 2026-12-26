@@ -1,6 +1,6 @@
 # Housekeeper for Windows
 
-[简体中文](README.md) · [1.0.1 Stable](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.1) · [Desktop source](desktop/) · [Extension source](extension/)
+[简体中文](README.md) · [1.0.2 Stable](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.2) · [Desktop source](desktop/) · [Extension source](extension/)
 
 See what you owe, follow a purchase back to the card you used, and check which credits you can still use this month. Housekeeper combines a personal ledger with a card wallet, a rewards tracker and tools for organizing everyday work.
 
@@ -11,10 +11,14 @@ Use the language switch in the sidebar. Open **Demo mode** to explore a sample p
 
 | Product | Install | Source code | Documentation |
 | --- | --- | --- | --- |
-| Housekeeper 1.0.1 | [Windows x64 installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-Windows-x64.exe) | [Desktop ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-source.zip) | [Build instructions](desktop/README.md) |
-| Card Offers 1.2.5 | [Chrome extension ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5.zip) | [Extension ZIP with tests](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5-source.zip) | [Extension guide in Chinese](extension/README.md) |
+| Housekeeper 1.0.2 | [Windows x64 installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Housekeeper-1.0.2-Windows-x64.exe) | [Desktop ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Housekeeper-1.0.2-source.zip) | [Build instructions](desktop/README.md) |
+| Card Offers 1.2.6 | [Chrome extension ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Card-Offers-1.2.6.zip) | [Extension ZIP with tests](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Card-Offers-1.2.6-source.zip) | [Extension guide in Chinese](extension/README.md) |
 
-The extension is optional. The Windows installer is unsigned. To verify your download, run `Get-FileHash .\Housekeeper-1.0.1-Windows-x64.exe` in PowerShell and compare the result with the [SHA-256 checksums](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/SHA256SUMS.txt).
+The extension is optional. The Windows installer is unsigned. To verify your download, run `Get-FileHash .\Housekeeper-1.0.2-Windows-x64.exe` in PowerShell and compare the result with the [SHA-256 checksums](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/SHA256SUMS.txt).
+
+## License update in 1.0.2
+
+You may use Claude, Claude Code or any other AI tool to read, install, debug and modify the code. Personal trials, personal use and noncommercial modifications require no separate declaration or permission. See the [license](LICENSE) for sharing, attribution and commercial use terms.
 
 ## Unified backups in 1.0.1
 

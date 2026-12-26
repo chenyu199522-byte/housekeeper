@@ -4,7 +4,7 @@
 
 ## 软件来源
 
-- YU 原创部分适用[使用守则与许可](../LICENSE)，标识为 `LicenseRef-YU-NonCommercial-1.0`。保留署名和全部适用的许可文件。第三方权利及许可独立保留。
+- YU 原创部分适用[使用守则与许可](../LICENSE)，标识为 `LicenseRef-YU-NonCommercial-1.1`。保留署名和全部适用的许可文件。第三方权利及许可独立保留。
 
 - 以 [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) 为上游基线，署名 Kevin Ricchiuto（Katania91）。保留 [AUTHORS](../AUTHORS)、[NOTICE](../NOTICE) 和 [LICENSE-KatanOS](../LICENSE-KatanOS) 原文。版本修改范围见 [HOUSEKEEPER-CHANGES.txt](../HOUSEKEEPER-CHANGES.txt)。
 - 上游 KatanOS 的 [Apache 2.0 第 2、4、6 条](https://www.apache.org/licenses/LICENSE-2.0)允许修改、商用和再分发。分发时提供完整许可，保留适用的版权、专利、商标和归属声明以及上游 NOTICE 内容，在修改过的上游文件中显著标注改动。独立版本不能冒充上游官方版本。[商业使用说明](https://www.apache.org/foundation/license-faq.html)。

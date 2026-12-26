@@ -1,6 +1,6 @@
 # 个人管家 Housekeeper
 
-[English](README.en.md) · [1.0.1 正式版](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.1) · [桌面版源码](desktop/) · [插件源码](extension/)
+[English](README.en.md) · [1.0.2 正式版](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.2) · [桌面版源码](desktop/) · [插件源码](extension/)
 
 把银行卡、日常收支和信用卡福利放在一起看。打开卡夹查本期要还多少，沿收支流向找到具体消费，再回到那张卡核对积分、返现和还没用完的抵扣。
 
@@ -11,10 +11,14 @@
 
 | 项目 | 直接安装或加载 | 单独下载源码 | 使用与构建 |
 | --- | --- | --- | --- |
-| 个人管家 1.0.1 | [Windows x64 安装包 · EXE](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-Windows-x64.exe) | [桌面软件源码 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/Housekeeper-1.0.1-source.zip) | [桌面版说明](desktop/README.md) |
-| Card Offers 1.2.5 | [Chrome 插件 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5.zip) | [插件源码及测试 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.0/Card-Offers-1.2.5-source.zip) | [插件说明](extension/README.md) |
+| 个人管家 1.0.2 | [Windows x64 安装包 · EXE](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Housekeeper-1.0.2-Windows-x64.exe) | [桌面软件源码 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Housekeeper-1.0.2-source.zip) | [桌面版说明](desktop/README.md) |
+| Card Offers 1.2.6 | [Chrome 插件 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Card-Offers-1.2.6.zip) | [插件源码及测试 · ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/Card-Offers-1.2.6-source.zip) | [插件说明](extension/README.md) |
 
-桌面版可以独立使用。安装包尚未进行数字签名，下载后可用 PowerShell 的 `Get-FileHash .\Housekeeper-1.0.1-Windows-x64.exe` 对照 [SHA-256 校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.1/SHA256SUMS.txt)。切换中英文只需点击侧栏的语言按钮。
+桌面版可以独立使用。安装包尚未进行数字签名，下载后可用 PowerShell 的 `Get-FileHash .\Housekeeper-1.0.2-Windows-x64.exe` 对照 [SHA-256 校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.2/SHA256SUMS.txt)。切换中英文只需点击侧栏的语言按钮。
+
+## 1.0.2 使用许可更新
+
+个人可以用 Claude、Claude Code 或其他 AI 工具阅读、安装、调试和修改代码。个人试用、自用和非商业修改无需另行声明用途或申请许可。分享、署名和商业使用条件见[许可全文](LICENSE)。
 
 ## 1.0.1 新增统一备份
 

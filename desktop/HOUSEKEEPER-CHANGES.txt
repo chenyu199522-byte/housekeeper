@@ -1,5 +1,11 @@
 Housekeeper · Independent adaptation by YU
 
+1.0.2 Stable · YU
+YU Noncommercial Use Rules and License 1.1 applies the same terms to all AI tools.
+Individuals may use any AI tool for personal trials, personal use or noncommercial
+modifications without a separate declaration or permission. Requirements for
+commercial use, attribution and disclosure of modifications remain in effect.
+
 1.0.1 Stable · YU
 Unified folder backups for all profiles or the current user. Choose a local,
 Google Drive, OneDrive or removable drive folder and keep 1–100 copies at

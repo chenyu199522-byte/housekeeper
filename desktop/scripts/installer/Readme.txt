@@ -1,4 +1,4 @@
-Housekeeper 1.0.1 Stable · Windows x64 · English / 简体中文
+Housekeeper 1.0.2 Stable · Windows x64 · English / 简体中文
 
 Getting started
 Open Housekeeper from the Start menu. For a new profile the installer sets the
@@ -39,7 +39,7 @@ and benefits. Check issuer terms and eligibility. Enter personalized offers sepa
 Adding a card does not link a bank. Public builds use built-in artwork. You can
 import your own artwork under Settings. Keep the included notices and licenses.
 
-个人管家 1.0.1 正式版 · Windows x64
+个人管家 1.0.2 正式版 · Windows x64
 
 从开始菜单打开 Housekeeper。新建资料默认使用安装时选择的语言，已有资料沿用原设置。
 点击侧栏设置上方的「中文 / English」随时切换。窗口较窄时先打开侧栏。

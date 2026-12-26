@@ -28,6 +28,12 @@ it('shows both contributors with the AI role identified and keeps the upstream c
     expect(container.querySelectorAll('pre').length).toBe(1);
     const text=container.querySelector('pre')?.textContent;
     expect(text).toContain(term);
+    if (term.startsWith('LicenseRef-')) {
+      expect(text).toContain('可使用任意 AI 工具');
+      expect(text).toContain('may use any AI tool');
+      expect(text).toContain('不得删除或隐瞒原有署名');
+      expect(text).toContain('Without YU’s separate written permission');
+    }
     if (term==='Bank Bonus Tracker') expect(text).toContain('Copyright (c) Microsoft Corporation.');
     if (term==='END OF TERMS AND CONDITIONS') expect(text).not.toContain('LicenseRef-YU-NonCommercial');
     fireEvent.click(btn);

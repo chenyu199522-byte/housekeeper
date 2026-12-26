@@ -87,7 +87,7 @@ function packages() {
   return list.sort().join('\n')
 }
 
-const editionLicense = 'LicenseRef-YU-NonCommercial-1.0'
+const editionLicense = 'LicenseRef-YU-NonCommercial-1.1'
 const attributionFiles = [
   ['LICENSE', 'LICENSE'],
   ['LICENSE-KatanOS', 'LICENSE-KatanOS'],
