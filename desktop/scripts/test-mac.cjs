@@ -121,6 +121,7 @@ async function exercise(bundle, temp, restoreDir) {
       }
       console.log('PASS navigation',routes.length);
       await page.locator('.hk-sidebar-footer .hk-shell-control').first().click();
+      await require('./test-personalization.cjs')(page);
       await page.locator('.hk-settings-rail nav button').filter({hasText:/关于与赞助|About/i}).first().click();
       await page.locator('.hk-about-docs button').first().click();
       const normalize = text => text.replaceAll('\r','').trim();

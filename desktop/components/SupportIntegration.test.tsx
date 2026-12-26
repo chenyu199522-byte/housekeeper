@@ -87,7 +87,9 @@ it('upgrades without enrollment and keeps the manual entry directly above previe
   fireEvent.click(screen.getByText('继续使用'));
   fireEvent.click(screen.getAllByText('设置')[0]);
   fireEvent.click(screen.getAllByText('个性化')[0]);
-  fireEvent.change(await screen.findByLabelText(/^显示名称/), {target:{value:'我的小屋'}});
+  // Wait for the whole lazy personalization tab, including its real identity form.
+  const name = await screen.findByLabelText(/^显示名称/, {}, {timeout:10_000});
+  fireEvent.change(name, {target:{value:'我的小屋'}});
   fireEvent.click(screen.getByText('应用更改'));
   expect(document.getElementById('hk-sidebar-brand')?.textContent).toBe('我的小屋');
   expect(setAppIdentity).toHaveBeenLastCalledWith({name:'我的小屋',icon:''});

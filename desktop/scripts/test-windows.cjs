@@ -192,6 +192,7 @@ async function smoke({launch,close,dir,data,env,cli,work}) {
     await page.waitForTimeout(250);
   }
   await page.locator('.hk-sidebar-footer .hk-shell-control').first().evaluate(el=>el.click());
+  await require('./test-personalization.cjs')(page);
   await page.locator('.hk-settings-rail nav button').filter({hasText:/关于与赞助|About/i}).first().evaluate(el=>el.click());
   await page.locator('.hk-about-docs button').first().evaluate(el=>el.click());
   const normalize=s=>s.replaceAll('\r','').trim();
