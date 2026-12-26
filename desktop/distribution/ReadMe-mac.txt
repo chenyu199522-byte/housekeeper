@@ -1,4 +1,4 @@
-Housekeeper · macOS test build / macOS 测试版
+Housekeeper 1.0.4 · macOS / 苹果电脑版
 
 Drag Housekeeper to Applications, eject the disk image and open Housekeeper
 from Applications. This build has a local ad hoc signature only. Apple has
@@ -16,7 +16,7 @@ License and credits are in Settings → About & Support and Contents/Resources.
 Commercial use of YU's contributions requires written permission.
 
 把 Housekeeper 拖入 Applications（应用程序），推出磁盘映像后，从应用程序打开。
-这个测试版只有本地临时签名，未经过 Apple 开发者身份验证和公证。macOS 可能会
+本版本只有本地临时签名，未经过 Apple 开发者身份验证和公证。macOS 可能会
 阻止打开。请先确认来源、核对校验值。请勿关闭系统安全保护。建议先用模拟数据体验。
 
 同步默认关闭。「设置 → 自动备份 → 跨设备同步」可选「从 Dot 接收」。

@@ -33,9 +33,9 @@ Use backups for migration. The running profile directories include system-specif
 | 语音输入 / Voice | Windows speech helper | macOS Dictation in the text field |
 | 助手 / Assistant | `assistant/scripts/housekeeper.cjs` | `Housekeeper.app/Contents/Resources/assistant/scripts/housekeeper.cjs` |
 
-外部助手命令行需要 Node.js。普通桌面应用自带运行环境。Mac 测试版尚未通过 Apple 公证。请勿关闭系统安全保护。
+外部助手命令行需要 Node.js。普通桌面应用自带运行环境。Mac 版尚未通过 Apple 公证。请勿关闭系统安全保护。
 
-Only the external assistant CLI needs a separate Node.js installation. The Mac preview is ad hoc signed, without Apple notarization. Keep system security enabled.
+Only the external assistant CLI needs a separate Node.js installation. The Mac build is ad hoc signed, without Apple notarization. Keep system security enabled.
 
 ## 自动验证 / Automated checks
 

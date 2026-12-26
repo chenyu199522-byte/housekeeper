@@ -1,6 +1,6 @@
 Housekeeper · Independent adaptation by YU
 
-1.0.4 Windows, macOS and Luna release candidate - YU
+1.0.4 Windows, macOS and Luna - YU
 The Linux CLI and both desktop builds share version and ledger services.
 Adds opt-in one-way delivery from Dot, review before replacing local edits,
 scoped sync, multiple jobs, payroll, bank file reconciliation, card rewards,

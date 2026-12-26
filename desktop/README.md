@@ -1,4 +1,4 @@
-# 个人管家 Housekeeper 1.0.4 · 发布候选版
+# 个人管家 Housekeeper 1.0.4 · 正式版
 
 由 YU 独立维护，基于 Kevin Ricchiuto（Katania91）的 [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) 修改。与原项目及所列金融机构无隶属或背书关系。
 
@@ -10,7 +10,7 @@ YU 原创部分按[使用守则与许可](LICENSE)提供源码，限非商业用
 
 YU’s original contributions are available under the [noncommercial use rules and license](LICENSE). See Settings → About & support → Usage rules & license. Upstream and third-party licenses remain in effect.
 
-## Housekeeper 1.0.4 · Release candidate
+## Housekeeper 1.0.4 · Stable release
 
 Housekeeper is a bilingual Windows and macOS app for managing cards, income, spending, work and daily plans. The first public version starts at 1.0.0. Older 2.x entries in the change log describe private development builds. Switch between English and Simplified Chinese from the sidebar. Open Preview for an isolated sample profile. Personalization changes the local name and icon. The optional Ko-fi reminder appears once after two hours of foreground use on new profiles.
 
@@ -24,9 +24,9 @@ Upgrading preserves your local schedule. The old cloud delivery service is disab
 
 ## macOS · Apple 芯片和 Intel
 
-Apple 芯片用 arm64，Intel 用 x64。打开 DMG，拖入 Applications，再推出映像。首版只有本地临时签名，尚无 Developer ID 签名和 Apple 公证，系统可能阻止运行。请勿关闭系统安全保护。先用预览数据测试，见[安装说明](distribution/ReadMe-mac.txt)。
+Apple 芯片用 arm64，Intel 用 x64。打开 DMG，拖入 Applications，再推出映像。当前版本只有本地临时签名，尚无 Developer ID 签名和 Apple 公证，系统可能阻止运行。请勿关闭系统安全保护。先用预览数据测试，见[安装说明](distribution/ReadMe-mac.txt)。
 
-Both systems use the same desktop sources, version, database and backup format. Build on a native Mac with Node.js 22 or 24 and Xcode command line tools. From this folder run `npm ci`, `npm run typecheck`, `npm test`, `npm run build:mac` and `npm run test:mac`. The disk image and its checksum are in `release-mac/`. The test build is ad hoc signed and has not been notarized.
+Both systems use the same desktop sources, version, database and backup format. Build on a native Mac with Node.js 22 or 24 and Xcode command line tools. From this folder run `npm ci`, `npm run typecheck`, `npm test`, `npm run build:mac` and `npm run test:mac`. The disk image and its checksum are in `release-mac/`. The Mac build is ad hoc signed and has not been notarized.
 
 迁移前请单独备份目标电脑上的资料。在原电脑导出完整 JSON，在另一端「设置 → 自动备份」从文件恢复。完整恢复会替换目标资料。不要直接复制运行中的数据库文件夹。设备上的密钥和备份目录需要重新配置。不要公开分享个人备份。
 
