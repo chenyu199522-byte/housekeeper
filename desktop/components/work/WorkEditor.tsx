@@ -4,6 +4,7 @@ import { Modal } from '../ub/UI'
 import { Input, payCents } from './WorkSetup'
 import {
   cashFor,
+  isBusinessIncomeJob,
   minor,
   money,
   reviseWork,
@@ -44,7 +45,9 @@ export function newEntry(job: WorkJob, date: string, kind?: string): WorkEntry {
       values = { client: c.client || '', stage: '报价', mode: c.mode, rate: c.rate || '' }
       break
     case 'business':
-      values = { kind: kind || '买入', product: c.product || '', store: c.store || '', quantity: '1' }
+      values = isBusinessIncomeJob(job)
+        ? { businessGross: '', businessCost: '', paid: '待收款' }
+        : { kind: kind || '买入', product: c.product || '', store: c.store || '', quantity: '1' }
       break
     case 'custom':
       values = { fields: c.fields, formula: c.formula, paid: '已到账' }
@@ -80,7 +83,9 @@ export default function WorkEditor({
   const exists = state.entries.some((r) => r.id === draft.id)
   const links = state.links.filter((l) => l.entryId === draft.id || l.allocations?.some((p) => p.entryId === draft.id))
   const review = rows.find((r) => r.id === draft.id)?.linkReview
-  const selling = k === 'business' && v.kind === '卖出'
+  const businessIncome = isBusinessIncomeJob(job)
+  const inventory = k === 'business' && !businessIncome
+  const selling = inventory && v.kind === '卖出'
   const titleLabel = k === 'studio' ? '项目名称' : k === 'sales' ? '名称' : '记录名称'
   const lots = rows.filter(
     (r) =>
@@ -101,7 +106,10 @@ export default function WorkEditor({
       fields.product = lot?.values.product || ''
       fields.store = lot?.values.store || ''
     }
-    change({ values: fields })
+    if (k === 'hourly' && (key === 'extraMinutes' || key === 'extra')) fields.overtimeBasis = 'explicit'
+    if (k === 'hourly' && key === 'netMinutes') fields.hoursBasis = 'net'
+    const autoTitle = key === 'netMinutes' && draft.title === '净工时 ' + v.netMinutes + ' 分钟'
+    change({ values: fields, ...(autoTitle && { title: '净工时 ' + value + ' 分钟' }) })
   }
   const text = (key: string, label: string, unit?: string, type = 'text', items?: string[], placeholder = '') => (
     <Input
@@ -123,8 +131,8 @@ export default function WorkEditor({
     if (!draft.date) throw Error('请选择日期')
     if (selling && !chosen)
       throw Error(lots.length ? '请选择采购批次' : '当日没有可售库存，请核对日期或先登记买入')
-    if (k !== 'business' && !draft.title.trim()) throw Error('请填写' + titleLabel)
-    if (k === 'business') entry = { ...entry, title: [v.store, v.product, v.kind].filter(Boolean).join(' · ') }
+    if (!inventory && !draft.title.trim()) throw Error('请填写' + titleLabel)
+    if (inventory) entry = { ...entry, title: [v.store, v.product, v.kind].filter(Boolean).join(' · ') }
     if (k === 'studio' && v.mode === '按小时') {
       const cents = Math.round((minor(v.rate, '时薪') * minor(v.hours, '工时')) / 100)
       entry = { ...entry, values: { ...v, price: (cents / 100).toFixed(2) } }
@@ -167,7 +175,7 @@ export default function WorkEditor({
         <fieldset disabled={busy || !!job.archived}>
           <div className="wi-fields">
             <Input label="日期" type="date" value={draft.date} onChange={(date) => change({ date })} required />
-            {k !== 'business' && (
+            {!inventory && (
               <Input
                 label={titleLabel}
                 value={draft.title}
@@ -185,14 +193,18 @@ export default function WorkEditor({
             )}
             {k === 'hourly' && (
               <>
-                {text('start', '上班时间', undefined, 'time')}
-                {text('end', '下班时间', undefined, 'time')}
-                {text('break', '休息时长', '分钟')}
-                {text('extra', '其中加班', '小时')}
+                {v.netMinutes !== undefined ? text('netMinutes', '净工时', '分钟') : (
+                  <>
+                    {text('start', '上班时间', undefined, 'time')}
+                    {text('end', '下班时间', undefined, 'time')}
+                    {text('break', '休息时长', '分钟')}
+                  </>
+                )}
+                {v.extraMinutes !== undefined ? text('extraMinutes', '其中加班', '分钟') : text('extra', '其中加班', '小时')}
                 {amount('rate', '时薪')}
                 {text('factor', '加班倍率', '倍')}
                 {amount('tips', '额外小费')}
-                <p>下班时间早于上班时间时按次日计算，计入上班日。</p>
+                {v.netMinutes === undefined && <p>下班时间早于上班时间时按次日计算，计入上班日。</p>}
               </>
             )}
             {k === 'studio' && (
@@ -213,7 +225,13 @@ export default function WorkEditor({
                 {text('deadline', '约定日期', undefined, 'date')}
               </>
             )}
-            {k === 'business' && (
+            {businessIncome && (
+              <>
+                {amount('businessGross', '经营收入')}
+                {amount('businessCost', '成本')}
+              </>
+            )}
+            {inventory && (
               <>
                 {selling ? (
                   <label className="wi-field">
@@ -271,7 +289,7 @@ export default function WorkEditor({
                 <p>计算公式　{v.formula || job.config.formula}</p>
               </>
             )}
-            {!['business', 'studio'].includes(k) &&
+            {!inventory && k !== 'studio' &&
               !(k === 'sales' && v.kind === '订单' && v.stage !== '已回款') &&
               options('paid', '收款状态', ['待收款', '已到账'])}
             {text('note', '备注')}
@@ -280,7 +298,7 @@ export default function WorkEditor({
             <div className="wi-result" data-loss={row.net < 0 || undefined}>
               <div>
                 <span>
-                  {k === 'business' && !selling
+                  {inventory && !selling
                     ? '库存成本'
                     : k === 'salary'
                       ? '实发工资'
@@ -289,7 +307,7 @@ export default function WorkEditor({
                         : '本笔净收入'}
                 </span>
                 <strong>
-                  ${money(k === 'business' && !selling ? cashFor(job, row).expense : Math.round(row.net * 100))}
+                  {row.costPending ? '待核实' : '$' + money(inventory && !selling ? cashFor(job, row).expense : Math.round(row.net * 100))}
                 </strong>
               </div>
               <div>

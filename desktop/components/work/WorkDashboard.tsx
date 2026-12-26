@@ -32,7 +32,7 @@ import {
   monthText,
   shortDate,
   sum,
-  templates,
+  workTemplate,
 } from './WorkWidgets'
 import WorkHighlights from './WorkHighlights'
 import type { WorkLayoutView } from '../../services/pageAppearance'
@@ -49,7 +49,7 @@ function Trend({ board }: { board: Board }) {
   const series = Array.from({ length: 6 }, (_, index) => {
     const key = localDateKey(new Date(year, month - 6 + index, 1)).slice(0, 7)
     const items = board.rows.filter((r) => r.date.startsWith(key))
-    return { key, value: items.length ? sum(items, 'net') : null }
+    return { key, value: items.length && !items.some(r => r.costPending) ? sum(items, 'net') : null }
   })
   const values = series.flatMap((x) => (x.value === null ? [] : [x.value]))
   if (!values.length) return <Empty>最近 6 个月还没有工作记录</Empty>
@@ -119,6 +119,7 @@ function Overview({ board }: { board: Board }) {
       return {
         job,
         count: records.length,
+        costPending: records.some(r => r.costPending),
         gross: sum(records, 'gross'),
         cost: sum(records, 'cost'),
         net: sum(records, 'net'),
@@ -128,7 +129,8 @@ function Overview({ board }: { board: Board }) {
   const net = sum(current, 'net'),
     paid = sum(current, 'received'),
     due = sum(current, 'due')
-  const showShare = net > 0 && grouped.every((g) => g.net >= 0)
+  const costPending = current.some(r => r.costPending)
+  const showShare = !costPending && net > 0 && grouped.every((g) => g.net >= 0)
   const owe = current.filter((r) => r.due > 0)
   const pendingPlatform = sum(
     owe.filter((r) => r.jobId === platformId),
@@ -148,8 +150,8 @@ function Overview({ board }: { board: Board }) {
     <>
       <div className="wd-pair">
         <Panel title="本月工作净收入" tools={<small>{monthText(board.month)}</small>} variant="wd-hero">
-          <Headline amount={net}>
-            <small>已扣工作成本 {money(sum(current, 'cost'))}</small>
+          <Headline amount={costPending ? null : net}>
+            <small>{costPending ? '经营成本待核实' : <>已扣工作成本 {money(sum(current, 'cost'))}</>}</small>
           </Headline>
           <div className="wd-subtitle">
             近 6 个月 <small>按记录日期统计</small>
@@ -226,7 +228,7 @@ function Overview({ board }: { board: Board }) {
               </tr>
             </thead>
             <tbody>
-              {grouped.map(({ job, count, gross, cost, net: amount }) => {
+              {grouped.map(({ job, count, gross, cost, costPending, net: amount }) => {
                 const share = showShare ? (amount / net) * 100 : 0
                 return (
                   <tr key={job.id} data-job={job.kind}>
@@ -244,9 +246,9 @@ function Overview({ board }: { board: Board }) {
                       </button>
                     </td>
                     <td data-label="本期收入">{money(gross)}</td>
-                    <td data-label="工作成本">{money(cost)}</td>
+                    <td data-label="工作成本">{costPending ? "待核实" : money(cost)}</td>
                     <td data-label="净收入">
-                      <b className={amount < 0 ? 'wd-negative' : ''}>{money(amount)}</b>
+                      <b className={amount < 0 ? 'wd-negative' : ''}>{costPending ? '待核实' : money(amount)}</b>
                     </td>
                     <td data-label="净收入占比">
                       {showShare ? (
@@ -329,7 +331,7 @@ function Calendar({ board, initial }: { board: Board; initial?: string }) {
           {days.map((date, i) => {
             const records = current.filter((r) => r.date === date)
             const total = sum(records, 'net')
-            const value = records.length ? money(total) : ''
+            const value = records.some(r => r.costPending) ? '待核实' : records.length ? money(total) : ''
             return (
               <button
                 type="button"
@@ -364,7 +366,7 @@ function Calendar({ board, initial }: { board: Board; initial?: string }) {
       <Panel title={shortDate(day)} icon={CalendarCheck} tools={<AddRecord board={board} date={day} />}>
         {items.length ? (
           <>
-            <Headline amount={sum(items, 'net')}>
+            <Headline amount={items.some(r => r.costPending) ? null : sum(items, 'net')}>
               <small>{items.length} 条记录</small>
             </Headline>
             <RowList
@@ -372,7 +374,7 @@ function Calendar({ board, initial }: { board: Board; initial?: string }) {
               items={items.slice(0, visible)}
               display={(r) => [
                 [board.jobs.find((j) => j.id === r.jobId)?.name, r.status].filter(Boolean).join(' · '),
-                <b>{money(r.net)}</b>,
+                <b>{r.costPending ? '待核实' : money(r.net)}</b>,
               ]}
             />
             {items.length > visible && (
@@ -503,8 +505,8 @@ function History({ board, start }: { board: Board; start: Filter }) {
             ),
           ],
           ['收入', (r) => money(r.gross)],
-          ['成本', (r) => money(r.cost)],
-          ['净收入', (r) => <b>{money(r.net)}</b>],
+          ['成本', (r) => r.costPending ? '待核实' : money(r.cost)],
+          ['净收入', (r) => <b>{r.costPending ? '待核实' : money(r.net)}</b>],
           ['已收款', (r) => money(r.received)],
           [
             job ? '待收款' : '待收或待确认',
@@ -572,7 +574,7 @@ function Workspace(props: DashboardProps) {
         <div className="wd-switch" role="group" aria-label="工作视图">
           <button type="button" data-view="main" aria-pressed={view === 'main'} onClick={() => navigate('main')}>
             <LayoutDashboard aria-hidden="true" size={15} />
-            {job ? templates[job.kind].title : '收入总览'}
+            {job ? workTemplate(job).title : '收入总览'}
           </button>
           <button
             type="button"

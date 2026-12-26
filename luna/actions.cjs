@@ -8,7 +8,7 @@ const actions = {
   task: '任务 便签 todo', 'task-set': '任务状态', reminder: '提醒',
   event: '日程 schedule', reschedule: '改期', habit: '习惯', checkin: '打卡 更正打卡',
   journal: '日记 diary', 'journal-append': '补记', book: '图书', archive: '档案',
-  transfer: '转账 还款', payroll: '工作模式 薪资模式', shift: '班次', 'payroll-link': '关联工资',
+  transfer: '转账 还款', payroll: '工作模式 薪资模式', shift: '班次', business: '经营 个体经营', 'payroll-link': '关联工资',
   statement: '本期账单', 'payment-day': '每月还款日',
   account: '账户', category: '分类', expense: '支出 消费', income: '收入', json: '动作',
 };
@@ -157,14 +157,72 @@ function money(text, allowZero = false) {
   return cents;
 }
 
+function sourceBatchId(source) {
+  if (!source || source.length > 256 || /[\x00-\x1f\x7f]/.test(source)) throw Error('来源 ID 无效 / invalid --source');
+  return 'luna-' + createHash('sha256').update(source).digest('hex');
+}
+
+function shiftHours(text, option) {
+  const minutes = Number(text) * 60;
+  if (!/^\d+(?:\.\d+)?$/.test(text) || minutes >= 1440 || Math.abs(minutes - Math.round(minutes)) > 1e-8)
+    throw Error(option + ' 请使用可换算成整分钟的小时数 / use hours yielding whole minutes');
+  return Math.round(minutes);
+}
+
+function shiftTerms(take, template, correction = false) {
+  const data = {};
+  const start = take('start'), end = take('end'), pause = take('break'), factor = take('factor');
+  const scheduled = !template && take('scheduled');
+  const regular = !template && take('hours'), net = !template && take('net-hours');
+  if (regular || net) {
+    if (regular && net || scheduled || start || end || pause)
+      throw Error('请只选正常工时、总净工时、起止时刻或模板其中一种 / specify one shift format');
+    if (regular) data.regularHours = shiftHours(regular, '--hours') / 60;
+    else data.netHours = shiftHours(net, '--net-hours') / 60;
+  } else if (scheduled) {
+    if (scheduled !== 'true' || start || end || pause)
+      throw Error('按模板报工只用 --scheduled，时间有变请提供实际起止和休息 / use a template or actual times');
+    data.useSchedule = true;
+  } else if (start || end || (!correction && (!template || pause))) {
+    if (!start || !end) throw Error('请提供上下班时间 / specify --start and --end');
+    Object.assign(data, { start, end });
+  }
+  if (pause !== undefined) {
+    if (!/^(?:0|[1-9]\d{0,3})$/.test(pause)) throw Error('休息时间须为分钟数 / invalid break in minutes');
+    data.breakMinutes = Number(pause);
+  }
+  const result = template && start ? { schedule: data } : data;
+  if (factor !== undefined) {
+    if (!/^\d+(?:\.\d+)?$/.test(factor) || !Number.isFinite(Number(factor)))
+      throw Error('请提供加班倍率 / invalid --factor');
+    result.overtimeMultiplier = Number(factor);
+  }
+  if (template) {
+    const normal = take('normal-hours');
+    if (normal !== undefined) result.normalMinutes = shiftHours(normal, '--normal-hours');
+  } else {
+    const overtime = take('overtime');
+    if (overtime !== undefined) result.overtimeHours = shiftHours(overtime, '--overtime') / 60;
+  }
+  return result;
+}
+
+function actionArgs(argv, action) {
+  const args = argv.slice(1);
+  if (action === 'shift' || action === 'payroll') {
+    const i = args.indexOf(action === 'shift' ? '--scheduled' : '--reset-terms');
+    if (i >= 0 && (i + 1 === args.length || args[i + 1].startsWith('--'))) args.splice(i + 1, 0, 'true');
+  }
+  return args;
+}
+
 function buildAction(argv, context = {}) {
   const action = choice(argv[0] || '', actions, 'action');
-  const { take, done } = argumentsOf(argv.slice(1));
+  const { take, done } = argumentsOf(actionArgs(argv, action));
   const need = name => take(name, true);
   const source = need('source').trim();
-  if (source.length > 256 || /[\x00-\x1f\x7f]/.test(source)) throw Error('来源 ID 无效 / invalid --source');
   // One opaque ID per original instruction, not per attempt or per content hash.
-  const batchId = 'luna-' + createHash('sha256').update(source).digest('hex');
+  const batchId = sourceBatchId(source);
   const day = () => resolveDay(need('date'), context);
   const create = (module, data) => ({ module, action: 'create', data });
   const change = (module, data, action = 'update') => ({ module, action, id: need('id'), data });
@@ -230,25 +288,54 @@ function buildAction(argv, context = {}) {
       case 'statement':
         return change('accounts', { dueDate: day(), remainingDueCents: money(need('remaining'), true) });
       case 'payroll': {
-        const kind = choice(need('mode'), { salary: '固定工资 月薪', hourly: '时薪', driver: '司机' }, '--mode');
+        const kind = choice(need('mode'), { salary: '固定工资 月薪', hourly: '时薪', driver: '司机', business: '经营 个体经营' }, '--mode');
         const data = { kind, effectiveDate: resolveDay(need('effective'), context), ...optional('name') };
-        if (kind !== 'driver') data.cycle = choice(need('cycle'), {
-          weekly: '每周', biweekly: '每两周', semimonthly: '每月两次', monthly: '每月',
-        }, '--cycle');
+        const replaces = take('replace');
+        if (replaces) data.replaces = replaces;
+        if (kind !== 'driver') {
+          const cycle = take('cycle', kind === 'salary');
+          if (cycle) data.cycle = choice(cycle, {
+            weekly: '每周', biweekly: '每两周', semimonthly: '每月两次', monthly: '每月',
+          }, '--cycle');
+        }
         if (kind === 'salary') {
           data.salaryCents = money(need('salary'));
           data.basis = choice(need('basis'), { monthly: '月薪', annual: '年薪' }, '--basis');
-        } else if (kind === 'hourly') data.rateCents = money(need('rate'));
+        } else if (kind === 'hourly') {
+          data.rateCents = money(need('rate'));
+          const reset = take('reset-terms');
+          if (reset) {
+            if (reset !== 'true' || !replaces) throw Error('仅在替换时薪岗位时使用 --reset-terms 和 --replace');
+            data.resetTerms = true;
+          }
+          Object.assign(data, shiftTerms(take, true));
+        }
         return create('payroll', data);
       }
       case 'shift': {
-        const data = { date: day(), start: need('start'), end: need('end') };
-        const pause = take('break');
-        if (pause !== undefined) {
-          if (!/^(?:0|[1-9]\d{0,3})$/.test(pause)) throw Error('休息时间须为分钟数 / invalid break in minutes');
-          data.breakMinutes = Number(pause);
+        const shiftId = take('shift-id'), revision = take('revision');
+        const data = { date: day(), ...shiftTerms(take, false, !!shiftId) };
+        if (shiftId || revision) {
+          if (!shiftId || !/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision)))
+            throw Error('更正班次请提供 --shift-id 和 --revision / specify both shift ID and revision');
+          data.shiftId = shiftId;
+          data.expectedRevision = Number(revision);
         }
         return change('payroll', data, 'shift');
+      }
+      case 'business': {
+        const data = { date: day(), ...optional('note') };
+        const entryId = take('entry-id'), revision = take('revision');
+        if (entryId !== undefined || revision !== undefined) {
+          if (!entryId || !/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision)))
+            throw Error('更正经营记录请提供原 --entry-id 和 --revision');
+          Object.assign(data, { entryId, expectedRevision: Number(revision) });
+        }
+        const gross = take('gross', !entryId);
+        if (gross !== undefined) data.grossCents = money(gross, true);
+        const cost = take('cost');
+        if (cost !== undefined) data.costCents = money(cost, true);
+        return change('payroll', data, 'business');
       }
       case 'payroll-link': return change('payroll', {
         date: day(), transactionId: need('transaction'), expectedAmountCents: money(need('amount')),
@@ -287,14 +374,50 @@ function buildAction(argv, context = {}) {
   return { version: 1, batchId, operations: Array.isArray(result) ? result : [result] };
 }
 
+// A replay must keep its original version and workday even when another
+// hourly job has been added since, or the caller's local date has changed.
+async function resolveShift(rt, args, get, remove, context) {
+  const job = get('job'), id = get('id'), when = get('date');
+  if (job && id) throw Error('请指定 --job 或 --id 其中之一 / specify only one job selector');
+  if (get('shift-id') && (!when || !id))
+    throw Error('更正请指定原工作版本和开班日 / corrections require --id and --date');
+  if (when && id) return;
+  const batchId = sourceBatchId(get('source')?.trim());
+  let prior;
+  try {
+    const target = (await rt.send('result', { batchId })).batch?.targets?.[0];
+    if (target?.module === 'payroll' && target.id)
+      [prior] = await rt.query('payrollShifts', { id: target.id });
+  } catch (error) {
+    if (!error.message.includes('该资料没有此批次')) throw error;
+  }
+  const date = when ? resolveDay(when, context) : prior?.date ?? resolveDay('today', context);
+  if (!when) args.push('--date', date);
+  if (id) return;
+  const name = s => s?.trim().normalize('NFKC').toLowerCase();
+  const matches = (await rt.query('payroll', { date })).filter(row =>
+    row.kind === 'hourly' && row.active && (!job || name(row.name) === name(job)) &&
+    (!prior || row.id === prior.versionId));
+  if (matches.length !== 1) {
+    const question = matches.length ? '这次是哪份时薪工作？' : '当天没有匹配的时薪工作，请核对工作名称或生效日期。';
+    const error = new Error(question);
+    const choices = matches.map(({ id, name, effectiveDate }) => ({ id, name, effectiveDate }));
+    error.clarification = { needsClarification: true, question, choices, date, batchId, applied: 0 };
+    throw error;
+  }
+  if (job) remove('job');
+  args.push('--id', matches[0].id);
+}
+
 // Resolve a date or unique title only within the caller's locked profile.
 async function resolveAction(rt, argv, context) {
   const action=choice(argv[0] || '', actions, 'action');
-  const args=argv.slice(1);
+  const args=actionArgs(argv, action);
   argumentsOf(args); // reject duplicate/missing options before any lookup
   const has=key=>args.includes('--'+key);
   const get=key=>has(key)?args[args.indexOf('--'+key)+1]:undefined;
   const remove=key=>args.splice(args.indexOf('--'+key),2);
+  if(action==='shift')await resolveShift(rt,args,get,remove,context);
   if(['journal','checkin','expense','income','transfer'].includes(action)&&!has('date'))
     args.push('--date','today');
   await require('./preferences.cjs').applyDefaults(rt,action,get,args);

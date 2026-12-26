@@ -5,6 +5,7 @@ import Art from './Art'
 import WorkScene from './WorkScene'
 import {
   artFor,
+  isBusinessIncomeJob,
   jobLabels,
   driverJob,
   money,
@@ -211,6 +212,7 @@ function setupExample(job: WorkJob): [string, string, string][] {
         ['交付后', '核对尾款', '按项目金额扣除已收款'],
       ]
     case 'business':
+      if (isBusinessIncomeJob(job)) return [['经营收支', c.cycle, '经营收入扣除成本后计入净收入']]
       return [
         ['买入', '增加库存', '按平台和商品建立采购批次'],
         ['卖出', '确认利润', '销售额扣除已售成本和手续费'],
@@ -299,7 +301,7 @@ export function WorkSetup({
           <Art type={artFor[k]} size={80} />
           <div>
             <h1>设置{jobLabels[k]}</h1>
-            <p>{copy[k][1]}</p>
+            <p>{isBusinessIncomeJob(job) ? '经营收支' : copy[k][1]}</p>
           </div>
         </div>
       </header>
@@ -373,7 +375,8 @@ export function WorkSetup({
             <>
               {field('rate', '基本时薪', '美元 / 小时')}
               {field('factor', '加班倍率', '倍')}
-              {field('cycle', '结算周期', undefined, ['每周', '每两周', '每月'])}
+              {c.groupingOnly === '1' ? <p>按月汇总，结算周期未设置</p> :
+                field('cycle', '结算周期', undefined, ['每周', '每两周', '每月两次', '每月'])}
             </>
           )}
           {k === 'studio' && (
@@ -383,7 +386,7 @@ export function WorkSetup({
               {c.mode === '按小时' && field('rate', '参考时薪', '美元 / 小时')}
             </>
           )}
-          {k === 'business' && (
+          {k === 'business' && !isBusinessIncomeJob(job) && (
             <>
               {field('store', '常用采购平台')}
               {field('product', '常用商品')}

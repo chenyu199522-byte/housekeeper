@@ -82,12 +82,13 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       readback:'walletCards by id, result.targets[].offerImport for counts. No bank action or enrollment.'
     }});
     if(external)Object.assign(contracts,{payroll:{
-      version:1,owner:'profile',writes:'preview+commit',undo:'undo-preview+undo-commit',
-      create:'Omit id. Start a version by effectiveDate. salary requires cycle, salaryCents and basis (annual|monthly), hourly requires cycle and rateCents. Use workIncome for driver reports.',
+      version:2,owner:'profile',writes:'preview+commit',undo:'undo-preview+undo-commit',
+      create:'Omit id. Start a separate named job by effectiveDate. Only set replaces to a specific version id for an explicit job change. salary requires cycle, salaryCents and basis (annual|monthly). hourly requires rateCents, with optional cycle, normalMinutes, overtimeMultiplier and schedule {start,end,breakMinutes}. When changing hourly pay, omitted terms carry over unless resetTerms:true. Unspecified hourly/business cycle groups by month only. Use workIncome for driver reports.',
       cycles:['weekly','biweekly','semimonthly','monthly'],
-      shift:'Set id to the payroll version id. Local time HH:mm. Read back via payrollShifts.',
+      shift:'Use the active hourly job id on the shift start date. Provide HH:mm start/end, confirmed useSchedule:true, regularHours excluding overtime, or netHours including overtime. overtimeHours and overtimeMultiplier are per shift. For correction supply shiftId + expectedRevision from payrollShifts.',
+      business:'Use the business version id, date and grossCents. Optional costCents and note. Unknown cost leaves net unknown. Patch the original entry with entryId and expectedRevision from businessEntries.',
       link:'Set id to the payroll version id, date inside its pay period and transactionId to an existing income. Verify expectedAmountCents first. No income is created.',
-      readback:['payroll','payrollShifts','payrollPeriods']
+      readback:['payroll','payrollShifts','payrollPeriods','businessEntries','workDaySummary']
     }});
     for (const id of availableExtensions(user)) {
       const {version,fields} = extension(id)!;

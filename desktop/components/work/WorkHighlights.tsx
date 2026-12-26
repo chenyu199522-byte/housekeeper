@@ -2,7 +2,7 @@ import React from 'react'
 import { calendarDate } from '../../services/localDate'
 import { useTranslation } from '../../services/useTranslation'
 import { weekLabels } from '../../services/langlib/navigation'
-import type { WorkJob, WorkRow } from '../../services/workIncome'
+import { isBusinessIncomeJob, type WorkJob, type WorkRow } from '../../services/workIncome'
 import {
   Board,
   Empty,
@@ -179,6 +179,9 @@ function Salary({ board }: { board: Page }) {
   )
 }
 
+const overtimeMinutes = (r: WorkRow) => r.values.extraMinutes !== undefined
+  ? value(r, 'extraMinutes') : Math.round(value(r, 'extra') * 60)
+
 function Hourly({ board }: { board: Page }) {
   const weekdays = weekLabels(useTranslation().lang, true, true)
   const { current, job } = board
@@ -186,7 +189,7 @@ function Hourly({ board }: { board: Page }) {
     extra = sum(current, (r) => value(r, 'extraPay')),
     tips = sum(current, (r) => value(r, 'tips'))
   const allMinutes = countMinutes(current)
-  const extraMinutes = current.reduce((m, r) => m + Math.round(value(r, 'extra') * 60), 0)
+  const extraMinutes = current.reduce((m, r) => m + overtimeMinutes(r), 0)
   const days = Array.from({ length: 7 }, (_, i) =>
     countMinutes(current.filter((r) => (calendarDate(r.date).getDay() + 6) % 7 === i)),
   )
@@ -243,13 +246,13 @@ function Hourly({ board }: { board: Page }) {
             empty="本月尚未登记班次"
             cols={[
               ['日期', (r) => shortDate(r.date)],
-              ['班次时段', (r) => r.values.start + ' – ' + r.values.end],
+              ['班次时段', (r) => r.values.netMinutes !== undefined ? '—' : r.values.start + ' – ' + r.values.end],
               [
                 '计薪工时',
                 (r) => (
                   <>
                     {duration(r.minutes)}
-                    {value(r, 'extra') > 0 && <small className="wd-gold">含加班 {r.values.extra} 小时</small>}
+                    {overtimeMinutes(r) > 0 && <small className="wd-gold">含加班 {duration(overtimeMinutes(r))}</small>}
                   </>
                 ),
               ],
@@ -274,7 +277,7 @@ function Hourly({ board }: { board: Page }) {
             </div>
             <div>
               <dt>结算周期</dt>
-              <dd>{job.config.cycle || '未设置'}</dd>
+              <dd>{job.config.groupingOnly === '1' ? '未设置' : job.config.cycle || '未设置'}</dd>
             </div>
             <div>
               <dt>当月休息时间</dt>
@@ -518,6 +521,34 @@ function Sales({ board }: { board: Page }) {
   )
 }
 
+function BusinessIncome({ board }: { board: Page }) {
+  const { current } = board
+  const costPending = current.some(r => r.costPending)
+  return (
+    <>
+      <Panel title="本月净收入" scene="business" variant="wd-hero" tools={<Settings board={board}>工作资料</Settings>}>
+        <Headline amount={costPending ? null : sum(current, 'net')} />
+        <Stats data={[
+          ['经营收入', money(sum(current, 'gross')), 'green'],
+          ['成本', costPending ? '待核实' : money(sum(current, 'cost')), 'gold'],
+          ['待收款', money(sum(current, 'due'))],
+        ]} />
+        <Settlements board={board} />
+      </Panel>
+      <Panel title="工作记录" tools={<More board={board} />}>
+        <RecordTable board={board} items={current.slice(0, 6)} cols={[
+          ['日期', r => shortDate(r.date)],
+          ['记录', r => r.title],
+          ['经营收入', r => money(r.gross)],
+          ['成本', r => r.costPending ? '待核实' : money(r.cost)],
+          ['净收入', r => <b>{r.costPending ? '待核实' : money(r.net)}</b>],
+          ['收款状态', r => r.status],
+        ]} />
+      </Panel>
+    </>
+  )
+}
+
 function Custom({ board }: { board: Page }) {
   const { job, current } = board
   const latest = current[0]
@@ -609,7 +640,7 @@ export default function WorkHighlights({ board }: { board: Page }) {
     case 'studio':
       return <Studio board={board} />
     case 'business':
-      return <WorkStock board={board} />
+      return isBusinessIncomeJob(board.job) ? <BusinessIncome board={board} /> : <WorkStock board={board} />
     case 'sales':
       return <Sales board={board} />
     case 'custom':

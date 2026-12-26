@@ -2,7 +2,7 @@ import { type WorkPlatform, isWorkPlatform } from "./ub-ledger/types";
 import type {FinanceAssetAccount, FinanceRecurring, Transaction, User} from '../types';
 import {storageGetRaw} from './storage';
 import {closeState} from './dailyCloseState';
-import {validDate, emptyUBState} from './ub-ledger/state';
+import {validDate, emptyUBState, type UBState} from './ub-ledger/state';
 import {normalizeFinanceCatalog} from './financeCategories';
 import {getCalendarCategoriesForUser} from './calendarCategories';
 import {countdownCategoryNames} from './assistantCatalogs';
@@ -27,6 +27,7 @@ import {bankSpendingPreview} from './financeBankSpending';
 import {getActualTotalIncome,platformIncomeOf} from './ub-ledger/income';
 import {workExpenseView} from './assistantWorkExpenses';
 import {payrollRows} from './assistantPayroll';
+import {driverReceipts,workDaySummary} from './workDaySummary';
 import {settlementView} from './assistantSettlements';
 import {dailySettlementStatus} from './ub-ledger/operations';
 import {operatingCostRows,isOperatingCostTable} from './assistantOperatingCosts';
@@ -44,9 +45,11 @@ import {studioLimits} from './pageAppearance'
 import {financeViewModules,financeViewRows} from './assistantFinanceViews'
 const modules:Record<string,Descriptor> = {
   ...financeViewModules,
-  payroll:{source:'@payroll',fields:'jobId name kind effectiveDate endDate active cycle basis salaryCents rateCents',day:'effectiveDate'},
-  payrollPeriods:{source:'@payroll',fields:'versionId jobId name kind date periodStart periodEnd cycle grossCents receivedCents minutes shiftCount transactionIds needsReview',day:'date'},
-  payrollShifts:{source:'@payroll',fields:'versionId jobId date start end breakMinutes minutes grossCents periodStart periodEnd',day:'date'},
+  payroll:{source:'@payroll',fields:'jobId trackId name kind effectiveDate endDate active cycle groupingOnly basis salaryCents rateCents normalMinutes overtimeMultiplier schedule',day:'effectiveDate'},
+  payrollPeriods:{source:'@payroll',fields:'versionId jobId name kind date periodStart periodEnd cycle groupingOnly grossCents regularCents overtimeCents businessCostCents businessNetCents receivedCents minutes shiftCount transactionIds needsReview',day:'date'},
+  payrollShifts:{source:'@payroll',fields:'versionId jobId name revision date start end breakMinutes minutes regularMinutes overtimeMinutes overtimeHours overtimeMultiplier regularCents overtimeCents grossCents periodStart periodEnd',day:'date'},
+  businessEntries:{source:'@payroll',fields:'versionId jobId name revision date note grossCents costCents netCents periodStart periodEnd',day:'date'},
+  workDaySummary:{source:'@payroll',fields:'date hourlyGrossCents hourlyMinutes platformRecordedCents platformMinutes timeReview businessGrossCents businessNetCents businessKnownNetCents combinedCents linkedPayReceivedCents cashTipsCents platformOutstandingCents hourlyJobs platforms businessJobs salaryJobs payReceipts needsReview',day:'date'},
   appearance:{source:'@appearance',fields:'page name density controls base narrow'},
   workExpenses:{source:'ub:workExpenses',fields:'date vehicleId platform energyUsd washUsd tollUsd energyType energyPaymentAccountId linkedCosts',day:'date'},
   todos:{source:'todos',fields:'text color isCompleted createdAt',day:'createdAt'},
@@ -108,7 +111,7 @@ const modules:Record<string,Descriptor> = {
 
 function supportedFilters(module:string) {
   const d = modules[module], fields = d.fields.split(' ');
-  return ['id','query','limit','offset',...(d.day ? (['flowActivity','walletCards','cardEligibility','taxAnnual','payrollPeriods'].includes(module) ? ['date'] : ['date','from','to']) : []),
+  return ['id','query','limit','offset',...(d.day ? (['flowActivity','walletCards','cardEligibility','taxAnnual','payrollPeriods','workDaySummary'].includes(module) ? ['date'] : ['date','from','to']) : []),
     ...(module==='walletCards' ? ['archived','merchant','amountCents','channel'] : []),...(module==='rewardAccounts'||module==='rewardRules' ? ['offerId'] : []),
     ...(d.accounts ? ['accountId'] : []),...(fields.includes('platform') ? ['platform'] : []),...(fields.includes('vehicleId') ? ['vehicleId'] : [])];
 }
@@ -120,6 +123,11 @@ export function assistantQueryCapabilities(external=false) {
     ...(key==='cardEligibility'?{dateScope:'asOf',estimateOnly:true}:{}),
     ...(key==='payroll'?{dateScope:'effectiveOnDay',rangeScope:'effectiveDate'}:{}),
     ...(key==='payrollPeriods'?{dateScope:'containingPeriod',amount:'grossCents is expected pay. receivedCents links existing income and must not be added to ledger totals.'}:{}),
+    ...(key==='workDaySummary'?{dateScope:'singleDay',readOnly:true,currency:'USD',
+      amount:'combinedCents = hourly gross estimate + driver reports including cash tips + known business net. Excludes salary contracts and business entries missing costs. Never add tips, settlements or deposits again.',
+      minutes:'hourlyMinutes and platformMinutes sum recorded durations separately. Platforms or jobs may overlap. Do not claim a unique elapsed total.',
+      timeReview:'overlapMinutes measures the intersection of local clock windows only. Break placement is unknown. Duration-only shifts and platform minutes cannot prove concurrency. Keep each job’s earnings.',
+      receipts:'linkedPayReceivedCents uses existing income by posting date. paidOnDateCents uses recorded settlements. outstandingCents uses current allocations to this work day, null if unknown.'}:{}),
     ...(key==='pointAccounts'?{balance:'points includes includedEstimate; never add them together'}:{}),
     ...(key==='walletCards'?{walletProducts:walletProducts.map(({key,name,type})=>({key,name,type})),offerComparison:{
       required:['merchant'],optional:['amountCents','channel'],channels:['store','online'],currency:'USD',
@@ -175,6 +183,11 @@ type OfferRefs=Map<string,(string|undefined)[]>;
 function selectedRows(user:User, q:Request, anchor:string,refs?:OfferRefs):Row[] {
   const {source}=modules[q.module], [kind,field]=source.split(':');
   const own = (key:string) => collection(key).filter(r=>r.userId===user.id);
+  if(q.module==='workDaySummary'){
+    const ledgers=own('ub_ledger');
+    if(ledgers.length>1) throw Error('此资料的工作日报账本重复，请先核对。');
+    return [workDaySummary(user,anchor,own('transactions') as Transaction[],ledgers[0] as UBState|undefined)];
+  }
   if(source==='@payroll')return payrollRows(user,own('transactions') as Transaction[],q.module,q.date);
   if(source==='@financeView') return financeViewRows(user,q.module,own,anchor);
   if (kind==='profile') return user[field] || [];
@@ -201,12 +214,12 @@ function selectedRows(user:User, q:Request, anchor:string,refs?:OfferRefs):Row[]
       return [...(usage?.sessions||[]).map(r=>present(r,'session')),...(usage?.rests||[]).map(r=>present(r,'rest'))];
     }
     if (field==='daily') {
-      const paid=new Map<number,number>();
-      for(const payout of state.settlements||[]) for(const a of payout.allocations) paid.set(a.dailyId,(paid.get(a.dailyId)||0)+a.amount);
+      const receipts=state.mode==='unified'?driverReceipts(user,state as UBState,own('transactions') as Transaction[]):undefined;
       return (state.daily||[]).map(r=>{
-        const platformIncome=platformIncomeOf(r),status=dailySettlementStatus(platformIncome,paid.get(r.id)||0);
+        const platformIncome=platformIncomeOf(r),status=dailySettlementStatus(platformIncome,(receipts?.allocated.get(r.id)||0)/100);
         return {...r,platform:r.platform||'uber',totalIncome:getActualTotalIncome(r),platformIncome,
-          ...(state.mode==='unified'?{settlementStatus:status.status,settledUsd:status.paid,remainingSettlementUsd:status.remaining,excessSettlementUsd:status.excess}:{})};
+          ...(receipts?.review.has(r.id)?{settlementStatus:'待核对',settledUsd:null,remainingSettlementUsd:null,excessSettlementUsd:null}:
+            receipts?{settlementStatus:status.status,settledUsd:status.paid,remainingSettlementUsd:status.remaining,excessSettlementUsd:status.excess}:{})};
       });
     }
     return state[field] || [];
@@ -307,6 +320,14 @@ function selectedRows(user:User, q:Request, anchor:string,refs?:OfferRefs):Row[]
 const offerFields='title merchant category state start end channel rateBps rewardCents minCents capCents remainingCents remainingUses reviewReason';
 const nestedFields:Record<string,string>={base:Object.keys(studioLimits).join(' '),narrow:Object.keys(studioLimits).join(' '),benefits:'id title kind sub detail value period limitCents amountCents used origin date uncertain optional sources',sources:'key amountCents',officialSources:'title url',
   offers:offerFields,offerMatches:offerFields+' cardOfferId eligible savingsCents reason',
+  schedule:'start end breakMinutes',
+  hourlyJobs:'jobId name shiftCount minutes grossCents',
+  timeReview:'status basis overlaps durationOnlyShiftIds platformMinutes breakPlacementUnknown',
+  overlaps:'firstShiftId secondShiftId firstJobId secondJobId firstJob secondJob firstDate secondDate overlapStart overlapEnd overlapMinutes breakPlacementUnknown',
+  businessJobs:'jobId name entryId grossCents costCents netCents',
+  salaryJobs:'jobId name salaryCents basis monthlyCents',
+  platforms:'platform minutes recordedCents cashTipsCents allocatedCents outstandingCents paidOnDateCents',
+  payReceipts:'transactionId jobId name kind amountCents',
   arrivalPlan:'id at status reason',
   ally300:'firstDeadline anchorMonth firstMetOn thisMonthCents brokenIndex deadline unverifiedCount otherConditionsPending periods',
   periods:'start end deposits spending creditSpending metOn payoutBy',qualifyingTransactions:'id date note',

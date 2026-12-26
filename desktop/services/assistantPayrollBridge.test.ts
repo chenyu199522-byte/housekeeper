@@ -35,7 +35,7 @@ const create=async()=>{
 
 it('exposes payroll to the external bridge only and keeps the driver ledger separate',async()=>{
   const caps=await call('capabilities')
-  expect(Object.keys(caps.mutations.payroll)).toEqual(['create','shift','link'])
+  expect(Object.keys(caps.mutations.payroll)).toEqual(['create','shift','business','link'])
   expect(caps.queryModules.payrollPeriods.filters).toContain('date')
   expect(caps.queryModules.payrollShifts.fields).toContain('breakMinutes')
   expect(caps.mutations.workIncome.create).toBeDefined()
@@ -64,7 +64,7 @@ it('retains earlier pay periods across a salary to driver switch and does not fo
   const salary={kind:'salary',effectiveDate:'2024-02-01',basis:'annual',cycle:'monthly',salaryCents:6000000}
   const p=await preview('create',salary)
   await commit(p)
-  const driver=await preview('create',{kind:'driver',effectiveDate:'2024-03-01'})
+  const driver=await preview('create',{kind:'driver',effectiveDate:'2024-03-01',replaces:p.operations[0].id})
   await commit(driver)
   expect(await query('payroll',{date})).toMatchObject([{kind:'salary',endDate:'2024-02-29'}])
   expect(await query('payrollPeriods',{date})).toMatchObject([{grossCents:500000,receivedCents:0}])
@@ -72,7 +72,7 @@ it('retains earlier pay periods across a salary to driver switch and does not fo
   expect(await query('payrollPeriods',{date:'2024-03-02'})).toHaveLength(0)
   expect(await query('transactions')).toHaveLength(0)
   await expect(preview('shift',shift,p.operations[0].id)).rejects.toThrow()
-  await expect(preview('create',{...salary,effectiveDate:'2024-03-01'})).rejects.toThrow()
+  await expect(preview('create',{...salary,effectiveDate:'2024-03-01',replaces:driver.operations[0].id})).rejects.toThrow()
 })
 
 it('stops a stale shift, accepts its new preview once, and undoes the shift alone',async()=>{

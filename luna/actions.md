@@ -37,12 +37,18 @@ node luna.cjs action task --user "$profile" --source dot-msg-301 --text '取干�
 | 账户 `account` | `--name "..." --type debit --date YYYY-MM-DD --balance 1000.00`。信用卡用 `credit`，`--balance` 为期初可用额度，`--limit` 为总额度。未知期初请明确写 `--balance unknown` |
 | 分类 `category` | `--name "..."`，先查 categories，避免同类重复创建 |
 | 消费 `expense` / 收入 `income` | `--date today --amount 18.20 --category ID --description "..." --account ID`。支出可改用 `--card ID`，两者互斥。金额使用账本币种的主单位，最多两位小数 |
-| [工作模式](PAYROLL.md) `payroll` | `--mode salary --effective 2026-01-01 --salary 4000 --basis monthly --cycle monthly` 或 `--mode hourly --effective 2026-02-01 --rate 25 --cycle biweekly` |
-| 班次 `shift` | `--id 工作版本ID --date 2026-02-03 --start 09:00 --end 14:30 --break 30` |
+| [并行工作](PAYROLL.md) `payroll` | `--name 仓库 --mode hourly --effective 2026-02-01 --rate 23 [--normal-hours 8 --factor 1.5] [--start 08:00 --end 16:30 --break 30] [--cycle biweekly]`。仅明确结束原岗位版本时加 `--replace 旧版本ID` |
+| 固定薪资、经营、司机 `payroll` | `--mode salary --effective 2026-01-01 --salary 4000 --basis monthly --cycle monthly` 或 `--mode business --name 礼品卡 --effective 2026-01-01`。司机日报仍走 `workIncome` |
+| 班次 `shift` | `[--job 仓库] [--date 今天] --hours 8 --overtime 3 --factor 1.5` 表示普通 8 小时另加班 3 小时。含加班的总净工时用 `--net-hours 11`。多份时薪明确指定名称或 `--id 工作版本ID` |
+| 按时间报工 `shift` | `--start 09:00 --end 14:30 --break 30`，或本人确认照常上班后用 `--scheduled` 取对应模板。跨夜用开班日期 |
+| 更正班次 `shift` | 从 `payrollShifts` 读回后用 `--id 工作版本ID --date 开班日 --shift-id 班次ID --revision 修订号 --overtime 2`。更正使用新来源号 |
+| 经营明细 `business` | `--id 工作版本ID --date 2026-02-03 --gross 120 [--cost 100] [--note 备注]`。未提供成本时净额待核对 |
 | 关联工资 `payroll-link` | `--id 工作版本ID --date 周期内日期 --transaction 收入流水ID --amount 125` |
 | 每月还款提醒 `payment-day` | `--id 信用账户ID --day 27`，不能据此推断发卡行实际账单日 |
 | 手填本期账单 `statement` | `--id 信用账户ID --date 2026-02-28 --remaining 123.45`，只登记已核对的截止日与剩余应还金额。已还清填 0。见[自动扫描与回执](ALERTS.md) |
 | 动作 `json` | `--operations '[{"module":"books","action":"append","id":"实际ID","data":{"notes":"补充"}}]'`，1 到 200 条，仍须通过共享协议的校验 |
+
+**工作核对。** 按日期查 `payroll` 获取有效岗位，`payrollShifts`、`businessEntries`、`workIncome` 分别保留各项明细。查 `workDaySummary` 读当日预计时薪、已记录平台收入及已知经营净额，固定薪资和实际到账单列。查 `payrollPeriods` 核对周期。缺时薪发薪周期照常登记，`groupingOnly` 表示仅按月归集。详见[工作记录](PAYROLL.md)。
 
 **常用省略写法。** `journal`、`checkin`、`expense`、`income`、`transfer` 未填日期时按本机资料的今天处理。跨午夜重试请提供原日期。补记 `journal-append --date today --content "…"` 只追加到当天唯一一篇日记。`checkin --title "散步"` 查唯一同名习惯，默认完成。单次改期可用 `reschedule --title "例会" --on 原日期 --date 新日期 --start 10:00 --end 11:00`。午饭、早餐等明确的餐饮描述可不填分类，仍需账户或卡片。转账和信用卡还款用 `transfer --from 付款账户ID --to 收款账户ID --amount 27.40`，只在本地记账。
 

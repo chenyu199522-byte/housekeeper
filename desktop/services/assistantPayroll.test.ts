@@ -39,14 +39,14 @@ describe('payroll history and estimates', () => {
   it('uses actual leap-month days and clips the old version on the exact switch date', () => {
     const a = setup()
     a.create('salary', { ...salary, basis: 'monthly', cycle: 'monthly', salaryCents: 290000 })
-    a.create('hourly', { ...wage, effectiveDate: '2024-02-11' })
-    a.create('driver', { kind: 'driver', effectiveDate: '2024-03-01' })
+    a.create('hourly', { ...wage, replaces: 'salary', effectiveDate: '2024-02-11' })
+    a.create('driver', { kind: 'driver', replaces: 'hourly', effectiveDate: '2024-03-01' })
     expect(a.periods('2024-01-31')).toEqual([])
     expect(a.periods('2024-02-10')[0]).toMatchObject({ grossCents: 100000, periodEnd: '2024-02-10' })
     expect(a.periods('2024-02-11')[0]).toMatchObject({ grossCents: 0, periodStart: '2024-02-11', periodEnd: '2024-02-17' })
     expect(a.versions('2024-03-01')).toMatchObject([{ kind: 'driver', active: true }])
     expect(a.periods('2024-03-01')).toEqual([])
-    expect(() => a.create('late', salary)).toThrow()
+    expect(() => a.create('late', { ...salary, replaces: 'driver' })).toThrow()
     expect(() => a.shift(shift)).toThrow()
     expect(() => a.shift({ ...shift, date: '2024-03-01' })).toThrow()
     expect(a.versions()).toHaveLength(3)
@@ -57,8 +57,8 @@ describe('payroll history and estimates', () => {
     driver.config.platforms = 'lyft'
     a.user.workIncome = reviseWork(a.user.workIncome!, driver)
     a.create('driver1', { kind: 'driver', effectiveDate: '2024-01-01' })
-    a.create('salary', salary)
-    a.create('driver2', { kind: 'driver', effectiveDate: '2024-03-01' })
+    a.create('salary', { ...salary, replaces: 'driver1' })
+    a.create('driver2', { kind: 'driver', replaces: 'salary', effectiveDate: '2024-03-01' })
     expect(a.user.workIncome.jobs.filter(j => j.kind === 'driver')).toEqual([driver])
     expect(a.versions('2024-02-29')[0].id).toBe('salary')
   })
@@ -68,7 +68,7 @@ describe('payroll history and estimates', () => {
     const overnight = { ...shift, date: '2024-02-07', start: '22:30', end: '02:00' }
     expect(a.shift(overnight)).toMatchObject({ minutes: 180, grossCents: 6000, periodEnd: '2024-02-07' })
     expect(() => a.shift({ ...shift, date: '2024-02-08', start: '01:30' })).toThrow()
-    expect(() => a.create('driver', { kind: 'driver', effectiveDate: '2024-02-08' })).toThrow()
+    expect(() => a.create('driver', { kind: 'driver', replaces: 'hourly', effectiveDate: '2024-02-08' })).toThrow()
     for (const breakMinutes of [480, 481, -1, 0.25, null]) expect(() => a.shift({ ...shift, breakMinutes })).toThrow()
     expect(a.periods('2024-02-08')[0].minutes).toBe(0)
     expect(a.txs).toHaveLength(0)
@@ -92,7 +92,7 @@ describe('existing payroll receipts', () => {
   it('keeps desktop job edits and shifts in their original effective periods', () => {
     const a = setup()
     a.create('hourly', wage)
-    a.create('driver', { kind: 'driver', effectiveDate: '2024-02-16' })
+    a.create('driver', { kind: 'driver', replaces: 'hourly', effectiveDate: '2024-02-16' })
     const state = a.user.workIncome!
     const [job] = state.jobs
     expect(() => workRows({ ...state, jobs: state.jobs.slice(1) })).toThrow()
@@ -153,8 +153,8 @@ describe('existing payroll receipts', () => {
     expect(a.user.workIncome?.entries).toHaveLength(0)
     a.link('salary', 'ok', 100000)
     expect(() => a.link('salary', 'ok', 100000, '2024-02-16')).toThrow()
-    expect(() => a.create('driver', { effectiveDate: '2024-02-12', kind: 'driver' })).toThrow()
-    a.create('driver', { effectiveDate: '2024-02-15', kind: 'driver' })
+    expect(() => a.create('driver', { replaces: 'salary', effectiveDate: '2024-02-12', kind: 'driver' })).toThrow()
+    a.create('driver', { replaces: 'salary', effectiveDate: '2024-02-15', kind: 'driver' })
     expect(workRows(a.user.workIncome!)).toMatchObject([{ gross: 2400, received: 1000, due: 1400 }])
   })
   it('rejects duplicate bank evidence across distinct transaction IDs', () => {

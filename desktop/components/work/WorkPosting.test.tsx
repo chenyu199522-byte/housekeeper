@@ -88,6 +88,51 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('工作收入录入提示', () => {
+  it('纯时长班次按分钟编辑，保留工资档案并且不编造上下班时间', async () => {
+    const hourly: WorkJob = { id: 'hour', name: '仓库', kind: 'hourly', config: { rate: '23', factor: '1.5', cycle: '每周' } }
+    const shift: WorkEntry = { id: 'shift', title: '净工时 481 分钟', date, jobId: hourly.id, values: {
+      netMinutes: '481', extraMinutes: '1', rate: '23', factor: '1.5', paid: '待收款', payrollPeriod: date,
+      hoursBasis: 'net', overtimeBasis: 'threshold',
+    } }
+    const user = { ...current().profile, workIncome: { ...initialWork(), jobs: [hourly], entries: [shift],
+      payroll: [{ id: 'hour', trackId: 'hour', jobId: 'hour', kind: 'hourly', effectiveDate: date,
+        cycle: 'weekly', rateCents: 2300, normalMinutes: 480, overtimeMultiplier: 1.5 }] } }
+    data.set('chronos_users', JSON.stringify([user]))
+    const commit = vi.fn(async (_record: WorkEntry, _posts: Posting[]) => {})
+    render(<WorkEditor job={hourly} initial={shift} data={current()} busy={false} error="" close={() => {}} save={commit} />)
+    expect(screen.queryByLabelText('上班时间')).toBeNull()
+    expect(screen.getByText('$184.58')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('净工时'), { target: { value: '660' } })
+    fireEvent.change(screen.getByLabelText('其中加班'), { target: { value: '180' } })
+    expect(screen.getByText('$287.50')).toBeTruthy()
+    fireEvent.click(screen.getByText('保存记录'))
+    const [record, posts] = commit.mock.calls[0]
+    expect(posts).toEqual([])
+    await save(posts, record)
+    expect(current().rows[0]).toMatchObject({ title: '净工时 660 分钟', gross: 287.5, received: 0,
+      values: { ...shift.values, netMinutes: '660', extraMinutes: '180', overtimeBasis: 'explicit' } })
+    expect(current().state.payroll).toEqual(user.workIncome.payroll)
+    expect(current().txs).toEqual([])
+  })
+
+  it('经营收入保留成本缺失，补成本后才显示净收入，不要求采购批次', () => {
+    const shop: WorkJob = { id: 'service', name: '模拟服务', kind: 'business', config: { mode: '经营收支', cycle: '每月' } }
+    const state = { ...initialWork(), jobs: [shop] }
+    const commit = vi.fn(async (_record: WorkEntry, _posts: Posting[]) => {})
+    render(<WorkEditor job={shop} initial={newEntry(shop, date)} data={{ ...current(), state, rows: [] }} busy={false}
+      error="" close={() => {}} save={commit} />)
+    expect(screen.queryByLabelText('采购批次')).toBeNull()
+    fireEvent.change(screen.getByLabelText('经营收入'), { target: { value: '100' } })
+    expect(screen.getByText('待核实', { selector: 'strong' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('成本'), { target: { value: '30' } })
+    expect(screen.getByText('$70.00')).toBeTruthy()
+    fireEvent.click(screen.getByText('保存记录'))
+    expect(commit.mock.calls[0][0]).toMatchObject({ title: '模拟服务', values: {
+      businessGross: '100', businessCost: '30', paid: '待收款',
+    } })
+    expect(commit.mock.calls[0][1]).toEqual([])
+  })
+
   it('卖出先选批次，换到采购日前提示没有可售库存', () => {
     const shop: WorkJob = { id: 'shop', name: '店铺', kind: 'business', config: {} }
     const stock: WorkEntry = {

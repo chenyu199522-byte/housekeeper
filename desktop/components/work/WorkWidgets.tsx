@@ -20,7 +20,7 @@ import {
   ListFilter,
   type LucideIcon,
 } from 'lucide-react'
-import { artFor, type WorkJob, type WorkRow } from '../../services/workIncome'
+import { artFor, isBusinessIncomeJob, type WorkJob, type WorkRow } from '../../services/workIncome'
 import Art from './Art'
 import WorkScene from './WorkScene'
 
@@ -52,6 +52,9 @@ export const templates = {
   sales: { title: '业绩总览', add: '登记订单' },
   custom: { title: '收入总览', add: '新增记录' },
 }
+
+export const workTemplate = (job: WorkJob) =>
+  isBusinessIncomeJob(job) ? { title: '经营收支', add: '新增记录' } : templates[job.kind]
 
 const formatter = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -133,10 +136,10 @@ export function Panel({
   )
 }
 
-export function Headline({ amount, children }: { amount: number; children?: ReactNode }) {
+export function Headline({ amount, children }: { amount: number | null; children?: ReactNode }) {
   return (
     <div className="wd-headline">
-      <strong className={amount < 0 ? 'wd-negative' : ''}>{money(amount)}</strong>
+      <strong className={amount !== null && amount < 0 ? 'wd-negative' : ''}>{amount === null ? '待核实' : money(amount)}</strong>
       {children}
     </div>
   )
@@ -146,7 +149,7 @@ export function AddRecord({ board, date }: { board: Board; date?: string }) {
   const { job, onNew } = board
   if (!job || job.archived || job.kind === 'driver') return null
   const base = job.kind === 'sales' && board.current.find((r) => r.values.kind === '底薪')
-  if (job.kind === 'business')
+  if (job.kind === 'business' && !isBusinessIncomeJob(job))
     return (
       <div className="wd-tools">
         <button type="button" className="wd-button" onClick={() => onNew(date, '买入')}>
@@ -170,7 +173,7 @@ export function AddRecord({ board, date }: { board: Board; date?: string }) {
         onClick={() => onNew(date, job.kind === 'sales' ? '订单' : undefined)}
       >
         <Plus size={16} />
-        {templates[job.kind].add}
+        {workTemplate(job).add}
       </button>
     </div>
   )

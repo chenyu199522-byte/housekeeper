@@ -98,7 +98,7 @@ async function watch(args, alerts) {
 }
 
 const skill='skills/housekeeper-luna/SKILL.md';
-const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:2,entrypoints:usage};
+const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:3,entrypoints:usage};
 function profileInfo(rt){
   const profile=JSON.parse(rt.kv.getItem('chronos_current_user'));
   return {profile:{id:rt.userId,name:profile.username,currency:profile.currency||'USD',

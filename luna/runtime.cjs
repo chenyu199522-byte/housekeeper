@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
 const {DatabaseSync, backup} = require('node:sqlite');
-const version = '0.2.0-test.4';
+const version = '0.2.0-test.5';
 const requested = process.env.LUNA_HOME === undefined ? path.join(__dirname,'data') : path.resolve(process.env.LUNA_HOME);
 // macOS may alias /var to /private/var. Keep the final directory's link check
 // while using the same physical parent path as the sync transport.
@@ -186,6 +186,9 @@ function attach(db,write,userId,bundle) {
   async function post(batchId,operations) {
     const p = await send('preview',{raw:{version:1,batchId,operations}});
     check(!p.operations.some(op=>op.matches?.length),'Possible duplicate. Review the preview.');
+    if (!p.alreadyApplied && p.warnings?.length && operations.some(op=>op.module==='payroll'&&op.action==='shift')) {
+      throw Error('班次尚未写入。' + p.warnings.join(' ') + ' 请先预览，确认后提交原预览。');
+    }
     check(p.alreadyApplied || !p.warnings?.length,'Review the warnings without --apply, then use commit with that preview.');
     return send('commit',{raw:p.raw,baseRevision:p.baseRevision,planDigest:p.planDigest});
   }

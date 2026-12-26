@@ -172,7 +172,7 @@ const appendFields:Record<string,Record<string,Validator>> = {
 const checkFields = {itemId:name,isChecked:bool};
 const linkFields = {transactionId: (v:unknown) => typeof v==='string' && !!v.trim() && v.length<=4096, dueDate:date, date:text, amount:money, description:text};
 const moduleLabel = (module:string):string => ({...plannerLabels,payroll:'工作薪资',taxAnnual:'年度税表',pointAccounts:'积分与里程',pointRedemptions:'积分兑换',settlements:'工作结算',timeUsage:'时间使用',countdowns:'倒计时',cardFlow:'资产管理',flowNodes:'卡片节点',weeklyCardIncome:'工作收入入卡',vehicles:'车辆资料',transfers:'账户转账'}[module]??moduleNames[module]);
-export interface AssistantEntryOperation {module:string;action:'create'|'shift'|'link'|'update'|'removeEmptyDuplicate'|'append'|'check'|'classify'|'assign-payment-account'|'correct-migrated-expense'|'linkExpense'|'unlinkExpense'|'setup'|'record'|'markReceived'|'archive'|'restore'|'setLinks'|'setPayoutChannel'|'setLibraryArchived'|'setBenefit'|'setWalletProfile'|'importCardOffers'|'reviewOfferTranslations'|'recordOfferUse'|'linkWalletAccount'|'confirmWalletCard'|typeof arrivalPlanActions[number];id?:string|number;data:Row}
+export interface AssistantEntryOperation {module:string;action:'create'|'shift'|'business'|'link'|'update'|'removeEmptyDuplicate'|'append'|'check'|'classify'|'assign-payment-account'|'correct-migrated-expense'|'linkExpense'|'unlinkExpense'|'setup'|'record'|'markReceived'|'archive'|'restore'|'setLinks'|'setPayoutChannel'|'setLibraryArchived'|'setBenefit'|'setWalletProfile'|'importCardOffers'|'reviewOfferTranslations'|'recordOfferUse'|'linkWalletAccount'|'confirmWalletCard'|typeof arrivalPlanActions[number];id?:string|number;data:Row}
 const walletFields={walletProduct:name,opened:(v:unknown)=>date(v)&&String(v)<=localDateKey()};
 const walletSourceKey=(v:unknown)=>typeof v==='string'&&!!v.trim()&&v.length<=10000&&!/[\u0000-\u001f\u007f]/.test(v);
 import {isPlanner,plannerLabels,plannerSchema,updatePlanner} from './assistantPlanner'
@@ -182,10 +182,13 @@ import {appearanceSchema,updateAppearance} from './assistantAppearance'
 import {applyPayroll,validatePayrollOp} from './assistantPayroll'
 function writeSchema(module:string,action:string) {
   if(module==='payroll') {
-    if(action==='create')return {fields:{kind:oneOf('salary','hourly','driver'),effectiveDate:date,name,
+    if(action==='create')return {fields:{kind:oneOf('salary','hourly','driver','business'),effectiveDate:date,name,replaces:name,
+      normalMinutes:integer,overtimeMultiplier:positive,resetTerms:oneOf(true),schedule:v=>!!v&&typeof v==='object'&&!Array.isArray(v),
       cycle:oneOf('weekly','biweekly','semimonthly','monthly'),salaryCents:cents,basis:oneOf('annual','monthly'),rateCents:cents},
       required:['kind','effectiveDate']};
-    if(action==='shift')return {fields:{date,start:clock,end:clock,breakMinutes:integer},required:['date','start','end']};
+    if(action==='shift')return {fields:{date,start:clock,end:clock,breakMinutes:integer,regularHours:positive,netHours:positive,
+      overtimeHours:positive,overtimeMultiplier:positive,shiftId:name,expectedRevision:integer,useSchedule:oneOf(true)},required:['date']};
+    if(action==='business')return {fields:{date,grossCents:cents,costCents:cents,note:name,entryId:name,expectedRevision:integer},required:['date']};
     if(action==='link')return {fields:{date,transactionId:linkFields.transactionId,expectedAmountCents:cents},required:['date','transactionId','expectedAmountCents']};
     return;
   }
@@ -274,7 +277,7 @@ export function assistantMutationCapabilities(user?:User,external=false):Record<
   const modules = {};
   for (const module of [...Object.keys(schemas),...Object.keys(plannerLabels),'taxAnnual','pointAccounts','pointRedemptions','appearance','cardFlow','timeUsage','workExpenses',...(external?['payroll']:[]),...(user ? availableExtensions(user) : [])]) {
     const actions = {};
-    for (const action of ['create','update','append','check','classify','assign-payment-account','correct-migrated-expense','linkExpense','unlinkExpense','setup','record','markReceived','archive','restore','setLinks','setPayoutChannel','setLibraryArchived','setBenefit','setWalletProfile','recordOfferUse',...(external?['importCardOffers','reviewOfferTranslations','removeEmptyDuplicate','shift','link']:[]),'linkWalletAccount','confirmWalletCard',...arrivalPlanActions]) {
+    for (const action of ['create','update','append','check','classify','assign-payment-account','correct-migrated-expense','linkExpense','unlinkExpense','setup','record','markReceived','archive','restore','setLinks','setPayoutChannel','setLibraryArchived','setBenefit','setWalletProfile','recordOfferUse',...(external?['importCardOffers','reviewOfferTranslations','removeEmptyDuplicate','shift','business','link']:[]),'linkWalletAccount','confirmWalletCard',...arrivalPlanActions]) {
       const schema=writeSchema(module,action);
       if (schema) actions[action]={fields:Object.keys(schema.fields),required:[...schema.required]};
     }
@@ -623,6 +626,8 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
       const entryId='assistant:'+batchDigest+':'+(index+1);
       const {before,after}=applyPayroll(s.user,s.collections.transactions as Transaction[],
         {id:op.action==='create'?entryId:id,action:op.action,data:op.data},entryId);
+      if(after.timeReview?.overlaps?.some((span:{firstShiftId:string;secondShiftId:string})=>span.firstShiftId===after.id||span.secondShiftId===after.id))
+        warnings.push('不同岗位的班次时间有交叉。请核对时段，工资分开保留，不能把两份工时相加当成实际经过时间。');
       operations.push({module:op.module,action:op.action,id:after.id,label:moduleLabel(op.module),before,after});
       continue;
     }
