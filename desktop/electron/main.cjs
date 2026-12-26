@@ -115,7 +115,7 @@ if (app.getVersion().includes('-transfer.') && !process.env.KATANOS_DATA_DIR) {
   process.env.KATANOS_DATA_DIR = path.join(app.getPath('appData'), 'Housekeeper-transfer-candidate');
 }
 const locations = require('./storage-paths.cjs').storagePaths(process.execPath);
-require('node:fs').mkdirSync(locations.dataRoot,{recursive:true});
+require('node:fs').mkdirSync(locations.dataRoot,{recursive:true, mode:0o700});
 app.setPath('userData', locations.dataRoot);
 app.setPath('sessionData',locations.dataRoot);
 // One writer per userData directory. Isolated QA profiles retain separate locks.
@@ -128,7 +128,7 @@ app.on('second-instance', (_event,argv) => {
   showWindow();
 });
 app.commandLine.appendSwitch('lang', nativeText('zh-CN', 'en-US'));
-app.setAppUserModelId(require('../package.json').housekeeperAppId || 'app.yu.housekeeper');
+if (process.platform === 'win32') app.setAppUserModelId(require('../package.json').housekeeperAppId || 'app.yu.housekeeper');
 if (!app.isPackaged) {
   app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', 'file://*');
 }
@@ -516,7 +516,7 @@ const createWindow = () => {
     });
   });
 
-  win.setMenuBarVisibility(false);
+  if (process.platform !== 'darwin') win.setMenuBarVisibility(false);
 
   win.on('close', (event) => {
     if (isQuitting) return;
@@ -911,7 +911,9 @@ app.whenReady().then(() => {
   if(!lock.state().locked)maintenance.start();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      showWindow();
+    } else if (BrowserWindow.getAllWindows().length === 0) {
       void createWindow();
     }
   });

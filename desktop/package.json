@@ -13,6 +13,8 @@
     "dev": "vite",
     "build": "vite build",
     "build:installer": "node scripts/build-installer.cjs",
+    "build:mac": "node scripts/build-mac.cjs",
+    "test:mac": "node scripts/test-mac.cjs",
     "test": "node --test electron/app-identity.test.cjs electron/backup-files.test.cjs tests/artwork/storage.test.cjs && vitest run",
     "artwork": "node scripts/artwork.cjs",
     "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:3000 && electron .\"",

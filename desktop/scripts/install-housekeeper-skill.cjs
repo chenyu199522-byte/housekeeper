@@ -2,18 +2,19 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const {packagedAssistant} = require('./assistant-paths.cjs');
 
 async function install(assistant, home, codexHome) {
   if (!path.isAbsolute(home) || (codexHome && !path.isAbsolute(codexHome)))
     throw new Error('用户目录和 CODEX_HOME 应使用绝对路径。');
   const name='housekeeper-records';
-  const cli=path.join(assistant, 'housekeeper.cmd');
+  const {cli, executable}=packagedAssistant(assistant);
   const source=path.join(assistant, name);
   const agents=path.join(home,'.agents','skills');
   const codex=path.join(codexHome || path.join(home,'.codex'),'skills');
   const target=path.join(codexHome ? codex : agents, name);
   const files=['bank-classification.md','SKILL.md'];
-  for(const file of [cli,path.join(assistant,'..','Housekeeper.exe'),...files.map(n=>path.join(source,n))]){
+  for(const file of [cli,executable,...files.map(n=>path.join(source,n))]){
     if(!(await fs.lstat(file)).isFile()) throw new Error('接入文件不完整。请先完整解压程序。');
   }
   // Do not shadow an older skill in a second discovery directory.
@@ -47,7 +48,7 @@ async function install(assistant, home, codexHome) {
 if(require.main===module) {
   const args=process.argv.slice(2);
   if(args.length>1 || args.length===1 && args[0]!=='--quiet'){
-    console.error('Usage: install-skill.cmd [--quiet]');
+    console.error(process.platform==='darwin' ? 'Usage: node install-housekeeper-skill.cjs [--quiet]' : 'Usage: install-skill.cmd [--quiet]');
     process.exitCode=1;
   }else install(path.resolve(__dirname,'..'),os.homedir(),process.env.CODEX_HOME)
     .then(target=>console.log('Installed Housekeeper skill. Start a new Codex session.\n'+target))

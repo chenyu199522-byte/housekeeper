@@ -1,20 +1,27 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
 
-// The installer puts a standalone copy of the clients under app/assistant/scripts.
+// Resolve the executable relative to this specific installation, even if renamed.
+function packagedAssistant(assistant, platform = process.platform) {
+  return platform === 'darwin'
+    ? { executable: path.join(assistant,'..','..','MacOS','Housekeeper'), cli: path.join(assistant,'scripts','housekeeper.cjs') }
+    : { executable: path.join(assistant,'..','Housekeeper.exe'), cli: path.join(assistant,'housekeeper.cmd') };
+}
 const parent = path.dirname(__dirname);
 const bundled = path.basename(parent) === 'assistant';
-const executable = bundled ? path.join(parent,'..','Housekeeper.exe') : path.join(parent,'app','Housekeeper.exe');
+const mac = process.platform === 'darwin';
+const executable = bundled ? packagedAssistant(parent).executable : mac ? null : path.join(parent,'app','Housekeeper.exe');
 
 function controlRoot(name) {
   // Keep the portable client and the embedded application on one profile,
   // even if the installation was moved.
-  const root = bundled
+  const root = bundled || mac
     ? require('../electron/storage-paths.cjs').storagePaths(executable).serviceRoot
     : process.env.KATANOS_DATA_DIR || parent;
   return path.join(root, name);
 }
 function requestRoot(name, explicit, start) {
+  if (start && !executable) throw new Error('请先打开个人管家，或使用应用内的命令行入口运行 --start。');
   const configured = path.resolve(controlRoot(name));
   if (explicit !== undefined && !explicit.trim()) throw new Error('--root 不能为空');
   const selected = explicit === undefined ? configured : path.resolve(explicit);
@@ -31,7 +38,7 @@ async function offlineLockDirectories(root) {
   });
   const service = path.dirname(actual);
   const candidates = new Set([service, path.join(service, 'data')]);
-  if (bundled || process.env.KATANOS_DATA_DIR) {
+  if (bundled || mac || process.env.KATANOS_DATA_DIR) {
     candidates.add(require('../electron/storage-paths.cjs').storagePaths(executable).dataRoot);
   }
   return candidates;
@@ -39,7 +46,7 @@ async function offlineLockDirectories(root) {
 async function requestDirectory(root) {
   const control = path.join(root,'control'), requests = path.join(control,'requests');
   for (const dir of [root,control,requests]) {
-    await fs.mkdir(dir,{recursive:true});
+    await fs.mkdir(dir,{recursive:true,mode:0o700});
     const stat = await fs.lstat(dir);
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('控制目录必须是普通文件夹。');
   }
@@ -52,4 +59,4 @@ function backgroundOptions(env = process.env) {
     if (/^(ELECTRON_RUN_AS_NODE|NODE_OPTIONS|NODE_PATH)$/i.test(k)) delete clean[k];
   return {detached:true, stdio:'ignore', windowsHide:true, env:clean};
 }
-module.exports = {executable, controlRoot, requestRoot, requestDirectory, backgroundOptions, offlineLockDirectories};
+module.exports = {executable, packagedAssistant, controlRoot, requestRoot, requestDirectory, backgroundOptions, offlineLockDirectories};

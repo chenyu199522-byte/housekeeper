@@ -28,7 +28,7 @@ test('pack v1 IDs remain available across application releases',async()=>{
   assert.equal(p.assets['card.amex'],undefined);
 });
 test('fresh install is read only; independent versions survive executable relocation and source deletion',async t=>{
-  const local=await setup(t),env={LOCALAPPDATA:local};
+  const local=await setup(t),env={LOCALAPPDATA:local,HOME:local};
   const from=storagePaths(path.join(local,'app-1','Housekeeper.exe'),env);
   const to=storagePaths(path.join(local,'app-2','Housekeeper.exe'),env);
   assert.equal(from.serviceRoot,to.serviceRoot);

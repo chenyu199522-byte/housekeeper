@@ -80,7 +80,7 @@ function startDemo() {
   app.commandLine.appendSwitch('force-webrtc-ip-handling-policy','disable_non_proxied_udp');
   app.enableSandbox();
   app.setName('Housekeeper 体验');
-  app.setAppUserModelId((require('../package.json').housekeeperAppId || 'app.yu.housekeeper') + '.demo');
+  if (process.platform === 'win32') app.setAppUserModelId((require('../package.json').housekeeperAppId || 'app.yu.housekeeper') + '.demo');
   protocol.registerSchemesAsPrivileged([{scheme,privileges:{
     standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,
   }}]);

@@ -124,7 +124,8 @@ function checkAttribution() {
 
 function checkPackage(directory) {
   const asar = require('@electron/asar')
-  const archive = path.resolve(directory, 'resources', 'app.asar')
+  const resources = path.basename(directory) === 'Resources' ? directory : path.join(directory, 'resources')
+  const archive = path.resolve(resources, 'app.asar')
   const entries = asar.listPackage(archive).map(x => x.replace(/\\/g, '/'))
   const excluded = entries.filter(name => /\/node_modules\/(?:register-scheme(?:\/|$)|discord-rpc\/browser\.js$)|\/emoji-sheet-32[^/]*\.webp$/.test(name))
   assert(!excluded.length, 'Check excluded material ' + excluded.slice(0,3).join(', '))
