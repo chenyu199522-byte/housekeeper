@@ -16,7 +16,7 @@ if (process.versions.electron) {
       show: false, width: 1360, height: 950, useContentSize: true,
       webPreferences: { backgroundThrottling: false, sandbox: true },
     });
-    global.win.removeMenu();
+    if(process.platform!=='darwin') global.win.removeMenu();
     return global.win.loadURL('about:blank');
   });
 } else {

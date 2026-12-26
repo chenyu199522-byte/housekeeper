@@ -45,7 +45,9 @@ test('packaged clients use the executable next to their own resources on each pl
 });
 
 test('packaged assistant and bank control roots follow the GUI, including isolated profiles', async t => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(),'hk bundled '));
+  // Node resolves the loaded CLI through /private/var on macOS, even when
+  // tmpdir() uses the system /var symlink. Compare the same canonical path.
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hk bundled ')));
   t.after(() => fs.rm(root,{recursive:true,force:true}));
   const assistant = path.join(root,'Test.app','Contents','Resources','assistant');
   for (const file of ['scripts/assistant-paths.cjs','electron/storage-paths.cjs']) {

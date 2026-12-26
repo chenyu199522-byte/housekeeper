@@ -105,6 +105,30 @@ jobs:
         run: |
           npm run build:installer -- release-windows
           node scripts/test-windows.cjs release-windows
+      - name: Install silently in a disposable Windows runner and check installed files
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -Raw -LiteralPath ./package.json | ConvertFrom-Json).version
+          $installer = (Resolve-Path -LiteralPath "./release-windows/Housekeeper-$version-Windows-x64.exe").Path
+          $dest = Join-Path $env:RUNNER_TEMP ('hk-install-' + [guid]::NewGuid().ToString('N'))
+          if (Test-Path -LiteralPath $dest) { throw 'Expected unused install path' }
+          $setup = Start-Process -FilePath $installer -ArgumentList "/S /D=$dest" -PassThru -WindowStyle Hidden
+          if (-not $setup.WaitForExit(90000) -or $setup.ExitCode -ne 0) { throw 'Installer failed or timed out' }
+          $source = (Resolve-Path -LiteralPath ./release-windows/win-unpacked).Path
+          $files = @(Get-ChildItem -LiteralPath $source -Recurse -File)
+          foreach ($file in $files) {
+            $relative = [IO.Path]::GetRelativePath($source,$file.FullName)
+            $copy = Join-Path $dest $relative
+            if ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+              throw "Installed file differs: $relative"
+            }
+          }
+          $language = Get-Content -Raw -LiteralPath (Join-Path $dest 'resources/housekeeper-language.txt')
+          if ($language.Trim() -notin 'zh','en') { throw 'Unexpected installation language' }
+          Write-Host "Verified $($files.Count) files after silent NSIS install."
       - name: Build and test the mounted Mac disk image
         if: runner.os == 'macOS'
         run: |
