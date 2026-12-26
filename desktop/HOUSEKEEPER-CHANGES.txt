@@ -1,5 +1,10 @@
 Housekeeper · Independent adaptation by YU
 
+1.0.5 Windows, macOS and Luna - YU
+Luna can inspect a sealed desktop export offline and migrate one profile
+into a fresh private directory. Includes readback, replay checks and
+validated handling of desktop bank identities across paired profiles.
+
 1.0.4 Windows, macOS and Luna - YU
 The Linux CLI and both desktop builds share version and ledger services.
 Adds opt-in one-way delivery from Dot, review before replacing local edits,

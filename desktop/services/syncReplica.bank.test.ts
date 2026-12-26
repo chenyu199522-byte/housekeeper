@@ -2,6 +2,7 @@ import {beforeEach,describe,it,expect,vi} from 'vitest';
 import {runSync} from './syncReplica';
 import {bankLedgerId} from './bankLedgerIndex';
 import {sourceKey} from './bankSourceAdapter';
+import {bankSourceFingerprint} from './bankImportState';
 
 const fixture=vi.hoisted(()=>({
   profile:{id:'local'} as Record<string,any>, data:new Map<string,string>(), store:vi.fn()
@@ -25,6 +26,18 @@ const control={id:'luna-bank-'+request,digest:'b'.repeat(64),at:'2025-01-01T01:0
   result:{request,baseRevision:'c'.repeat(64),portableSources:[key]}};
 const bank={records:[{source:{accountId:'acct',id:'tx',key,raw:{transactionId:id}},key,
   transactionId:id,applied:imported}],controlJobs:[control]};
+function nativeDesktop() {
+  const date='2026-11-11';
+  const source={key,accountId:'acct',id:'tx',date,postedDate:date,pending:false,cents:4200,
+    direction:'outflow' as const,description:'mock',category:'other',kind:'expense' as const,
+    raw:{transaction_id:'tx',account_id:'acct',date,posted_datetime:date,pending:false,amount:42,iso_currency_code:'USD',
+      merchant_name:'mock',personal_finance_category_detailed:'other',personal_finance_category_primary:'dining_drinks'}};
+  const line={key,fingerprint:bankSourceFingerprint(source),date,amountCents:4200,accountId:'paid-by',merchant:'mock'};
+  const tx={...imported,assetDate:date,statementLines:[line]};
+  const state={bindings:[{sourceAccountId:'acct',accountId:'paid-by',startDate:'2026-01-01'}],
+    records:[{key,transactionId:id,state:'applied',source,applied:structuredClone(tx)}]};
+  return {tx,state};
+}
 function init(rows:unknown[],state?:unknown){
   fixture.profile={id:'local',bankImport:state};
   fixture.data.clear();
@@ -84,6 +97,103 @@ describe('paired bank identity',()=>{
     expect(projected.records[0]).toMatchObject({transactionId:alias,applied:{id:alias},source:{raw:{transactionId:id}}});
     expect(projected.controlJobs[0].digest).toBe(request);
     expect(control.digest).toBe('b'.repeat(64));
+    expect(fixture.store).not.toHaveBeenCalled();
+  });
+  it('projects a verified desktop posting in both directions without inventing a control job',async()=>{
+    const {tx,state}=nativeDesktop();
+    init([tx],state);
+    const sent=await exchange(), alias=bankLedgerId('@paired',key);
+    const receipt=sent.get('p/bankImport');
+    expect(receipt).not.toHaveProperty('controlJobs');
+    expect(receipt.records[0]).toMatchObject({transactionId:alias,applied:{id:alias},source:{key}});
+    expect(sent.get('c/transactions/'+encodeURIComponent(alias))).toMatchObject({id:alias,description:id});
+    expect(state.records[0].transactionId).toBe(id);
+    init([]);
+    const original=window.katanos;
+    Object.defineProperty(window,'katanos',{configurable:true,value:{
+      assistantEntryBackup:async()=>({fileName:'copy',digest:'test'}),saveSnapshot:vi.fn()}});
+    try{
+      await exchange([...sent.entries()]);
+      const stored=new Map(fixture.store.mock.calls[0][0] as [string,string][]);
+      expect(JSON.parse(stored.get('tx')!)).toEqual([tx]);
+      expect(JSON.parse(stored.get('users')!)[0].bankImport).toEqual({...state,enabled:false,autoDiscover:false});
+    }finally{
+      Object.defineProperty(window,'katanos',{configurable:true,value:original});
+    }
+  });
+  it('pauses native projection for changed, unbound, pending, duplicate or foreign evidence',async()=>{
+    type Native=ReturnType<typeof nativeDesktop>;
+    for (const alter of [
+      ({state}:Native)=>{state.records[0].source.raw.amount=42.01},
+      ({state}:Native)=>{state.bindings[0].accountId='wrong'},
+      ({state}:Native)=>{state.records[0].state='pending'},
+      ({state}:Native)=>{state.records.push(state.records[0])},
+      ({state}:Native)=>{state.records[0].applied.userId='other'},
+      ({state}:Native)=>{state.records[0].transactionId=bankLedgerId('other',key)},
+      ({state}:Native)=>{state.records=[]},
+      ({tx}:Native)=>{tx.statementLines[0].fingerprint='changed'},
+      ({tx}:Native)=>{tx.statementLines[0].amountCents=1},
+    ]) {
+      const sample=nativeDesktop();
+      alter(sample);
+      init([sample.tx],sample.state);
+      await expect(exchange()).rejects.toThrow(/bank identity/i);
+    }
+    init([]);
+    const {tx,state}=nativeDesktop();
+    await expect(exchange([['p/bankImport',state],['c/transactions/'+encodeURIComponent(id),tx]])).rejects.toThrow(/bank identity/i);
+    expect(fixture.store).not.toHaveBeenCalled();
+  });
+  it.each(['posting date','classification'])('retains unresolved review after a %s change without reposting',async change=>{
+    const {tx,state}=nativeDesktop(), record=state.records[0], source=record.source;
+    record.state='review';
+    if(change==='posting date') {
+      source.raw.posted_datetime=source.postedDate='2026-11-12';
+    } else {
+      source.raw.personal_finance_category_detailed=source.category='updated';
+      source.raw.personal_finance_category_primary='other';
+      Object.assign(source,{kind:'unknown'});
+    }
+    init([tx],state);
+    const sent=await exchange(), alias=bankLedgerId('@paired',key);
+    expect(sent.get('p/bankImport').records[0]).toMatchObject({
+      state:'review',source,transactionId:alias,applied:{id:alias,assetDate:'2026-11-11',statementLines:tx.statementLines}
+    });
+    expect(sent.get('c/transactions/'+encodeURIComponent(alias))).toMatchObject({
+      id:alias,amount:42,assetDate:'2026-11-11',statementLines:tx.statementLines});
+    init([]);
+    const original=window.katanos;
+    Object.defineProperty(window,'katanos',{configurable:true,value:{
+      assistantEntryBackup:async()=>({fileName:'copy',digest:'test'}),saveSnapshot:vi.fn()}});
+    try{
+      await exchange([...sent.entries()]);
+      const stored=new Map(fixture.store.mock.calls[0][0] as [string,string][]);
+      expect(JSON.parse(stored.get('tx')!)).toEqual([tx]);
+      expect(JSON.parse(stored.get('users')!)[0].bankImport.records).toEqual([record]);
+    }finally{
+      Object.defineProperty(window,'katanos',{configurable:true,value:original});
+    }
+  });
+  it('never treats changed economic facts, disputed IDs or an unverifiable previous posting as the same review',async()=>{
+    type Native=ReturnType<typeof nativeDesktop>;
+    for(const alter of [
+      ({state}:Native)=>{const s=state.records[0].source;s.cents=4300;s.raw.amount=43},
+      ({state}:Native)=>{const s=state.records[0].source;s.raw.amount=-42;Object.assign(s,{kind:'unknown',direction:'inflow'})},
+      ({state}:Native)=>{const s=state.records[0].source;s.raw.merchant_name=s.description='different'},
+      ({state}:Native)=>{const s=state.records[0].source;s.raw.date=s.date='2026-11-10'},
+      ({state}:Native)=>{Object.assign(state.records[0],{identityHold:{reason:'reconnected_source'}})},
+      ({state}:Native)=>{Object.assign(state.records[0].source,{postedDate:undefined});delete state.records[0].source.raw.posted_datetime},
+      ({state}:Native)=>{state.records[0].applied.statementLines[0].fingerprint='invalid'},
+      ({state}:Native)=>{state.records[0].applied.statementLines[0].fingerprint='[]'},
+      ({tx}:Native)=>{tx.description='manually edited'},
+      ({state}:Native)=>{state.records[0].applied.assetDate='2026-11-12'},
+    ]) {
+      const sample=nativeDesktop();
+      sample.state.records[0].state='review';
+      alter(sample);
+      init([sample.tx],sample.state);
+      await expect(exchange()).rejects.toThrow(/bank identity/i);
+    }
     expect(fixture.store).not.toHaveBeenCalled();
   });
   it('keeps manual linked IDs unchanged',async()=>{

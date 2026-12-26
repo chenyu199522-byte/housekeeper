@@ -59,6 +59,11 @@ jobs:
           python3 luna/package.py "$RUNNER_TEMP/luna-package" "$RUNNER_TEMP/luna-release"
       - name: Verify actions against disposable profiles
         run: node "$RUNNER_TEMP/luna-package/acceptance.cjs"
+      - name: Verify sealed desktop backups, offline migration and retries
+        run: |
+          node --test "$RUNNER_TEMP/luna-package/desktop-reader-test.cjs"
+          node "$RUNNER_TEMP/luna-package/desktop-import-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/desktop-bank-acceptance.cjs"
       - name: Verify every query, cards, concurrent writes, undo and snapshots
         run: node "$RUNNER_TEMP/luna-package/core-acceptance.cjs"
       - name: Verify opt-in sync using local test folders

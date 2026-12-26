@@ -1,4 +1,4 @@
-Housekeeper 1.0.4 · macOS / 苹果电脑版
+Housekeeper 1.0.5 · macOS / 苹果电脑版
 
 Drag Housekeeper to Applications, eject the disk image and open Housekeeper
 from Applications. This build has a local ad hoc signature only. Apple has

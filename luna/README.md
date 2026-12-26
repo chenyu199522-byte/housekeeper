@@ -1,8 +1,8 @@
-# Housekeeper Luna · 1.0.4 正式版
+# Housekeeper Luna · 1.0.5 迁移候选版
 
 Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。通常每条命令执行完即退出。只有手动运行的 `alerts watch` 会在前台持续扫描，退出后就停止。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
 
-**Linux x64 · Node.js 24.x**　[下载 Luna](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-Luna-Linux-x64.zip) · [校验值](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/SHA256SUMS.txt)
+**Linux x64 · Node.js 24.x**　[从 Windows 或 Mac 迁移](DESKTOP-IMPORT.md) · [加密备份](BACKUP.md)
 
 解压后可直接用 Node.js 运行，无需 Electron 或 npm。请先用模拟资料体验。下载源码的用户请先看下方构建步骤。
 
@@ -10,7 +10,7 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 
 如果你使用 Dot、Moose 或其他助手，先确认它能在你授权的 Linux 环境中下载文件、执行命令并保存私有数据。把下面这段话复制给它即可。
 
-> 请在我的 Linux x64 环境部署 Housekeeper Luna 1.0.4。只从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.4 获取 Luna ZIP 和 SHA256SUMS.txt，校验一致再解压。检查 Node.js 24 和持久存储，在隔离目录运行 `node luna.cjs guide` 和 `node guide-acceptance.cjs`。发现已有资料先问我，不改旧库。确认存储位置、时区和币种后再初始化，读回状态。同步、上传、通知和银行接入都先关闭。告诉我哪些步骤已经完成，哪些还需要授权。
+> 请先核对我提供的 1.0.5 测试包和校验值，在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
 
 助手的权限和存储条件决定可以自动完成哪些步骤。无法确认数据会保留时，只做模拟体验。
 
@@ -135,7 +135,7 @@ node mirror-acceptance.cjs
 
 ## English quick start
 
-On Linux x64 with Node.js 24, a command-capable assistant can download the [release](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.4), verify the Linux ZIP against SHA256SUMS.txt and extract it to a private directory. Run `node luna.cjs guide` and `node guide-acceptance.cjs` with isolated sample data first. Check for existing profiles, confirm persistent storage, time zone and currency, then initialize only a new profile. Leave sync, uploads and notifications off until requested. Permissions and storage vary by assistant.
+This build adds [desktop migration](DESKTOP-IMPORT.md). Check the supplied ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
 
 If you only record on Dot, use [Receive from Dot](MIRROR.md). Your computer follows the latest selected cloud data. Local-only edits pause replacement until you approve that specific change. Two-way sync is a separate option.
 

@@ -22,6 +22,7 @@ function build(target) {
     "export {lunaBankFile} from './services/lunaBankFile';" +
     "export {simulateLunaBankImport} from './services/lunaBankImport';" +
     "export {walletProducts} from './services/walletProducts';" +
+    "export {prepareLunaDesktop,importLunaDesktop,exportLunaDesktop} from './services/lunaDesktop';" +
     "export {walletProductKey,inferWalletCardType} from './services/walletCardType';" +
     "export {walletProduct,termsForDate} from './services/walletBenefits';" +
     (sync ? "export {runSync} from './services/syncReplica';" : '');
@@ -44,6 +45,11 @@ function build(target) {
   }
   // Only named source files and attribution texts may enter the package.
   for (const file of ['luna.cjs','runtime.cjs']) copy(path.join(__dirname,file));
+  for (const file of ['desktop-import.cjs','desktop-reader.cjs','desktop-import-acceptance.cjs','desktop-reader-test.cjs',
+    'desktop-bank-acceptance.cjs','DESKTOP-IMPORT.md'])
+    copy(path.join(__dirname,file));
+  for (const file of ['backup-format.mjs','backup-constraints.mjs','backup-reading.mjs','profile-storage.mjs','protected-json.cjs'])
+    copy(path.join(desktop,'electron',file));
   for (const file of ['actions.cjs','alerts.cjs','alerts-acceptance.cjs','ALERTS.md','payroll-acceptance.cjs','PAYROLL.md','acceptance.cjs','core-acceptance.cjs','sync-client.cjs',
     'sync-acceptance.cjs','account.cjs','coordination.cjs','CONTINUITY.md','continuity-acceptance.cjs','handoff-acceptance.cjs','clock-acceptance.cjs','mirror-acceptance.cjs','MIRROR.md','secure-backup.cjs','backup-acceptance.cjs','BACKUP.md','README.md','actions.md','SYNC.md']) {
     copy(path.join(__dirname,file));

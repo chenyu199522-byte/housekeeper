@@ -46,9 +46,14 @@ function connect(file,write) {
     return db;
   } catch (error) { db.close(); throw error; }
 }
+function validOwner(owner) {
+  // The desktop also has earlier, non-UUID profile IDs. Never use these as paths.
+  return typeof owner==='string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(owner)
+    && !['constructor','prototype'].includes(owner);
+}
 function ownerOf(db) {
   const owner = db.prepare('SELECT owner FROM identity WHERE id=1').get()?.owner;
-  check(typeof owner === 'string' && /^[0-9a-f-]{36}$/.test(owner), 'Missing Luna profile.');
+  check(validOwner(owner), 'Missing Luna profile.');
   const read = db.prepare('SELECT v FROM kv WHERE k=?');
   const current = read.get('chronos_current_user')?.v;
   const users = JSON.parse(read.get('chronos_users')?.v ?? 'null');
@@ -77,22 +82,26 @@ function temporary(dir) {
   fs.closeSync(fs.openSync(file,'wx',0o600));
   return file;
 }
+function seedDatabase(db,id) {
+  check(validOwner(id),'Unsupported desktop profile ID.');
+  db.exec('PRAGMA application_id='+appId+'; PRAGMA user_version=1;'+
+    'CREATE TABLE identity(id INTEGER PRIMARY KEY CHECK(id=1), owner TEXT NOT NULL, sha TEXT NOT NULL) STRICT;'+
+    'CREATE TABLE kv(k TEXT PRIMARY KEY,v TEXT NOT NULL) STRICT;'+
+    'CREATE TABLE audit(name TEXT PRIMARY KEY,value TEXT NOT NULL,sha TEXT NOT NULL) STRICT;');
+  const profile = {id,username:'Luna',currency:'USD',language:'zh',
+    modulesConfig:{archives:true,calendar:true,todo:true,journal:true,habits:true,finance:true,bookshelf:true,ubLedger:true}};
+  const put = db.prepare('INSERT INTO kv(k,v) VALUES(?,?)');
+  put.run('chronos_current_user', JSON.stringify(profile));
+  put.run('chronos_users', JSON.stringify([profile]));
+  db.prepare('INSERT INTO identity VALUES(1,?,?)').run(profile.id,checksum(db));
+}
 function initialize() {
   if (stat(primary)) return false;
   const temp = temporary(root);
   try {
     const db = connect(temp,true);
     try {
-      db.exec('PRAGMA application_id='+appId+'; PRAGMA user_version=1;'+
-        'CREATE TABLE identity(id INTEGER PRIMARY KEY CHECK(id=1), owner TEXT NOT NULL, sha TEXT NOT NULL) STRICT;'+
-        'CREATE TABLE kv(k TEXT PRIMARY KEY,v TEXT NOT NULL) STRICT;'+
-        'CREATE TABLE audit(name TEXT PRIMARY KEY,value TEXT NOT NULL,sha TEXT NOT NULL) STRICT;');
-      const profile = {id:randomUUID(),username:'Luna',currency:'USD',language:'zh',
-        modulesConfig:{archives:true,calendar:true,todo:true,journal:true,habits:true,finance:true,bookshelf:true,ubLedger:true}};
-      const put = db.prepare('INSERT INTO kv(k,v) VALUES(?,?)');
-      put.run('chronos_current_user', JSON.stringify(profile));
-      put.run('chronos_users', JSON.stringify([profile]));
-      db.prepare('INSERT INTO identity VALUES(1,?,?)').run(profile.id,checksum(db));
+      seedDatabase(db,randomUUID());
       db.exec('COMMIT');
     } finally { db.close(); }
     inspect(temp);
@@ -294,4 +303,5 @@ async function snapshot(name,copy,expectedUserId) {
     fs.unlinkSync(temp);
   }
 }
-module.exports = {open,withRuntime,root,primary,version,identifier,snapshot,checkSession,connect,validate,inspect,regular,folder,location,temporary,checksum};
+module.exports = {open,withRuntime,root,primary,version,identifier,snapshot,checkSession,connect,validate,inspect,regular,folder,location,temporary,checksum,
+  seedDatabase,attach,verifiedBridge,validOwner};

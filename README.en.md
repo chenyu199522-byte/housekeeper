@@ -40,7 +40,7 @@ An assistant with the right permissions can handle setup and record entries. Sch
 
 ## Upgrades and backups
 
-Back up before upgrading. Windows and Mac can [restore each other’s desktop backups](docs/desktop.md). A full restore replaces the destination records. Verify a copy in a clean environment first. **Luna cannot directly import a full desktop JSON backup.** See [Luna backup and recovery](luna/BACKUP.md).
+Back up before upgrading. Windows and Mac can [restore each other’s desktop backups](docs/desktop.md). A full restore replaces the destination records. Verify a copy in a clean environment first. Luna 1.0.4 cannot import a desktop JSON backup directly. Version 1.0.5 adds [offline desktop migration](luna/DESKTOP-IMPORT.md) for one selected profile in a fresh directory. See [Luna backup and recovery](luna/BACKUP.md).
 
 Under Settings → Auto Backup → Folder backups, choose a local folder, a synced folder or removable storage. Back up one profile or all profiles every 1–168 hours and keep 1–100 copies. Check upload completion in your cloud client.
 

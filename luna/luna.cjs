@@ -8,6 +8,8 @@ const commands = {
   commit:['raw','baseRevision','planDigest'], 'undo-preview':['undo'], 'undo-commit':['undo','baseRevision','planDigest'],
 };
 const usage = [
+  'desktop-import preview --file <absolute JSON path> [--user <source ID>] (see DESKTOP-IMPORT.md)',
+  'desktop-import apply|verify --file <absolute JSON path> --user <source ID> --sha256 <preview digest> [--confirm for apply]',
   'guide [--user <id>] | init | status | capabilities | profile set-zone --user <id> --zone <IANA zone>',
   'card add --user <id> --source <id> --name <product> [--type credit|debit] [--apply]',
   'query | read | preview | commit | result | undo-preview | undo-commit  --user <id>  < payload.json',
@@ -114,6 +116,7 @@ function profileInfo(rt){
     personalGuide:'node luna.cjs guide --user '+rt.userId,...onboarding};
 }
 async function main(action,args) {
+  if (action==='desktop-import') return require('./desktop-import.cjs').desktopImport(args,take,input);
   if (!action || action==='help' || action==='--help') return {usage,skill,guide:onboarding.guide};
   if (action==='guide') {
     const user=take(args,'--user');

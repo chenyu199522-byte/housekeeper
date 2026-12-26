@@ -6,11 +6,13 @@ import { validateWorkOwners } from './workIncomeIntegrity';
 import { financeWrite } from './financeWriteQueue';
 import { getDefaultFinanceCategories, normalizeFinanceCatalog } from './financeCategories';
 import { bankLedgerId } from './bankLedgerIndex';
-import { sourceKey } from './bankSourceAdapter';
+import { matchesOriginalTransaction, sourceKey, validSourceDate, type SourceTransaction } from './bankSourceAdapter';
+import { bankSourceFingerprint } from './bankImportState';
 import { financeChanged } from './financeCatalog';
 import { flushPendingEdits } from './pendingEdits';
 import { storageGetRaw, storageSetBatch, flushStorage, storageGeneration } from './storage';
 import { assertCollection, assertDebtPaymentLinks } from '../electron/backup-constraints.mjs';
+import { canonical } from '../electron/backup-format.mjs';
 
 type Row = Record<string,any>;
 type Invoke = (action:string,payload?:unknown)=>Promise<any>;
@@ -32,9 +34,23 @@ const invalid='同步记录不完整或不安全 / Invalid sync record';
 function check(value:unknown,msg=invalid):asserts value { if (!value) throw Error(msg); }
 const bankConflict='银行导入编号或回执存在冲突，请核对原始记录 / Incompatible bank identity or receipt. Sync paused.';
 const digest=/^[0-9a-f]{64}$/;
+// A later observation can put a posted desktop row back in review. Keep both
+// snapshots and the unresolved status. Only the posting date and classification
+// may differ; account, ID, hold predecessor, transaction date, pending flag,
+// cents, direction and description must still match the old exact fingerprint.
+function samePosting(state:string,source:SourceTransaction,tx:Row,fingerprint:string) {
+  if (state==='applied') return fingerprint===bankSourceFingerprint(source);
+  if (state!=='review'||typeof fingerprint!=='string') return false;
+  let saved;
+  try {saved=JSON.parse(fingerprint);} catch {return false;}
+  if (!Array.isArray(saved)||saved.length!==11 || !validSourceDate(saved[4]) ||
+      tx.assetDate!==saved[4] || typeof saved[9]!=='string' ||
+      !['expense','income','interest','transfer','settlement','unknown'].includes(saved[10])) return false;
+  return fingerprint===bankSourceFingerprint({...source,postedDate:saved[4],category:saved[9],kind:saved[10]});
+}
 // A paired profile has a different local UUID on every device. Use the same
-// owner alias as userId, but only for verified, newly created bank feed rows.
-// Existing and manually linked ledger IDs are never inferred from an amount.
+// owner alias as userId, but only for verified, generated bank feed rows.
+// Never derive a manual link from an amount, date, or bank account name.
 function bankIds(bank:Row|undefined,from:string,to:string) {
   const ids=new Map<string,string>();
   for(const job of bank?.controlJobs??[]) {
@@ -51,7 +67,33 @@ function bankIds(bank:Row|undefined,from:string,to:string) {
       ids.set(before,bankLedgerId(to,key));
     }
   }
-  return ids;
+  // Desktop bank receipts predate Luna's portableSources marker. An alias
+  // requires an exact, posted source, binding and original applied snapshot.
+  // No new authorization, bank job or synthetic receipt is persisted.
+  const desktop=new Set<string>(), sources=new Set<string>();
+  const bindings=new Map<string,string>();
+  for(const binding of bank?.bindings??[]) {
+    const key=binding.sourceAccountId;
+    bindings.set(key,bindings.has(key)?'':binding.accountId);
+  }
+  for(const r of bank?.records??[]) {
+    check(typeof r?.key==='string' && r.key && !sources.has(r.key),bankConflict);
+    sources.add(r.key);
+    if(!r.transactionId?.startsWith('bank-feed:') || ids.has(r.transactionId))continue;
+    const s=r.source, tx=r.applied, line=tx?.statementLines?.[0];
+    check(!r.identityHold && !r.ignoredEvidenceConflict && !r.legacyKey &&
+      !r.payoutGroup && !r.transferId && !r.ownTransferReceipt && !r.ownTransferDebit &&
+      s && s.key===r.key && s.key===sourceKey(s.accountId,s.id) && !s.pending && s.postedDate &&
+      matchesOriginalTransaction(s) && r.transactionId===bankLedgerId(from,r.key) &&
+      tx?.id===r.transactionId && tx.userId===from && tx.sourceType==='statement_import' && tx.sourceId===r.key &&
+      tx.assetAccountId && bindings.get(s.accountId)===tx.assetAccountId && tx.statementLines?.length===1 &&
+      line?.key===r.key && line.accountId===tx.assetAccountId && samePosting(r.state,s,tx,line.fingerprint) &&
+      line.amountCents===s.cents && Math.round(tx.amount*100)===s.cents &&
+      tx.type===(s.direction==='outflow'?'expense':'income'),bankConflict);
+    desktop.add(tx.id);
+    ids.set(tx.id,bankLedgerId(to,r.key));
+  }
+  return {ids,desktop};
 }
 // File hashes already bind the complete export, the source and local account.
 // A local preview revision, approval proof and timestamp are device-specific.
@@ -95,7 +137,8 @@ function remap(value:any,from:string,to:string,ids?:Map<string,string>):any {
     check(!/^(?:__proto__|constructor|prototype|password|passcodeHash|apiKey|accessToken|refreshToken|clientSecret|authRecoveryHash)$/i.test(k));
     if (k==='userId') { check(v===from); return [k,to]; }
     if (typeof v==='string'&&ids?.has(v)&&(/transactionId$/i.test(k)||
-      (k==='id'&&(value.sourceType==='statement_import'||value.module==='transactions'))))return [k,ids.get(v)];
+      (k==='id'&&(value.sourceType==='statement_import'||value.module==='transactions'||
+        (value.entryId && ['income','expense'].includes(value.type) && Number.isSafeInteger(value.cents))))))return [k,ids.get(v)];
     return [k,remap(v,from,to,k==='raw'?undefined:ids)];
   }));
 }
@@ -140,7 +183,7 @@ function portable(name:string,row:Row,permission:Permission) {
   return JSON.parse(JSON.stringify({batchId,digest,createdAt,applied,undoneAt,targets,moneyDelta,afterRevision:''}));
 }
 function verifyBankIds(rows:Row[],bank:Row|undefined,userId:string) {
-  const ids=bankIds(bank,userId,owner);
+  const {ids,desktop}=bankIds(bank,userId,owner);
   const records=new Map<string,Row>();
   for(const record of bank?.records??[]){
     if(!ids.has(record.transactionId))continue;
@@ -155,9 +198,7 @@ function verifyBankIds(rows:Row[],bank:Row|undefined,userId:string) {
   for(const row of rows){
     if(!ids.has(row.id)){
       // Do not migrate foreign profile IDs or silently accept unmarked aliases.
-      check(!row.id?.startsWith('bank-feed:@paired:')&&
-        !(row.sourceType==='statement_import'&&row.id?.startsWith('bank-feed:')&&
-          (ids.size||row.id!==bankLedgerId(userId,row.sourceId))),bankConflict);
+      check(!row.id?.startsWith('bank-feed:'),bankConflict);
       continue;
     }
     const record=records.get(row.id);
@@ -165,6 +206,12 @@ function verifyBankIds(rows:Row[],bank:Row|undefined,userId:string) {
       row.statementLines?.length===1&&row.statementLines[0].key===record.key&&
       row.assetAccountId===record.applied.assetAccountId&&row.amount===record.applied.amount&&
       row.type===record.applied.type,bankConflict);
+    if(desktop.has(row.id)){
+      const line=row.statementLines[0],original=record.applied.statementLines[0];
+      check(line.accountId===original.accountId && line.amountCents===original.amountCents &&
+        line.date===original.date && line.fingerprint===original.fingerprint,bankConflict);
+      if(record.state==='review')check(canonical(row)===canonical(record.applied),bankConflict);
+    }
     records.delete(row.id);
   }
   check(!records.size,bankConflict);
@@ -202,7 +249,7 @@ function load(userId:string,permission:Permission) {
   get('chronos_current_user');
   const collections:Record<string,Row[]>={};
   const records:RecordPair[]=[];
-  const outbound=scope==='journal'?undefined:bankIds(user.bankImport,userId,owner);
+  const outbound=scope==='journal'?undefined:bankIds(user.bankImport,userId,owner).ids;
   function add(key:string,v:any) {
     if(v!=null)records.push([key,remap(v,userId,owner,outbound)]);
   }
@@ -253,7 +300,10 @@ function load(userId:string,permission:Permission) {
       check(local!==undefined && local===bindingKeys(source),
         '银行绑定有变化。请先暂停本机自动导入，核对账户后再同步。 / Bank bindings changed. Pause automatic bank imports on this device and check the accounts before syncing.');
     }
-    const inbound=scope==='journal'?undefined:bankIds(source,owner,userId);
+    // An unchanged bank field is already local. Reverse the validated map,
+    // instead of interpreting a local receipt as a remote alias.
+    const inbound=scope==='journal'?undefined:pending.has('p/bankImport')?
+      bankIds(source,owner,userId).ids:new Map([...outbound].map(([id,alias])=>[alias,id]));
     const writes:[string,string][]=[];
     let changed=false;
     for(const name of fields) {
