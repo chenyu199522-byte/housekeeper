@@ -1,6 +1,6 @@
-# Housekeeper Luna · 0.2.0-test.2
+# Housekeeper Luna · 0.2.0-test.3
 
-Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。每条命令启动一个 Node.js 进程，执行完即退出。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
+Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。通常每条命令执行完即退出。只有手动运行的 `alerts watch` 会在前台持续扫描，退出后就停止。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
 
 **这是测试版。** 请先用模拟资料验收。使用 Node.js 24.x，运行打包好的版本不需要 Electron 或 npm。下载源码的用户请先看下方构建步骤。
 
@@ -25,6 +25,12 @@ node luna.cjs capabilities
 ```
 
 首次 `init` 创建独立的空白用户，重复执行会核对已有资料。后续会话先用 `status` 确认目录、用户和时区。如果原资料突然找不到，请先检查 `LUNA_HOME`，避免在其他目录误建新库。日期遵循运行环境的本地时区，可用 `TZ` 指定。
+
+## 工作和提醒
+
+- [薪资、班次与到账核对](PAYROLL.md)使用独立的 `payroll` 模块，保留司机日报。按日期查工资周期，实收用已有的收入流水关联。
+- [账单和提醒](ALERTS.md)默认关闭。先用 `alerts scan` 查看候选，授权后用 `alerts due` 或前台 `alerts watch` 取得待发记录。实际通知由调用方发送并回执。
+- 更新所有参与薪资同步的客户端后再配对。旧版无法解读一笔到账关联多个班次。首次验收请用全新目录和模拟数据。
 
 ## 助手协议
 
@@ -73,7 +79,7 @@ node luna.cjs sync due
 
 ## 构建与验收
 
-在仓库根目录使用桌面端锁定的构建依赖，输出目录应为空。仅使用现成分发包时，在解压目录直接运行最后三个测试脚本即可。验收使用临时目录中的合成数据。
+在仓库根目录使用桌面端锁定的构建依赖，输出目录应为空。仅使用现成分发包时，在解压目录直接运行下方六个测试脚本即可。验收使用临时目录中的合成数据。
 
 ```bash
 npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
@@ -83,12 +89,14 @@ node acceptance.cjs
 node core-acceptance.cjs
 node sync-acceptance.cjs
 node backup-acceptance.cjs
+node payroll-acceptance.cjs
+node alerts-acceptance.cjs
 ```
 
 使用与分享前请阅读包内 `LICENSE`、`LICENSE-KatanOS`、`NOTICE` 和第三方声明。
 
 ## English quick start
 
-Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. Run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md) and [optional synchronization](SYNC.md).
+Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. Run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md), [payroll](PAYROLL.md), [reminders](ALERTS.md) and [optional synchronization](SYNC.md). Update all participants before syncing payroll. Reminders are off by default. The caller must deliver pending items, deduplicate by notice ID and acknowledge delivery.
 
 The live ledger and manual SQLite snapshots are plaintext. Automatic backups are encrypted and retain two distinct versions. See [backup and recovery](BACKUP.md). Keep them outside shared folders. Recovery creates a separate read-only copy. Sync is opt-in. Automatic checks run after successful writes, or a scheduler can invoke `node luna.cjs sync due`. Recording a transaction or redemption does not submit it to an institution.

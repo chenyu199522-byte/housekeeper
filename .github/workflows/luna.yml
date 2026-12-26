@@ -61,5 +61,9 @@ jobs:
         run: node --test desktop/electron/sync-files.test.cjs
       - name: Verify encrypted retention and restore on disposable data
         run: node "$RUNNER_TEMP/luna-package/backup-acceptance.cjs"
+      - name: Verify payroll modes, settlement and cross-device replay
+        run: node "$RUNNER_TEMP/luna-package/payroll-acceptance.cjs"
+      - name: Verify reminders and acknowledgment on a disposable profile
+        run: node "$RUNNER_TEMP/luna-package/alerts-acceptance.cjs"
       - name: Verify financial round trips and the 24-hour interval
         run: node luna/integration.cjs "$RUNNER_TEMP/luna-package"

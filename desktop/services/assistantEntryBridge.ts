@@ -59,7 +59,7 @@ export async function executeAssistantCommand(userId: string, command: Assistant
   const clock = {localDate:localDateKey(), timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone};
   if (command.action === 'capabilities') {
     const user = db.profile.getCurrentUser();
-    const queryModules = assistantQueryCapabilities();
+    const queryModules = assistantQueryCapabilities(external);
     Object.assign(queryModules,{walletOfferUsage:{
       filters:['nodeId','query','id','date','limit','offset'],required:['nodeId'],
       fields:['id','merchant','merchantZh','cardRevision','status','start','end','progress','title'],
@@ -74,6 +74,14 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       exactQuote:true,evidenceMaxLength:500,fillMissingChannelOnly:true,maxRows:100,
     }});
     const contracts = {};
+    if(external)Object.assign(contracts,{payroll:{
+      version:1,owner:'profile',writes:'preview+commit',undo:'undo-preview+undo-commit',
+      create:'Omit id. Start a version by effectiveDate. salary requires cycle, salaryCents and basis (annual|monthly), hourly requires cycle and rateCents. Use workIncome for driver reports.',
+      cycles:['weekly','biweekly','semimonthly','monthly'],
+      shift:'Set id to the payroll version id. Local time HH:mm. Read back via payrollShifts.',
+      link:'Set id to the payroll version id, date inside its pay period and transactionId to an existing income. Verify expectedAmountCents first. No income is created.',
+      readback:['payroll','payrollShifts','payrollPeriods']
+    }});
     for (const id of availableExtensions(user)) {
       const {version,fields} = extension(id)!;
       contracts[id] = {version,fields,owner:'profile',writes:'preview+commit',undo:'undo-preview+undo-commit'};
@@ -99,7 +107,7 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       // Capture the selected records and the revision snapshot in the same synchronous turn.
       const user = db.profile.getCurrentUser();
       const rows = usage ? usage.queryOfferUsage(user,payload.query) : review ? review.queryOfferReview(user,payload.query) :
-        queryExtension(user,payload.query) ?? queryAssistantRecords(user, payload.query);
+        queryExtension(user,payload.query) ?? queryAssistantRecords(user, payload.query,external);
       const [result,revision] = await Promise.all([rows,assistantEntryRevision(userId)]);
       assertUser(userId, payload.expectedUserId);
       return {...result, revision};

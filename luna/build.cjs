@@ -14,6 +14,9 @@ function build(target) {
   if (fs.lstatSync(out).isSymbolicLink() || fs.readdirSync(out).length) throw Error('Use an empty output directory.');
   const sync = fs.existsSync(path.join(desktop, 'services/syncReplica.ts'));
   const contents = "export {executeAssistantCommand} from './services/assistantEntryBridge';" +
+    "export {recurringSchedule} from './services/recurringSchedule';" +
+    "export {requiredSubscriptions} from './services/requiredSubscriptions';" +
+    "export {accountBankState,accountSyncState} from './services/financeAccountModel';" +
     (sync ? "export {runSync} from './services/syncReplica';" : '');
   const result = esbuild.buildSync({
     absWorkingDir:desktop,
@@ -33,10 +36,9 @@ function build(target) {
   }
   // Only named source files and attribution texts may enter the package.
   for (const file of ['luna.cjs','runtime.cjs']) copy(path.join(__dirname,file));
-  for (const file of ['actions.cjs','acceptance.cjs','core-acceptance.cjs','sync-client.cjs',
-    'sync-acceptance.cjs','account.cjs','secure-backup.cjs','backup-acceptance.cjs','BACKUP.md','README.md','README.en.md','actions.md','SYNC.md']) {
-    const src = path.join(__dirname,file);
-    if (fs.existsSync(src)) copy(src);
+  for (const file of ['actions.cjs','alerts.cjs','alerts-acceptance.cjs','ALERTS.md','payroll-acceptance.cjs','PAYROLL.md','acceptance.cjs','core-acceptance.cjs','sync-client.cjs',
+    'sync-acceptance.cjs','account.cjs','secure-backup.cjs','backup-acceptance.cjs','BACKUP.md','README.md','actions.md','SYNC.md']) {
+    copy(path.join(__dirname,file));
   }
   const syncFiles = path.join(desktop,'electron/sync-files.cjs');
   if (fs.existsSync(syncFiles)) copy(syncFiles);

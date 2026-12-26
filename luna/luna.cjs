@@ -14,6 +14,8 @@ const usage = [
   'backup <name> [--user <id>] | restore <name> <new-copy> [--user <id>]',
   'status | capabilities | query | read | result  [--copy <name>]',
   'account status | account register|login|logout --user <id>',
+  'alerts status|scan|configure|due|ack|snooze --user <id>',
+  'alerts watch --user <id> [--interval <seconds>] [--cycles <count>]',
   'sync status|create|join|run|auto|due|disable|export-key|resolve-local [options]',
   'secure-backup status|run|cloud|restore|export-key|import-key [options]',
 ];
@@ -58,9 +60,44 @@ async function autoBackup(result){
     result.backup={ok:false,error:'Data saved. Backup failed. Check secure-backup status. Do not repeat the entry.'};
   }
 }
+// Foreground only. One JSON line per changed delivery, no network or daemon.
+async function watch(args, alerts) {
+  const user=take(args,'--user');
+  const interval=take(args,'--interval')??'60';
+  const cycles=take(args,'--cycles');
+  check(user && !args.length,'Use alerts watch --user <id> [--interval <seconds>] [--cycles <count>].');
+  check(/^[1-9]\d{0,4}$/.test(interval)&&Number(interval)<=86400,'--interval must be 1–86400 seconds.');
+  check(cycles===undefined||/^[1-9]\d{0,5}$/.test(cycles),'--cycles must be 1–999999.');
+  let previous=new Set(), scans=0, emitted=0;
+  const {setTimeout:sleep}=require('node:timers/promises');
+  do {
+    const out=await alerts(['due','--user',user],input);
+    scans++;
+    if(!out.enabled)return {userId:user,enabled:false,scans,emitted};
+    const current=new Set();
+    for(const item of out.items) {
+      const key=JSON.stringify([item.id,item.notifyAt]);
+      current.add(key);
+      if(previous.has(key))continue;
+      const line=JSON.stringify({ok:true,version,action:'alerts',event:'pending',userId:user,item});
+      if(!process.stdout.write(line+'\n'))await require('node:events').once(process.stdout,'drain');
+      emitted++;
+    }
+    previous=current;
+    if(scans===Number(cycles))break;
+    await sleep(Number(interval)*1000);
+  }while(true);
+  return {userId:user,enabled:true,scans,emitted};
+}
+
 async function main(action,args) {
   if (!action || action==='help' || action==='--help') return {usage};
   check(Number(process.versions.node.split('.')[0])>=24,'Use Node.js 24 or later.');
+  if (action==='alerts') {
+    const {alerts}=require('./alerts.cjs');
+    if(args[0]==='watch') return watch(args.slice(1),alerts);
+    return alerts(args,input);
+  }
   if (action==='account')return require('./account.cjs').accountCommand(args,input);
   if (action==='secure-backup'){
     require('./runtime.cjs').checkSession();

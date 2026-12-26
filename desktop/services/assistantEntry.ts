@@ -171,15 +171,24 @@ const appendFields:Record<string,Record<string,Validator>> = {
 };
 const checkFields = {itemId:name,isChecked:bool};
 const linkFields = {transactionId: (v:unknown) => typeof v==='string' && !!v.trim() && v.length<=4096, dueDate:date, date:text, amount:money, description:text};
-const moduleLabel = (module:string):string => ({...plannerLabels,taxAnnual:'年度税表',pointAccounts:'积分与里程',pointRedemptions:'积分兑换',settlements:'工作结算',timeUsage:'时间使用',countdowns:'倒计时',cardFlow:'资产管理',flowNodes:'卡片节点',weeklyCardIncome:'工作收入入卡',vehicles:'车辆资料',transfers:'账户转账'}[module]??moduleNames[module]);
-export interface AssistantEntryOperation {module:string;action:'create'|'update'|'removeEmptyDuplicate'|'append'|'check'|'classify'|'assign-payment-account'|'correct-migrated-expense'|'linkExpense'|'unlinkExpense'|'setup'|'record'|'markReceived'|'archive'|'restore'|'setLinks'|'setPayoutChannel'|'setLibraryArchived'|'setBenefit'|'setWalletProfile'|'reviewOfferTranslations'|'recordOfferUse'|'linkWalletAccount'|'confirmWalletCard'|typeof arrivalPlanActions[number];id?:string|number;data:Row}
+const moduleLabel = (module:string):string => ({...plannerLabels,payroll:'工作薪资',taxAnnual:'年度税表',pointAccounts:'积分与里程',pointRedemptions:'积分兑换',settlements:'工作结算',timeUsage:'时间使用',countdowns:'倒计时',cardFlow:'资产管理',flowNodes:'卡片节点',weeklyCardIncome:'工作收入入卡',vehicles:'车辆资料',transfers:'账户转账'}[module]??moduleNames[module]);
+export interface AssistantEntryOperation {module:string;action:'create'|'shift'|'link'|'update'|'removeEmptyDuplicate'|'append'|'check'|'classify'|'assign-payment-account'|'correct-migrated-expense'|'linkExpense'|'unlinkExpense'|'setup'|'record'|'markReceived'|'archive'|'restore'|'setLinks'|'setPayoutChannel'|'setLibraryArchived'|'setBenefit'|'setWalletProfile'|'reviewOfferTranslations'|'recordOfferUse'|'linkWalletAccount'|'confirmWalletCard'|typeof arrivalPlanActions[number];id?:string|number;data:Row}
 const walletFields={walletProduct:name,opened:(v:unknown)=>date(v)&&String(v)<=localDateKey()};
 const walletSourceKey=(v:unknown)=>typeof v==='string'&&!!v.trim()&&v.length<=10000&&!/[\u0000-\u001f\u007f]/.test(v);
 import {isPlanner,plannerLabels,plannerSchema,updatePlanner} from './assistantPlanner'
 import {supplementTax,taxAnnualSchema,taxChange,undoTax} from './assistantTaxAnnual'
 import {pointsSchema,updatePoints,redemptionSchema,recordRedemption} from './assistantPoints'
 import {appearanceSchema,updateAppearance} from './assistantAppearance'
+import {applyPayroll,validatePayrollOp} from './assistantPayroll'
 function writeSchema(module:string,action:string) {
+  if(module==='payroll') {
+    if(action==='create')return {fields:{kind:oneOf('salary','hourly','driver'),effectiveDate:date,name,
+      cycle:oneOf('weekly','biweekly','semimonthly','monthly'),salaryCents:cents,basis:oneOf('annual','monthly'),rateCents:cents},
+      required:['kind','effectiveDate']};
+    if(action==='shift')return {fields:{date,start:clock,end:clock,breakMinutes:integer},required:['date','start','end']};
+    if(action==='link')return {fields:{date,transactionId:linkFields.transactionId,expectedAmountCents:cents},required:['date','transactionId','expectedAmountCents']};
+    return;
+  }
   if(module==='taxAnnual')return action==='create'?taxAnnualSchema:undefined;
   if(isPlanner(module))return plannerSchema(module,action);
   if(module==='pointAccounts')return pointsSchema(action);
@@ -262,9 +271,9 @@ function writeSchema(module:string,action:string) {
 }
 export function assistantMutationCapabilities(user?:User,external=false):Record<string,Record<string,{fields:string[];required:string[]}>> {
   const modules = {};
-  for (const module of [...Object.keys(schemas),...Object.keys(plannerLabels),'taxAnnual','pointAccounts','pointRedemptions','appearance','cardFlow','timeUsage','workExpenses',...(user ? availableExtensions(user) : [])]) {
+  for (const module of [...Object.keys(schemas),...Object.keys(plannerLabels),'taxAnnual','pointAccounts','pointRedemptions','appearance','cardFlow','timeUsage','workExpenses',...(external?['payroll']:[]),...(user ? availableExtensions(user) : [])]) {
     const actions = {};
-    for (const action of ['create','update','append','check','classify','assign-payment-account','correct-migrated-expense','linkExpense','unlinkExpense','setup','record','markReceived','archive','restore','setLinks','setPayoutChannel','setLibraryArchived','setBenefit','setWalletProfile','recordOfferUse',...(external?['reviewOfferTranslations','removeEmptyDuplicate']:[]),'linkWalletAccount','confirmWalletCard',...arrivalPlanActions]) {
+    for (const action of ['create','update','append','check','classify','assign-payment-account','correct-migrated-expense','linkExpense','unlinkExpense','setup','record','markReceived','archive','restore','setLinks','setPayoutChannel','setLibraryArchived','setBenefit','setWalletProfile','recordOfferUse',...(external?['reviewOfferTranslations','removeEmptyDuplicate','shift','link']:[]),'linkWalletAccount','confirmWalletCard',...arrivalPlanActions]) {
       const schema=writeSchema(module,action);
       if (schema) actions[action]={fields:Object.keys(schema.fields),required:[...schema.required]};
     }
@@ -352,9 +361,16 @@ function parse(raw:string|unknown,external:boolean):Batch {
     if(op.action!=='create'&&op.action!=='record'&&op.id===undefined) throw new Error('修改操作必须指定准确记录 ID。');
     if(op.module==='countdownCategories' && op.id!==undefined) throw new Error('倒计时分类使用名称作为 ID，新建时只填写 name。');
     const label=isCatalogModule(op.module)?catalogLabels[op.module]:op.module==='workExpenses'?'日报费用':moduleLabel(op.module);
+    if(external&&op.module==='workIncome'&&op.data && Object.hasOwn(op.data,'mode'))
+      throw Error('workIncome 仅用于司机日报。工资请用 payroll/create，提供 kind、effectiveDate 和工资周期。Use payroll for salaried/hourly work.');
     allowed(op.data,Object.keys(schema.fields),label);
     for(const [key,value] of Object.entries(op.data)) if(!schema.fields[key](value)) throw new Error(`${label}字段 ${key} 的格式无效。`);
     for(const field of schema.required) if(op.data[field]===undefined) throw new Error(`${label}缺少 ${field}。`);
+    if(op.module==='payroll') {
+      if(!external)throw Error('工作薪资仅面向已授权的外部助手。');
+      if(op.action==='create'&&op.id!==undefined)throw Error('工作版本编号由系统分配。');
+      validatePayrollOp(op);
+    }
     if(op.module==='rewardOffers'&&Object.hasOwn(op.data,'cycleAnchor')&&
       (value.operations.length!==1||Object.keys(op.data).length!==1)) throw Error('ALLY300 首期规则迁移必须单独提交，不能混入其他字段或操作。');
     if(op.module==='transactions'&&op.data.walletCardId!==undefined) {
@@ -408,9 +424,10 @@ function readSnapshot(userId:string):Snapshot {
   }
   return {user:normalizeFinanceCatalog(user,[...categories]), collections};
 }
-function revisionInput(s:Snapshot,includeFlow=false,includeCountdowns=false,includeBoardCatalogs=true,includeAppearance=true,includePlanner=true,includeTax=true) {
+function revisionInput(s:Snapshot,includeFlow=false,includeCountdowns=false,includeBoardCatalogs=true,includeAppearance=true,includePlanner=true,includeTax=true,includePayroll=true) {
   return {userId:s.user.id,currency:s.user.currency,uberProjectId:s.user.uberProjectId,uberExchangeRate:s.user.uberExchangeRate,calendarCategories:s.user.calendarCategories,journalMoods:s.user.journalMoods,
     ...(includeTax ? {tax:s.user.financeModules?.tax??null} : {}),
+    ...(includePayroll ? {workIncome:s.user.workIncome??null} : {}),
     ...(includePlanner ? {planner:s.user.financeModules?.planner??null} : {}),
     ...(includeAppearance ? {rewardAssets:s.user.rewardAssets,pageAppearance:s.user.pageAppearance,displayDensity:s.user.displayDensity} : {}),
     ...(s.user.moduleData ? {moduleData:s.user.moduleData} : {}),
@@ -424,7 +441,8 @@ function revisionInput(s:Snapshot,includeFlow=false,includeCountdowns=false,incl
 // or non-tax entries. Tax supplements themselves require a full revision match.
 function undoRevision(s:Snapshot,receipt:AssistantEntryReceipt) {
   return digest(revisionInput(s,receipt.includesCardFlow,receipt.includesCountdowns,!!receipt.includesBoardCatalogs,
-    !!receipt.includesAppearance,!!receipt.includesPlanner,!!receipt.targets?.some(t=>t.module==='taxAnnual')));
+    !!receipt.includesAppearance,!!receipt.includesPlanner,!!receipt.targets?.some(t=>t.module==='taxAnnual'),
+    !!receipt.targets?.some(t=>t.module==='payroll')));
 }
 // Keep only one promise for a SHA-256 digest, never retain the parsed ledger.
 // This cache is for reads. Commit and undo revalidate a fresh snapshot after backup.
@@ -597,6 +615,13 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
     if(op.action==='archive') warnings.push('归档将从当前列表移除记录，请核对原 ID 和归档原因后提交。');
     const id=String(op.id??`assistant:${batch.batchId}:${index+1}`),key=op.action==='setPayoutChannel'?JSON.stringify([op.module,id,op.data.channelId]):`${op.module}:${id}`;
     if(seen.has(key)) throw new Error('一个批次不能重复操作同一记录。');seen.add(key);
+    if(op.module==='payroll'){
+      const entryId='assistant:'+batchDigest+':'+(index+1);
+      const {before,after}=applyPayroll(s.user,s.collections.transactions as Transaction[],
+        {id:op.action==='create'?entryId:id,action:op.action,data:op.data},entryId);
+      operations.push({module:op.module,action:op.action,id:after.id,label:moduleLabel(op.module),before,after});
+      continue;
+    }
     if(op.module==='taxAnnual'){
       operations.push(supplementTax(s.user,s.collections,op.data,batchDigest));
       warnings.push('只补录未关联的年度收入，不新增收支流水。请勿重复登记已有到账金额。');
@@ -910,6 +935,8 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
       delete row.walletProduct; delete row.opened;
     }
     if(op.module==='accounts' && old) {
+      if(patch.repaymentDay!==undefined&&(row.accountType!=='credit'||row.active===false||old.deleted))
+        throw Error('每月还款提醒仅支持已启用的信用卡。');
       if(row.name!==old.name||row.accountType!==old.accountType) {
         const product=profileOf(s.user,profileNodeId(id))?.product;
         if(isBusinessSapphire(row.name)||product==='sapphireBusiness')
@@ -1149,7 +1176,7 @@ function changesBetween(before:Snapshot,after:Snapshot):AssistantEntryChange[] {
   const oldPlanner=before.user.financeModules?.planner??null,planner=after.user.financeModules?.planner??null;
   if(canonical(oldPlanner)!==canonical(planner))changes.push({collection:'financePlanner',id:'planner',profile:true,
     before:clone(oldPlanner),after:clone(planner)});
-  for(const field of ['rewardAssets','pageAppearance','displayDensity'] as const) {
+  for(const field of ['rewardAssets','pageAppearance','displayDensity','workIncome'] as const) {
     const prior=before.user[field],next=after.user[field];
     if(canonical(prior)!==canonical(next))changes.push({collection:field,id:field,profile:true,
       before:prior===undefined?null:{value:clone(prior)},after:next===undefined?null:{value:clone(next)}});
@@ -1240,7 +1267,8 @@ export async function commitAssistantEntry(userId:string,preview:AssistantEntryP
     const timeUsage=appliedPlan.operations.filter(op=>op.module==='timeUsage').map(op=>op.after as TimeChangeReceipt);
     checkArrivalWindow(timeUsage);
     const backupEvidence=await backup(before,await digest({batchId:source.batch.batchId,digest:source.digest,revision:preview.baseRevision}));
-    const afterRevision=await digest(revisionInput(after,true,true,true,true,true,changes.some(c=>c.collection==='financeTax')));
+    const afterRevision=await digest(revisionInput(after,true,true,true,true,true,changes.some(c=>c.collection==='financeTax'),
+      source.batch.operations.some(op=>op.module==='payroll')));
     const receipt:AssistantEntryReceipt={batchId:source.batch.batchId,digest:source.digest,createdAt:source.timestamp,applied:source.batch.operations.length-appliedPlan.skipped,afterRevision,includesCardFlow:true,includesCountdowns:true,includesBoardCatalogs:true,includesAppearance:true,includesPlanner:true,changes};
     receipt.targets=appliedPlan.operations.map(({module,action,id,before,after},i)=>({module,action,id,
       ...(action==='linkWalletAccount'||action==='confirmWalletCard'?{linkedNodeId:after!.nodeId}:{}),
@@ -1342,6 +1370,10 @@ function undoSummary(receipt:AssistantEntryReceipt) {
         const fields = Object.keys({...from,...to}).filter(k => k !== 'id' && from?.[k] !== to?.[k]).sort();
         summary.push({module:change.id,id,fields});
       }
+      continue;
+    }
+    if(change.profile&&change.collection==='workIncome'){
+      for(const target of receipt.targets??[]) if(target.module==='payroll')summary.push({module:target.module,id:target.id});
       continue;
     }
     if(change.profile&&change.collection==='financeTax'){
@@ -1582,7 +1614,7 @@ async function commitUndo(userId:string,confirmed?:UndoConfirmation,localGuard?:
         else if(s.user.financeModules) delete s.user.financeModules.planner;
         continue;
       }
-      if(change.profile&&(change.collection==='rewardAssets'||change.collection==='pageAppearance'||change.collection==='displayDensity')){
+      if(change.profile&&['rewardAssets','pageAppearance','displayDensity','workIncome'].includes(change.collection)){
         if(change.before) s.user[change.collection]=clone(change.before.value);
         else delete s.user[change.collection];
         continue;

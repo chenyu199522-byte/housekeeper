@@ -80,14 +80,24 @@ export function getWork(uid: string) {
   if (state.links.length) {
     const byId = new Map(txs.map((tx) => [tx.id, tx]))
     const ambiguous = ambiguousWorkTransactions(txs)
-    const review = new Set(
-      state.links.filter((l) => workLinkIssue(l, byId.get(l.id), profile.uberProjectId, ambiguous)).map((l) => l.entryId),
-    )
-    for (const row of rows)
-      if (review.has(row.id)) {
-        row.linkReview = true
-        row.linked = false
+    const review = new Map<string, number>()
+    for (const l of state.links) {
+      if (!workLinkIssue(l, byId.get(l.id), profile.uberProjectId, ambiguous)) continue
+      for (const part of l.allocations ?? [{ entryId: l.entryId, cents: 0 }]) {
+        review.set(part.entryId, (review.get(part.entryId) ?? 0) + part.cents)
       }
+    }
+    for (const row of rows) {
+      if (!review.has(row.id)) continue
+      row.linkReview = true
+      row.linked = false
+      const disputed = review.get(row.id)!
+      if (disputed) {
+        row.received = (Math.round(row.received * 100) - disputed) / 100
+        row.due = (Math.round(row.due * 100) + disputed) / 100
+        row.status = '待核对'
+      }
+    }
   }
   // Even a payment removed from the ledger for settlement can later be restored.
   const reservedProjects = new Set<string>()
@@ -111,6 +121,7 @@ export function workRemovalBlock(data: ReturnType<typeof getWork>, jobId: string
   if (jobId === platformId && hadDriver) return '平台接单与运营档案共用，无法删除。'
   const job = state.jobs.find((j) => j.id === jobId)
   if (!job) return '这份工作已不存在，请刷新后重试。'
+  if (state.payroll?.some((v) => v.jobId === jobId)) return '这份工作已关联薪资历史，无法删除。'
   if (job.kind === 'hourly' && job.config.clock)
     return job.archived ? '请先恢复工作，再下班或取消打卡。' : '请先下班或取消打卡。'
   const advice = job.archived || job.kind === 'driver' ? '，无法删除。' : '，请归档保留历史。'

@@ -1,5 +1,8 @@
 import { db, COLLECTION_KEYS } from './db';
 import { activeProfile } from './assistantProfile';
+import type { Transaction, User } from '../types';
+import { workRows } from './workIncome';
+import { validateWorkOwners } from './workIncomeIntegrity';
 import { financeWrite } from './financeWriteQueue';
 import { getDefaultFinanceCategories } from './financeCategories';
 import { financeChanged } from './financeCatalog';
@@ -109,6 +112,10 @@ function load(userId:string) {
   function validate(){
     for(const name of allowed)assertCollection(name,collections[name]);
     assertDebtPaymentLinks(collections.transactions,collections.financeDebts);
+    if(user.workIncome){
+      workRows(user.workIncome);
+      validateWorkOwners([user as User],collections.transactions as Transaction[]);
+    }
     verifyLedger(collections.transactions.filter(t=>t.userId===userId),user.financeAccountTransfers??[]);
   }
   validate();

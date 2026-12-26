@@ -35,6 +35,11 @@ node luna.cjs action task --user "$profile" --source dot-msg-301 --text '取干�
 | 账户 `account` | `--name "..." --type debit --date YYYY-MM-DD --balance 1000.00`。信用卡用 `credit`，`--balance` 为期初可用额度，`--limit` 为总额度。未知期初请明确写 `--balance unknown` |
 | 分类 `category` | `--name "..."`，先查 categories，避免同类重复创建 |
 | 消费 `expense` / 收入 `income` | `--date today --amount 18.20 --category ID --description "..." --account ID`。支出可改用 `--card ID`，两者互斥。金额使用账本币种的主单位，最多两位小数 |
+| [工作模式](PAYROLL.md) `payroll` | `--mode salary --effective 2026-01-01 --salary 4000 --basis monthly --cycle monthly` 或 `--mode hourly --effective 2026-02-01 --rate 25 --cycle biweekly` |
+| 班次 `shift` | `--id 工作版本ID --date 2026-02-03 --start 09:00 --end 14:30 --break 30` |
+| 关联工资 `payroll-link` | `--id 工作版本ID --date 周期内日期 --transaction 收入流水ID --amount 125` |
+| 每月还款提醒 `payment-day` | `--id 信用账户ID --day 27`，不能据此推断发卡行实际账单日 |
+| 手填本期账单 `statement` | `--id 信用账户ID --date 2026-02-28 --remaining 123.45`，只登记已核对的截止日与剩余应还金额。已还清填 0。见[自动扫描与回执](ALERTS.md) |
 | 动作 `json` | `--operations '[{"module":"books","action":"append","id":"实际ID","data":{"notes":"补充"}}]'`，1 到 200 条，仍须通过共享协议的校验 |
 
 **日期与时区。** 可用 `YYYY-MM-DD`、`YYYY/MM/DD`、`2027年1月6日`，或 前天 / 昨天 / 今天 / 明天 / 后天，英文支持 day before yesterday / yesterday / today / tomorrow / day after tomorrow。时间可写 `下午3:30`、`3:30 PM`、`15:30`。周期可用 daily / weekly / monthly / yearly，须指定次数 1–366。跨午夜请省略 `--date`，为起止分别提供完整时刻。夏令时跳过的本地时间或重复小时会被拒绝，核实实际时刻后填写带偏移的 ISO 时间。计划跨时区或跨夏令时的周期日程时应核对每次发生时间。

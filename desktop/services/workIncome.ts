@@ -57,6 +57,18 @@ export interface WorkLink {
   cents: number
   postedDate?: string
   postedAccount?: string
+  /** Split only inside payroll. One ledger transaction retains one link. */
+  allocations?: { entryId: string; cents: number }[]
+}
+export interface PayrollVersion {
+  id: string
+  jobId: string
+  kind: 'salary' | 'hourly' | 'driver'
+  effectiveDate: string
+  cycle?: 'weekly' | 'biweekly' | 'semimonthly' | 'monthly'
+  salaryCents?: number
+  basis?: 'annual' | 'monthly'
+  rateCents?: number
 }
 export interface WorkState {
   version: 1
@@ -64,6 +76,7 @@ export interface WorkState {
   jobs: WorkJob[]
   entries: WorkEntry[]
   links: WorkLink[]
+  payroll?: PayrollVersion[]
 }
 export const platformId = 'work-platform'
 export function initialWork(): WorkState {
@@ -148,7 +161,7 @@ export function validateJob(job: WorkJob) {
     nonzero(c.salary, '薪资')
     choose(c.basis, ['年薪', '月薪'])
     choose(c.cycle, ['每月', '每月两次', '每两周', '每周'])
-    if (c.payday !== '月末' && !/^([1-9]|[12]\d|3[01])$/.test(c.payday)) throw Error('请填写 1 至 31 或月末')
+    if (!(c.payrollEstimate === '1' && c.payday === '') && c.payday !== '月末' && !/^([1-9]|[12]\d|3[01])$/.test(c.payday)) throw Error('请填写 1 至 31 或月末')
     if (minor(c.hours, '每周工时', true) > 16800) throw Error('一周最多 168 小时')
     minor(c.leave, '带薪假', true)
   }
@@ -287,6 +300,85 @@ function single(job: WorkJob, e: WorkEntry): WorkRow {
   }
 }
 
+export const payrollCycles = { weekly: '每周', biweekly: '每两周', semimonthly: '每月两次', monthly: '每月' }
+const divisors = { weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12 }
+const unit = 86400000
+export const payrollOrdinal = (date: string) => Date.parse(date + 'T00:00:00Z') / unit
+export const payrollDay = (day: number) => new Date(day * unit).toISOString().slice(0, 10)
+
+export function payrollPeriod(v: PayrollVersion, next: PayrollVersion | undefined, date: string) {
+  if (v.kind === 'driver' || !v.cycle) throw Error('司机收入请通过原 workIncome 日报查询与登记')
+  if (date < v.effectiveDate || (next && date >= next.effectiveDate)) throw Error('日期不在该工作生效范围内')
+  const begin = payrollOrdinal(v.effectiveDate), day = payrollOrdinal(date)
+  let start: number, end: number
+  if (v.cycle === 'monthly' || v.cycle === 'semimonthly') {
+    const month = date.slice(0, 7)
+    const first = payrollOrdinal(month + '-01')
+    const last = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0) / unit
+    start = v.cycle === 'semimonthly' && day >= first + 15 ? first + 15 : first
+    end = v.cycle === 'semimonthly' && day < first + 15 ? first + 14 : last
+  } else {
+    const length = v.cycle === 'weekly' ? 7 : 14
+    start = begin + Math.floor((day - begin) / length) * length
+    end = start + length - 1
+  }
+  // Fixed periods start on the effective day. Calendar periods use actual
+  // calendar days for partial starts and switches. Round only the final cents.
+  const from = Math.max(start, begin), to = next ? Math.min(end, payrollOrdinal(next.effectiveDate) - 1) : end
+  const annual = (v.salaryCents || 0) * (v.basis === 'monthly' ? 12 : 1)
+  const estimate = Math.round(annual * (to - from + 1) / (divisors[v.cycle] * (end - start + 1)))
+  return { periodStart: payrollDay(from), periodEnd: payrollDay(to), estimate }
+}
+
+export function shiftInterval(date: string, start: string, end: string) {
+  const first = payrollOrdinal(date) * 1440 + clock(start)
+  return [first, first + (clock(end) - clock(start) + 1440) % 1440]
+}
+
+// A payroll version belongs to a native job. Editing that job must not
+// rewrite its historical rate, move shifts outside its dates or leave orphans.
+function checkPayroll(state: WorkState, jobs: Map<string, WorkJob>, rows: WorkRow[]) {
+  if (state.payroll === undefined) return
+  if (!Array.isArray(state.payroll)) throw Error('工资版本格式无效')
+  const seen = new Set<string>()
+  for (const [i, v] of state.payroll.entries()) {
+    const job = jobs.get(v.jobId)
+    if (!job || job.kind !== v.kind || !['salary', 'hourly', 'driver'].includes(v.kind) ||
+        typeof v.id !== 'string' || !v.id.trim() || v.id.length > 120 || seen.has(v.id) ||
+        !validDate(v.effectiveDate) || v.effectiveDate < '1000-01-01' || v.effectiveDate > '9998-12-31' ||
+        (i && v.effectiveDate <= state.payroll[i - 1].effectiveDate))
+      throw Error('请核对工资版本、生效日和关联工作')
+    seen.add(v.id)
+    if (v.kind === 'driver') continue
+    const c = job.config
+    if (v.jobId !== v.id || !v.cycle || !Object.hasOwn(payrollCycles, v.cycle) || payrollCycles[v.cycle] !== c.cycle ||
+        (v.kind === 'hourly' && minor(c.rate) !== v.rateCents) ||
+        (v.kind === 'salary' && (v.salaryCents !== minor(c.salary) || v.basis !== (c.basis === '月薪' ? 'monthly' : 'annual'))))
+      throw Error('修改薪资或周期请指定新的生效日，保留旧工资版本')
+    const next = state.payroll[i + 1]
+    if (c.clock && (c.clock.slice(0, 10) < v.effectiveDate || next))
+      throw Error('工作打卡早于生效日，或切换前尚未下班')
+    const periods = new Set<string>()
+    const spans: number[][] = []
+    for (const row of rows) {
+      if (row.jobId !== v.jobId) continue
+      const { periodStart } = payrollPeriod(v, next, row.date)
+      if (row.values.payrollPeriod !== periodStart) throw Error('记录不属于这个工资周期')
+      if (v.kind === 'salary') {
+        if (periods.has(periodStart)) throw Error('本期工资单已存在，请核对原记录')
+        periods.add(periodStart)
+      } else {
+        if (minor(row.values.rate) !== v.rateCents) throw Error('班次时薪与该工作生效版本不符')
+        const span = shiftInterval(row.date, row.values.start, row.values.end)
+        if (next && span[1] > payrollOrdinal(next.effectiveDate) * 1440) throw Error('跨夜班次跨越工作切换日')
+        spans.push(span)
+      }
+    }
+    spans.sort((a, b) => a[0] - b[0])
+    if (spans.some(([a], n) => n > 0 && a < spans[n - 1][1])) throw Error('班次重复或重叠')
+  }
+}
+
 export function workRows(state: WorkState): WorkRow[] {
   if (
     !state ||
@@ -320,9 +412,11 @@ export function workRows(state: WorkState): WorkRow[] {
     }
     return row
   })
+  checkPayroll(state, jobs, rows)
   const index = new Map(rows.map((r) => [r.id, r]))
   const linked = new Set<string>()
   const sums = new Map<string, number>()
+  const allocations = new Map<string, number>()
   for (const l of state.links) {
     const row = index.get(l.entryId)
     if (
@@ -337,6 +431,31 @@ export function workRows(state: WorkState): WorkRow[] {
     )
       throw Error('财务关联无效')
     if (typeof l.id !== 'string' || !l.id.trim()) throw Error('财务关联无效')
+    if (l.allocations !== undefined) {
+      const seen = new Set<string>()
+      if (l.type !== 'income' || !Array.isArray(l.allocations) || l.allocations[0]?.entryId !== l.entryId ||
+          !row.values.payrollPeriod || !['salary', 'hourly'].includes(jobs.get(row.jobId)!.kind))
+        throw Error('工资关联无效')
+      let total = 0
+      for (const part of l.allocations) {
+        const target = index.get(part.entryId)
+        if (!target || target.jobId !== row.jobId || target.values.payrollPeriod !== row.values.payrollPeriod ||
+            seen.has(part.entryId) || !Number.isSafeInteger(part.cents) || part.cents <= 0)
+          throw Error('工资关联与工作周期不符')
+        seen.add(part.entryId)
+        total += part.cents
+        const cents = (allocations.get(part.entryId) || 0) + part.cents
+        if (cents > Math.round(target.gross * 100)) throw Error('工资关联金额超过该记录的应发金额')
+        allocations.set(part.entryId, cents)
+        target.received = cents / 100
+        target.due = (Math.round(target.gross * 100) - cents) / 100
+        target.status = target.due === 0 ? '已到账' : '部分到账'
+        target.linked = true
+      }
+      if (total !== l.cents) throw Error('工资关联总额与流水不符')
+      linked.add(l.id)
+      continue
+    }
     const key = l.type + ':' + l.entryId
     const cents = (sums.get(key) || 0) + l.cents
     if (cents > cashFor(jobs.get(row.jobId)!, row)[l.type]) throw Error('已关联的金额较大，请先核对财务记录')
@@ -344,6 +463,7 @@ export function workRows(state: WorkState): WorkRow[] {
     row.linked = true
     linked.add(l.id)
   }
+  for (const id of allocations.keys()) if (sums.has('income:' + id)) throw Error('工资记录不可重复关联')
   const batches = new Map<string, { row: WorkRow; qty: number; total: number; used: number; cost: number }>()
   const stock = rows.filter((r) => jobs.get(r.jobId)!.kind === 'business')
   for (const row of stock.filter((r) => r.values.kind === '买入')) {
@@ -395,7 +515,8 @@ export function reviseWork(state: WorkState, action: WorkJob | WorkEntry | { rem
   if ('remove' in action) {
     const removed = state.entries.find((e) => e.id === action.remove)
     if (!removed || state.jobs.find((j) => j.id === removed.jobId)?.archived) throw Error('请选择未归档工作的有效记录')
-    if (state.links.some((x) => x.entryId === action.remove)) throw Error('请先在工作记录中解除财务关联')
+    if (state.links.some((x) => x.entryId === action.remove || x.allocations?.some(p => p.entryId === action.remove)))
+      throw Error('请先在工作记录中解除财务关联')
     next.entries = state.entries.filter((e) => e.id !== action.remove)
   } else if ('config' in action) {
     const old = state.jobs.find((j) => j.id === action.id)
@@ -422,7 +543,20 @@ export function reviseWork(state: WorkState, action: WorkJob | WorkEntry | { rem
     const old = state.entries.find((e) => e.id === action.id)
     if (old && old.jobId !== action.jobId) throw Error('不能更改记录所属工作')
     if (!state.jobs.some((j) => j.id === action.jobId && !j.archived)) throw Error('请先恢复这份工作')
-    next.entries = old ? state.entries.map((e) => (e.id === action.id ? action : e)) : [...state.entries, action]
+    let entry = action
+    const versions = state.payroll ?? []
+    const version = versions.findIndex(v => v.jobId === action.jobId)
+    if (version >= 0) {
+      const { periodStart } = payrollPeriod(versions[version], versions[version + 1], action.date)
+      if (old && old.values.payrollPeriod !== periodStart) throw Error('不能跨工资周期移动已有记录')
+      entry = { ...action, values: { ...action.values, payrollPeriod: periodStart } }
+      if (old && state.links.some(l => l.entryId === old.id || l.allocations?.some(a => a.entryId === old.id))) {
+        const keys = new Set([...Object.keys(old.values), ...Object.keys(entry.values)])
+        if (old.date !== entry.date || [...keys].some(k => old.values[k] !== entry.values[k]))
+          throw Error('修改已关联的工资记录前请先核对并解除原关联')
+      }
+    }
+    next.entries = old ? state.entries.map((e) => (e.id === entry.id ? entry : e)) : [...state.entries, entry]
     if (action.values.punch && !old) {
       const job = state.jobs.find((j) => j.id === action.jobId)!
       if (job.kind !== 'hourly' || job.config.clock !== action.values.punch) throw Error('打卡状态已变更')
@@ -433,4 +567,6 @@ export function reviseWork(state: WorkState, action: WorkJob | WorkEntry | { rem
   return next
 }
 export const linkedAmount = (s: WorkState, id: string, type: 'income' | 'expense') =>
-  s.links.filter((x) => x.type === type && x.entryId === id).reduce((n, x) => n + x.cents, 0)
+  s.links.filter((x) => x.type === type).reduce((n, x) => n + (x.allocations
+    ? x.allocations.find(part => part.entryId === id)?.cents ?? 0
+    : x.entryId === id ? x.cents : 0), 0)

@@ -8,6 +8,8 @@ const actions = {
   task: '任务 便签 todo', 'task-set': '任务状态', reminder: '提醒',
   event: '日程 schedule', reschedule: '改期', habit: '习惯', checkin: '打卡 更正打卡',
   journal: '日记 diary', 'journal-append': '补记', book: '图书', archive: '档案',
+  payroll: '工作模式 薪资模式', shift: '班次', 'payroll-link': '关联工资',
+  statement: '本期账单', 'payment-day': '每月还款日',
   account: '账户', category: '分类', expense: '支出 消费', income: '收入', json: '动作',
 };
 
@@ -217,6 +219,37 @@ function buildAction(argv, context = {}) {
         }
         return create('accounts', data);
       }
+      case 'payment-day': {
+        const value = need('day');
+        if (!/^(?:[1-9]|[12]\d|3[01])$/.test(value)) throw Error('还款日须为 1–31 / invalid payment day');
+        return change('accounts', { repaymentDay: Number(value) });
+      }
+      case 'statement':
+        return change('accounts', { dueDate: day(), remainingDueCents: money(need('remaining'), true) });
+      case 'payroll': {
+        const kind = choice(need('mode'), { salary: '固定工资 月薪', hourly: '时薪', driver: '司机' }, '--mode');
+        const data = { kind, effectiveDate: resolveDay(need('effective'), context), ...optional('name') };
+        if (kind !== 'driver') data.cycle = choice(need('cycle'), {
+          weekly: '每周', biweekly: '每两周', semimonthly: '每月两次', monthly: '每月',
+        }, '--cycle');
+        if (kind === 'salary') {
+          data.salaryCents = money(need('salary'));
+          data.basis = choice(need('basis'), { monthly: '月薪', annual: '年薪' }, '--basis');
+        } else if (kind === 'hourly') data.rateCents = money(need('rate'));
+        return create('payroll', data);
+      }
+      case 'shift': {
+        const data = { date: day(), start: need('start'), end: need('end') };
+        const pause = take('break');
+        if (pause !== undefined) {
+          if (!/^(?:0|[1-9]\d{0,3})$/.test(pause)) throw Error('休息时间须为分钟数 / invalid break in minutes');
+          data.breakMinutes = Number(pause);
+        }
+        return change('payroll', data, 'shift');
+      }
+      case 'payroll-link': return change('payroll', {
+        date: day(), transactionId: need('transaction'), expectedAmountCents: money(need('amount')),
+      }, 'link');
       case 'expense':
       case 'income': {
         const data = { type: action, date: day(), description: need('description'), category: need('category'),

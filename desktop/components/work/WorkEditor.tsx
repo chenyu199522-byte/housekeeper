@@ -78,7 +78,7 @@ export default function WorkEditor({
   const [showError, warn] = useState(false)
   const { state, txs, profile, rows } = data
   const exists = state.entries.some((r) => r.id === draft.id)
-  const links = state.links.filter((l) => l.entryId === draft.id)
+  const links = state.links.filter((l) => l.entryId === draft.id || l.allocations?.some((p) => p.entryId === draft.id))
   const review = rows.find((r) => r.id === draft.id)?.linkReview
   const selling = k === 'business' && v.kind === '卖出'
   const titleLabel = k === 'studio' ? '项目名称' : k === 'sales' ? '名称' : '记录名称'
@@ -303,11 +303,14 @@ export default function WorkEditor({
           )}
           {links.map((l) => {
             const t = txs.find((tx) => tx.id === l.id)
+            const part = l.allocations?.find((p) => p.entryId === draft.id)
+            const split = (l.allocations?.length ?? 0) > 1
             const problem = workLinkIssue(l, t, profile.uberProjectId, ambiguous)
             return (
               <div key={l.id} className="wi-linked">
                 <span>
-                  {problem ? '待核对 · ' + problem + ' · 原关联' : '已关联'} ${money(l.cents)}
+                  {problem ? '待核对 · ' + problem + ' · 原关联' : '已关联'} ${money(part?.cents ?? l.cents)}
+                  {split && <> · {'整笔到账'} ${money(l.cents)}</>}
                   {t && (
                     <>
                       　{t.date?.slice(0, 10)} {t.description}{' '}
@@ -319,7 +322,7 @@ export default function WorkEditor({
                 <button
                   type="button"
                   onClick={() => {
-                    ask({kind:'unlink',title:'解除这笔财务关联？',detail:job.name+' · $'+money(l.cents)+'。财务中的原流水会保留。',
+                    ask({kind:'unlink',title:'解除这笔财务关联？',detail:job.name+' · $'+money(l.cents)+'。'+(split?'这笔到账关联了多个班次，将一起解除。':'')+'财务中的原流水会保留。',
                       accept:'确认解除',proceed:()=>{select({});void save({unlink:l.id})}})
                   }}
                 >

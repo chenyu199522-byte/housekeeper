@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
 const {DatabaseSync, backup} = require('node:sqlite');
-const version = '0.2.0-test.2';
+const version = '0.2.0-test.3';
 const requested = process.env.LUNA_HOME === undefined ? path.join(__dirname,'data') : path.resolve(process.env.LUNA_HOME);
 // macOS may alias /var to /private/var. Keep the final directory's link check
 // while using the same physical parent path as the sync transport.
@@ -130,6 +130,11 @@ function attach(db,write,userId,bundle) {
     db.prepare('INSERT OR REPLACE INTO audit(name,value,sha) VALUES(?,?,?)').run(name,raw,sha);
     const saved=db.prepare('SELECT value,sha FROM audit WHERE name=?').get(name);
     check(saved.sha===sha && digest(saved.value)===sha,'Snapshot verification failed.');
+    // Pre-write safety copies are separate from the assistant's replay/undo
+    // receipts. Keep two verified generations instead of growing quadratically.
+    if (name.startsWith('before-')) {
+      db.exec("DELETE FROM audit WHERE rowid IN (SELECT rowid FROM audit WHERE name GLOB 'before-*' ORDER BY rowid DESC LIMIT -1 OFFSET 2)");
+    }
     return {fileName:name,digest:sha};
   }
   const katanos = {

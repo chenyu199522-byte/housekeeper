@@ -25,6 +25,7 @@ import {accountCardStates, bankTransferOwnership, creditStatementSummary} from '
 import {bankSpendingPreview} from './financeBankSpending';
 import {getActualTotalIncome,platformIncomeOf} from './ub-ledger/income';
 import {workExpenseView} from './assistantWorkExpenses';
+import {payrollRows} from './assistantPayroll';
 import {settlementView} from './assistantSettlements';
 import {dailySettlementStatus} from './ub-ledger/operations';
 import {operatingCostRows,isOperatingCostTable} from './assistantOperatingCosts';
@@ -42,6 +43,9 @@ import {studioLimits} from './pageAppearance'
 import {financeViewModules,financeViewRows} from './assistantFinanceViews'
 const modules:Record<string,Descriptor> = {
   ...financeViewModules,
+  payroll:{source:'@payroll',fields:'jobId name kind effectiveDate endDate active cycle basis salaryCents rateCents',day:'effectiveDate'},
+  payrollPeriods:{source:'@payroll',fields:'versionId jobId name kind date periodStart periodEnd cycle grossCents receivedCents minutes shiftCount transactionIds needsReview',day:'date'},
+  payrollShifts:{source:'@payroll',fields:'versionId jobId date start end breakMinutes minutes grossCents periodStart periodEnd',day:'date'},
   appearance:{source:'@appearance',fields:'page name density controls base narrow'},
   workExpenses:{source:'ub:workExpenses',fields:'date vehicleId platform energyUsd washUsd tollUsd energyType energyPaymentAccountId linkedCosts',day:'date'},
   todos:{source:'todos',fields:'text color isCompleted createdAt',day:'createdAt'},
@@ -103,16 +107,18 @@ const modules:Record<string,Descriptor> = {
 
 function supportedFilters(module:string) {
   const d = modules[module], fields = d.fields.split(' ');
-  return ['id','query','limit','offset',...(d.day ? (['flowActivity','walletCards','cardEligibility','taxAnnual'].includes(module) ? ['date'] : ['date','from','to']) : []),
+  return ['id','query','limit','offset',...(d.day ? (['flowActivity','walletCards','cardEligibility','taxAnnual','payrollPeriods'].includes(module) ? ['date'] : ['date','from','to']) : []),
     ...(module==='walletCards' ? ['archived','merchant','amountCents','channel'] : []),...(module==='rewardAccounts'||module==='rewardRules' ? ['offerId'] : []),
     ...(d.accounts ? ['accountId'] : []),...(fields.includes('platform') ? ['platform'] : []),...(fields.includes('vehicleId') ? ['vehicleId'] : [])];
 }
 
-export function assistantQueryCapabilities() {
-  return Object.fromEntries(Object.entries(modules).map(([key, d]) => [key, {
+export function assistantQueryCapabilities(external=false) {
+  return Object.fromEntries(Object.entries(modules).filter(([,d])=>external||d.source!=='@payroll').map(([key, d]) => [key, {
     filters:supportedFilters(key), fields:['id', ...d.fields.split(' ')], ...(d.day ? {dateField:d.day} : {}),
     ...(key==='taxAnnual'?{dateScope:'calendarYear',amount:'amountCents includes reconciliation; do not add receipts',supplement:'taxAnnual/create only for a missing annual source; query by date and returned id'}:{}),
     ...(key==='cardEligibility'?{dateScope:'asOf',estimateOnly:true}:{}),
+    ...(key==='payroll'?{dateScope:'effectiveOnDay',rangeScope:'effectiveDate'}:{}),
+    ...(key==='payrollPeriods'?{dateScope:'containingPeriod',amount:'grossCents is expected pay. receivedCents links existing income and must not be added to ledger totals.'}:{}),
     ...(key==='pointAccounts'?{balance:'points includes includedEstimate; never add them together'}:{}),
     ...(key==='walletCards'?{walletProducts:walletProducts.map(({key,name,type})=>({key,name,type})),offerComparison:{
       required:['merchant','amountCents','channel'],channels:['store','online'],currency:'USD',
@@ -163,6 +169,7 @@ function offerSummary(offer:CardOffer,date:string) {
 function selectedRows(user:User, q:Request, anchor:string):Row[] {
   const {source}=modules[q.module], [kind,field]=source.split(':');
   const own = (key:string) => collection(key).filter(r=>r.userId===user.id);
+  if(source==='@payroll')return payrollRows(user,own('transactions') as Transaction[],q.module,q.date);
   if(source==='@financeView') return financeViewRows(user,q.module,own,anchor);
   if (kind==='profile') return user[field] || [];
   if (kind==='ub') {
@@ -359,11 +366,12 @@ function matchesText(value:unknown,needle:string):boolean {
   return value!==null && value!==undefined && normalize(String(value)).includes(needle);
 }
 
-export function queryAssistantRecords(user:User,input:unknown) {
+export function queryAssistantRecords(user:User,input:unknown,external=false) {
   const request=parseRequest(input);
   const q=request.module==='walletCards'&&typeof request.id==='string'?
     {...request,id:currentWalletCardId(user,request.id)}:request;
   const d=modules[q.module];
+  if(!external&&d.source==='@payroll')throw Error('工作薪资仅面向已授权的外部助手。');
   const from=q.date || q.from, to=q.date || q.to;
   const needle=q.query && normalize(q.query);
   const businessQuery=q.query&&['accounts','flowNodes','archivedFlowNodes','walletCards'].includes(q.module)&&isBusinessSapphire(q.query);
@@ -379,7 +387,9 @@ export function queryAssistantRecords(user:User,input:unknown) {
       if (q.module==='transactions') ids.push(...(row.statementLines || []).map(line=>line.accountId));
       if (!ids.includes(q.accountId) && !(['flowActivity','flowRecords'].includes(q.module) && ids.includes('account:'+q.accountId))) return false;
     }
-    if (from || to) {
+    // payrollRows already chose the version in force on this date. A range
+    // instead searches the dates on which versions took effect.
+    if ((from || to) && !(q.module==='payroll' && q.date)) {
       const inRange=(v:string)=>!!v && (!from || v>=from) && (!to || v<=to);
       if (q.module==='events') {
         const start=dayValue(row.start,true), endTime=Date.parse(row.end);

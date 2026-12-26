@@ -3,6 +3,7 @@ import type { User } from '../types'
 import { normalizeFinanceCatalog } from './financeCategories'
 import { driverJob, initialWork, platformId, type WorkEntry, type WorkJob } from './workIncome'
 import { getWork, saveWork, workRemovalBlock } from './workIncomeStore'
+import { applyPayroll } from './assistantPayroll'
 import { emptyUBState, UB_KEY } from './ub-ledger/state'
 
 const memory = vi.hoisted(() => new Map<string, string>())
@@ -41,6 +42,28 @@ beforeEach(() => {
 })
 
 describe('工作删除', () => {
+  it('keeps empty dated jobs and flags all affected shifts if the shared deposit changes', async () => {
+    const user: User = JSON.parse(memory.get('chronos_current_user')!)
+    const v = 'payroll-test'
+    applyPayroll(user, [], { action: 'create', id: v, data: {
+      kind: 'hourly', name: '模拟兼职', effectiveDate: '2024-05-01', cycle: 'weekly', rateCents: 2500,
+    } }, 'test')
+    seed([], user)
+    await expect(remove(v)).rejects.toThrow('薪资历史')
+    for (const date of ['2024-05-01','2024-05-02']) {
+      applyPayroll(user, [], { action: 'shift', id: v, data: { date, start: '09:00', end: '11:00' } }, 'shift-' + date)
+    }
+    const tx = { id: 'deposit', userId: owner, type: 'income', incomeType: 'salary', amount: 100,
+      category: 'salary', description: 'Test', date: '2024-05-07' } as const
+    applyPayroll(user, [tx], { action: 'link', id: v, data: {
+      date: '2024-05-01', transactionId: tx.id, expectedAmountCents: 10000,
+    } }, 'receipt')
+    seed([], user)
+    memory.set('chronos_transactions', JSON.stringify([tx]))
+    expect(book().rows.map(r => r.received)).toEqual([50,50])
+    memory.set('chronos_transactions', JSON.stringify([{ ...tx, incomeType: 'cashback' }]))
+    expect(book().rows.map(r => [r.received, r.linkReview])).toEqual([[0,true],[0,true]])
+  })
   it('removes only the selected empty job, leaves other profiles intact, and frees its name', async () => {
     const nextJob = { ...job, id: 'again' }
     const keep = { ...job, id: 'keep', name: '兼职' }

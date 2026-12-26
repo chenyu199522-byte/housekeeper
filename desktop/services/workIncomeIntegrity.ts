@@ -51,6 +51,8 @@ export function workLinkIssue(link: WorkLink, tx?: Transaction, driverProject?: 
   if (!tx) return '找不到原流水'
   if (ambiguous?.has(link.id)) return '流水编号或银行来源重复'
   if (!validDate(tx.date?.slice(0, 10))) return '原流水日期无效'
+  if (link.allocations && (tx.incomeClass === 'extra' ||
+      (tx.incomeType && !['salary', 'other_labor'].includes(tx.incomeType)))) return '原流水归属已变化'
   const source = origin(tx)
   if (!eligible(tx, driverProject) || (source && (source[1] !== link.entryId || source[2] !== link.type)))
     return '原流水归属已变化'
