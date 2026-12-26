@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { webcrypto } from 'node:crypto';
 import { COLLECTIONS, sealPortableBackup } from '../electron/backup-format.mjs';
 import { backupService } from '../services/backup';
@@ -106,11 +106,13 @@ it('routes a history entry through decryption and verification, then waits for c
   render(<Panel/>);
   const [restore] = await screen.findAllByRole('button', { name: 'Restore' });
   fireEvent.click(restore);
-  await screen.findByText('Checksum verified');
+  // The dialog's text mounts before showModal exposes the controls.
+  const dialog = within(await screen.findByRole('dialog', { name: 'Restore this backup?' }));
+  expect(dialog.getByText('Checksum verified')).toBeTruthy();
   expect(bridge.readListedBackup).toHaveBeenCalledWith('profile');
   expect(readProtectedBackup).toHaveBeenCalledWith({ encrypted: true });
   expect(db.restore).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm and restore' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirm and restore' }));
   await screen.findByRole('alert');
   expect(db.restore).toHaveBeenCalledWith(payload);
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -129,11 +131,14 @@ it('explicitly confirms the affected pairing and detaches it before an older res
   });
   render(<Panel/>);
   fireEvent.click((await screen.findAllByRole('button',{name:'Restore'}))[0]);
-  await screen.findByText('Save the pairing keys and folders first');
-  const button=screen.getByRole('button',{name:'Confirm and restore'}) as HTMLButtonElement;
+  const dialog = within(await screen.findByRole('dialog', { name: 'Restore this backup?' }));
+  expect(dialog.getByText('Save the pairing keys and folders first')).toBeTruthy();
+  const button=dialog.getByRole('button',{name:'Confirm and restore'}) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
   expect(deviceSync).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('checkbox',{name:/I saved the keys/}));
+  expect(db.restore).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole('checkbox',{name:/I saved the keys/}));
+  expect(button.disabled).toBe(false);
   fireEvent.click(button);
   await screen.findByRole('alert');
   expect(deviceSync).toHaveBeenLastCalledWith('test','forget',{token:'one-use'});
