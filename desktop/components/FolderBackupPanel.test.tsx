@@ -10,7 +10,7 @@ import { readProtectedBackup } from './Protection';
 import FolderBackupPanel from './FolderBackupPanel';
 
 vi.mock('../services/db', () => ({
-  db: { profile: { getCurrentUser: () => null }, restore: vi.fn() },
+  db: { profile: { getCurrentUser: () => null }, restore: vi.fn(), restoreProfileIds:()=>['test'] },
 }));
 vi.mock('./Protection', () => ({ readProtectedBackup: vi.fn(async raw => raw) }));
 
@@ -114,6 +114,30 @@ it('routes a history entry through decryption and verification, then waits for c
   await screen.findByRole('alert');
   expect(db.restore).toHaveBeenCalledWith(payload);
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('explicitly confirms the affected pairing and detaches it before an older restore',async()=>{
+  const payload=await fixture();
+  const deviceSync=vi.fn(async (_id:string,action:string,_data:unknown)=>action==='restore-plan'?
+    {token:'one-use',paired:[{id:'test',folder:'Shared folder'}]}:undefined);
+  vi.stubGlobal('katanos',{...bridge,deviceSync});
+  vi.spyOn(db.profile,'getCurrentUser').mockReturnValue(payload.currentUser);
+  bridge.readListedBackup.mockResolvedValue(payload);
+  const commit=vi.fn();
+  vi.mocked(db.restore).mockImplementationOnce(async (_payload,beforeCommit)=>{
+    await beforeCommit?.();commit();throw Error('cancelled test');
+  });
+  render(<Panel/>);
+  fireEvent.click((await screen.findAllByRole('button',{name:'Restore'}))[0]);
+  await screen.findByText('Save the pairing keys and folders first');
+  const button=screen.getByRole('button',{name:'Confirm and restore'}) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  expect(deviceSync).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('checkbox',{name:/I saved the keys/}));
+  fireEvent.click(button);
+  await screen.findByRole('alert');
+  expect(deviceSync).toHaveBeenLastCalledWith('test','forget',{token:'one-use'});
+  expect(deviceSync.mock.invocationCallOrder[1]).toBeLessThan(commit.mock.invocationCallOrder[0]);
 });
 
 it('allows file selection without a configured folder, supports cancel, and blocks corrupted files', async () => {

@@ -8,6 +8,12 @@ See what you owe, follow a purchase back to the card you used, and check which c
 
 Use the language switch in the sidebar. Open **Demo mode** to explore a sample profile. All screenshots show simulated accounts, transactions, offers and dates. Select an image to see it at full size.
 
+## Luna headless preview (source build)
+
+[Build and run Luna](luna/) · [Account and sync](luna/SYNC.md) · [Encrypted backups](luna/BACKUP.md)
+
+Use Node.js 24 on Linux to manage schedules, habits, journal entries, accounts and rewards. Sync is off by default and can check every 24 hours. Build the desktop app from the matching source to use the new settings. The earlier releases below predate this feature. Start with synthetic records.
+
 ## Cross-platform preview 1.0.3
 
 [Windows installer, Mac disk images, shared source and checksums](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.3) · [Automated tests](https://github.com/chenyu199522-byte/housekeeper/actions/workflows/desktop.yml)

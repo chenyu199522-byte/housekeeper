@@ -39,6 +39,7 @@ const applyArtworkTray = value => {
 };
 let assistantLauncher;
 let assistantSpeech;
+let resetSyncSession;
 let mainWindow = null;
 const {localFileName, desktopPolicy, externalTarget, diagnostic} = require('./desktopPolicy.cjs');
 const rendererPath = path.join(__dirname, '../dist/index.html');
@@ -161,7 +162,7 @@ const dataRoot=app.getPath('userData');
 const {sealJson,openJson,protectionEnabled,isSealed}=require('./protected-json.cjs');
 const {lock,serialize}=require('./protection-ipc.cjs').installProtection({
   ipcMain,getWindow:()=>mainWindow,dataRoot,names:USER_DATA_FILES,app,shell,
-  flush:()=>autosaveQueue.flush(),onLock:()=>{assistantSpeech?.cancel();artworkLibrary?.clearPreview()},
+  flush:()=>autosaveQueue.flush(),onLock:()=>{assistantSpeech?.cancel();artworkLibrary?.clearPreview();resetSyncSession?.()},
 });
 const externalAllowed=at=>!lock.blockExternal(at);
 const timersAllowed=()=>{const s=lock.state();return !s.cold&&!s.migrating&&(!s.locked||s.allowTimers)};
@@ -175,7 +176,7 @@ if (!restoreClassic && (process.platform === 'win32' || isMac)) {
   assistantLauncher = require('./assistant-launcher.cjs').installAssistantLauncher({
     ipcMain, getWindow:() => mainWindow, showWindow, refreshTray, dataRoot, initialLanguage, locked:()=>lock.check(),
     desktop:{BrowserWindow, screen, Menu, globalShortcut},
-    onClear:() => assistantSpeech?.cancel(),
+    onClear:() => {assistantSpeech?.cancel();resetSyncSession?.();},
   });
 }
 if (assistantLauncher && !isMac) {
@@ -808,6 +809,24 @@ const oldBackups=queuedBackups(dataRoot);
 const folderStore=folderBackups(dataRoot);
 function requireUnlocked() {
   if(lock.check()||lock.state().migrating)throw Error(nativeText('请先解锁管家。','Unlock Housekeeper first.'));
+}
+if (!restoreClassic && (isMac || process.platform === 'win32')) {
+  const {createSyncStore}=require('./sync-files.cjs');
+  resetSyncSession=require('./device-sync-ipc.cjs').installDeviceSync({
+    ipcMain, store:createSyncStore({root:dataRoot,safeStorage}),
+    authorize: userId=>{
+      requireUnlocked();
+      if (!assistantLauncher?.profileMatches(userId)) throw Error('Profile changed');
+    },
+    resolveFolder: folder=>backupDirectory(folder,dataRoot),
+    select: async event=>{
+      const {canceled,filePaths}=await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender),{
+        title:nativeText('选择跨设备同步文件夹','Choose a shared sync folder'),
+        properties:['openDirectory','createDirectory']
+      });
+      return canceled ? null : filePaths?.[0];
+    }
+  });
 }
 ipcMain.handle('katanos:driveBackupStatus', () => {
   requireUnlocked();

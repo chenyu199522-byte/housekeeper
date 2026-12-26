@@ -1,0 +1,291 @@
+import React,{useEffect,useId,useRef,useState} from 'react';
+import {ArrowLeftRight,Copy,Eye,EyeOff,FolderOpen,KeyRound,RefreshCw,ShieldCheck} from 'lucide-react';
+import {changeSync,deviceSyncBusy,pairingKey,syncEvent,syncStatus,type SyncStatus} from '../services/deviceSync';
+import './folder-backup.css';
+import './device-sync.css';
+
+type Props={userId:string;lang:string;locked?:boolean};
+type Mode='create'|'join'|'resolve'|'disable';
+
+function dateText(value:string|undefined,en:boolean) {
+  if (!value||!Number.isFinite(Date.parse(value))) return '—';
+  return new Date(value).toLocaleString(en?'en-US':'zh-CN',{dateStyle:'medium',timeStyle:'short'});
+}
+
+function localizedError(message:string|undefined,en:boolean) {
+  if (!message) return '';
+  const parts=message.split(' / ');
+  return parts.length===2 ? parts[en?1:0] : message;
+}
+
+const modules:Record<string,[string,string]>={
+  events:['日程','Calendar'],todos:['提醒事项','Reminders'],checklists:['清单','Checklists'],
+  habits:['习惯','Habits'],journal:['日记','Journal'],books:['图书','Books'],archives:['档案','Archives'],
+  archiveCatalogs:['档案分类','Archive categories'],assistantArchive:['助手归档','Assistant archive'],
+  assistantEntries:['助手操作','Assistant activity'],bankRewards:['银行活动','Bank offers'],
+  ubLedger:['工作账本','Work ledger'],transactions:['财务流水','Transactions'],financeDebts:['债务','Debts'],
+  financeRecurring:['长期订阅','Subscriptions'],financeBudgets:['预算','Budgets'],financeGoals:['目标','Goals'],
+  financeAccounts:['资产账户','Accounts'],financeAccountTransfers:['转账','Transfers'],
+  financeReminders:['财务提醒','Finance reminders'],financeCategoryDefinitions:['收支分类','Finance categories'],
+  financeProjects:['项目','Projects'],financeStatementImports:['账单导入','Statement imports'],
+  calendarCategories:['日历分类','Calendar categories'],journalMoods:['心情','Moods'],
+  'reminderBoard.countdowns':['倒计时','Countdowns'],'financeModules.tax':['税表','Tax forms'],
+  'financeModules.points':['积分','Points'],'financeModules.planner':['申请规划','Application planning'],
+  workIncome:['工作收入','Work income'],rewardAssets:['积分与里程','Points and miles'],
+  cardFlow:['卡夹','Wallet'],bankImport:['银行导入','Bank imports'],currency:['货币','Currency'],
+  financeReminderDismissals:['已读提醒','Dismissed reminders'],transactionDisplay:['流水显示','Transaction display'],
+  financeCategories:['收支类别','Finance categories'],moduleData:['模块记录','Module records'],
+  uberProjectId:['平台项目','Platform project'],uberExchangeRate:['平台汇率','Platform exchange rate'],
+  'reminderBoard.countdownCategories':['倒计时分类','Countdown categories'],
+};
+function conflictText(key:string,en:boolean) {
+  const [group,name,id]=key.split('/');
+  if (!['c','u','p'].includes(group)||!Object.hasOwn(modules,name)) return key;
+  const label=modules[name][en?1:0];
+  if (!id||id==='%40') return label;
+  try { return label+' · '+decodeURIComponent(id); } catch { return key; }
+}
+
+export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
+  const en=lang==='en';
+  const t=(zh:string,english:string)=>en?english:zh;
+  const id=useId();
+  const bridge=window.katanos;
+  const unavailable=!!(locked||bridge?.demoMode||!bridge?.deviceSync||!bridge?.chooseSyncFolder);
+  const [state,setState]=useState<SyncStatus>();
+  const [busy,setBusy]=useState(deviceSyncBusy);
+  const [doing,setDoing]=useState(false);
+  const [mode,setMode]=useState<Mode>();
+  const [folder,setFolder]=useState('');
+  const [account,setAccount]=useState('');
+  const [authReady,setAuthReady]=useState(false);
+  const [mismatch,setMismatch]=useState(false);
+  const password=useRef<HTMLInputElement>(null);
+  const repeated=useRef<HTMLInputElement>(null);
+  const keyInput=useRef<HTMLInputElement>(null);
+  const [shown,setShown]=useState('');
+  const [automatic,setAutomatic]=useState(false);
+  const [error,setError]=useState('');
+  const [copied,setCopied]=useState(false);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const generation=useRef(0);
+  const pending=useRef(false);
+  const disabled=busy||doing||unavailable;
+  const signedIn=state?.enabled&&state.loggedIn;
+  const clearCredentials=()=>{
+    for (const field of [password,repeated,keyInput]) if (field.current) field.current.value='';
+    setAuthReady(false);setMismatch(false);
+  };
+  const close=()=>{
+    clearCredentials();setMode(undefined);setAccount('');setFolder('');setAutomatic(false);setError('');
+  };
+  const failed=t('操作未完成，请检查同步账户、密码、原配对密钥和共享文件夹。',
+    'Could not complete the operation. Check the sync account, password, original pairing key and shared folder.');
+  const accountName=account.normalize('NFKC').trim().toLowerCase();
+  const accountValid=/^[\p{L}\p{N}@.+_-]{3,80}$/u.test(accountName);
+  function validateCredentials() {
+    const value=password.current?.value||'';
+    const length=[...value].length;
+    const other=repeated.current?.value||'';
+    setMismatch(mode==='create'&&!!other&&other!==value);
+    setAuthReady(!!value.trim()&&length>=12&&length<=128&&
+      (mode==='create'?value===other:!!keyInput.current?.value.trim()));
+  }
+
+  useEffect(()=>{
+    const token=++generation.current;
+    let request=0;
+    pending.current=false;
+    close();setState(undefined);setDoing(false);setCopied(false);setShown('');
+    if (unavailable) return;
+    function refresh() {
+      const serial=++request;
+      setBusy(deviceSyncBusy());
+      if (deviceSyncBusy()) return;
+      syncStatus(userId).then(status=>{
+        if (generation.current===token&&serial===request) setState(status);
+      }).catch(()=>{if (generation.current===token&&serial===request) setError(failed);});
+    }
+    refresh();
+    window.addEventListener(syncEvent,refresh);
+    return ()=>{generation.current++;window.removeEventListener(syncEvent,refresh);};
+  },[userId,unavailable,lang]);
+
+  useEffect(()=>{
+    if (!shown&&!copied) return;
+    const hide=()=>{setShown('');setCopied(false);};
+    const timer=window.setTimeout(hide,60000);
+    window.addEventListener('blur',hide);
+    return ()=>{window.clearTimeout(timer);window.removeEventListener('blur',hide);};
+  },[shown,copied]);
+
+  useEffect(()=>{
+    const node=dialog.current;
+    if (!mode||!node) return;
+    const reviewChanged=()=>{
+      if (mode==='resolve'&&!pending.current&&deviceSyncBusy()) {
+        close();
+        setError(t('同步状态已更新，请重新核对冲突。','Sync status changed. Review the conflicts again.'));
+      }
+    };
+    node.showModal();
+    window.addEventListener(syncEvent,reviewChanged);
+    return ()=>{window.removeEventListener(syncEvent,reviewChanged);node.close();};
+  },[mode]);
+
+  async function run(job:(active:()=>boolean)=>Promise<void>) {
+    if (disabled||pending.current) return;
+    const token=generation.current;
+    const active=()=>generation.current===token;
+    pending.current=true;setDoing(true);setError('');setCopied(false);setShown('');
+    try { await job(active); }
+    catch { if (active()) setError(failed); }
+    finally { if (active()) {pending.current=false;setDoing(false);} }
+  }
+  function submit(action:Parameters<typeof changeSync>[1],payload?:unknown) {
+    void run(async active=>{
+      const next=await changeSync(userId,action,payload);
+      if (!active()) return;
+      setState(next);
+      if ((mode==='create'||mode==='join')&&!next.loggedIn) {setError(next.error||failed);return;}
+      close();
+    });
+  }
+  function confirm() {
+    if (!mode||disabled) return;
+    if (mode==='resolve'||mode==='disable') {submit(mode);return;}
+    if (!folder||!accountValid||!authReady) return;
+    submit(mode,{folder,automatic,account:accountName,password:password.current?.value,
+      ...(mode==='join'?{key:keyInput.current?.value.trim()}:{})});
+    clearCredentials();
+  }
+  const choose=()=>run(async active=>{
+    const path=await bridge!.chooseSyncFolder!(userId);
+    if (active()) setFolder(path||'');
+  });
+  const showOrCopy=(copy:boolean)=>run(async active=>{
+    const secret=await pairingKey(userId);
+    if (!active()) return;
+    if (copy) {
+      await navigator.clipboard.writeText(secret);
+      if (active()) setCopied(true);
+    } else setShown(secret);
+  });
+  const warning=localizedError(error||state?.error,en);
+  const conflicts=state?.conflicts||0;
+  const details=state?.details||[];
+  const conflictList=<>
+    {details.length<conflicts&&<p>{en?`Showing ${details.length} of ${conflicts} conflicts. Confirming applies to all ${conflicts}.`:
+      `这里只列出 ${details.length} 条。确认后将处理全部 ${conflicts} 条冲突。`}</p>}
+    <ul className="sync-conflicts">{details.map((line,i)=><li key={i}>{conflictText(line,en)}</li>)}</ul>
+  </>;
+  const create=t('创建同步账户','Create sync account');
+  const join=t('登录并加入','Sign in and join');
+  const disable=t('停用并退出','Disable and sign out');
+  const resolve=t('采用本机版本','Use this device’s version');
+  const keyLabel=t('配对密钥','Pairing key');
+  const scheduleLabel=t('每 24 小时自动同步','Sync automatically every 24 hours');
+  const folderLabel=t('选择同步文件夹','Choose sync folder');
+  const scope=t('同步当前用户的财务、工作、日程、习惯、日记、图书和档案等记录。系统密钥和设备设置留在本机。',
+    'Sync this profile’s finances, work, calendar, habits, journal, books and archives. System keys and device settings stay here.');
+
+  return <section className="hk-fb hk-sync" aria-labelledby={id} translate="no">
+    <div className="fb-row"><h3 id={id}><ArrowLeftRight size={18}/>{t('跨设备同步','Device sync')}</h3>
+      <span className="fb-pill" data-enabled={!!signedIn}>
+        {unavailable?t('不可用','Unavailable'):busy?t('处理中','Working'):signedIn?
+          (state.automatic?t('自动同步','Automatic'):t('手动同步','Manual')):state?.accountId?t('已退出','Signed out'):state?t('已关闭','Off'):'—'}
+      </span>
+    </div>
+    <p>{scope}</p>
+    {!unavailable&&state?.account&&<div className="fb-row"><span>{t('同步账户','Sync account')}</span>
+      <strong><bdi>{state.account}</bdi></strong></div>}
+    {unavailable?<p>{bridge?.demoMode?t('体验模式不会连接同步文件夹。','Demo mode never connects to a sync folder.'):
+      t('请在已解锁的桌面版中设置同步。','Set up sync in the unlocked desktop app.')}</p>:
+      signedIn?<><div className="fb-destination">
+        <small>{t('共享文件夹','Shared folder')}</small><strong dir="ltr">{state.folder}</strong>
+        <div className="sync-stats">
+          <div><small>{t('上次成功','Last success')}</small><strong>{state.lastSuccess?dateText(state.lastSuccess,en):t('尚未同步','Not synced yet')}</strong></div>
+          {state.automatic&&<div><small>{t('下次同步','Next sync')}</small><strong>{dateText(state.nextDue,en)}</strong></div>}
+          {state.lastSuccess&&<div><small>{t('上次同步记录','Last sync')}</small><strong>{t('发送','Sent')} {state.sent??0} · {t('接收','Received')} {state.received??0}</strong></div>}
+        </div>
+      </div>
+      <div className="fb-row fb-schedule"><label><input type="checkbox" role="switch" checked={state.automatic}
+        disabled={disabled} onChange={e=>submit('configure',{automatic:e.target.checked})}/>{scheduleLabel}</label>
+        <div className="fb-actions"><button type="button" className="fb-primary" disabled={disabled} onClick={()=>submit('sync')}>
+          <RefreshCw size={15}/>{t('立即同步','Sync now')}</button>
+          <button type="button" disabled={disabled} onClick={()=>{setShown('');setMode('disable');}}>{disable}</button></div>
+      </div>
+      <p>{t('到期时若应用未打开，下次打开并解锁后补同步。停用会保留共享文件夹中的历史。',
+        'If the app is closed when sync is due, it catches up on the next unlocked launch. Disabling keeps shared history.')}</p>
+      {conflicts>0&&<div className="fb-confirm-info sync-warning" role="alert">
+        <strong>{en?`${conflicts} conflicting records`:`${conflicts} 条记录有冲突`}</strong>
+        <p>{t('两边版本都已保留。本次暂缓接收更新，请先核对冲突记录。','Both versions are kept. Incoming changes are paused until the conflicts are resolved.')}</p>
+        {conflictList}
+        <button type="button" disabled={disabled||!details.length} onClick={()=>setMode('resolve')}>{resolve}</button>
+      </div>}
+      </>:state&&<>
+        {state.accountId&&<p>{t('这份资料已绑定同步账户。请用原账户、密码和配对密钥重新登录。',
+          'This profile is linked. Sign in again with its original account, password and pairing key.')}</p>}
+        <div className="fb-actions">
+          {!state.accountId&&<button type="button" className="fb-primary" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
+          <button type="button" className={state.accountId?'fb-primary':''} disabled={disabled}
+            onClick={()=>{setAccount(state.account||'');setMode('join');}}>{join}</button>
+        </div>
+      </>}
+    {!unavailable&&signedIn&&<>
+      <div className="fb-row"><h4><KeyRound size={16}/>{keyLabel}</h4>
+        <div className="fb-actions"><button type="button" disabled={disabled} onClick={()=>shown?setShown(''):void showOrCopy(false)}>
+          {shown?<EyeOff size={15}/>:<Eye size={15}/>}{shown?t('隐藏密钥','Hide key'):t('显示密钥','Show key')}</button>
+          <button type="button" disabled={disabled} onClick={()=>void showOrCopy(true)}><Copy size={15}/>{copied?t('已复制','Copied'):t('复制密钥','Copy key')}</button></div>
+      </div>
+      {shown&&<code dir="ltr" className="sync-secret">{shown}</code>}
+      <p>{t('仅在自己的另一台设备上输入密钥。复制后请清理剪贴板，切勿将密钥存入共享文件夹。','Enter the key only on your other device. Clear the clipboard after copying. Keep the key out of the shared folder.')}</p>
+    </>}
+    {!!warning&&!mode&&<p role="alert" className="fb-warning">{warning}</p>}
+    {mode&&!unavailable&&<dialog ref={dialog} className="fb-dialog hk-sync-dialog" aria-labelledby={id+'-title'}
+      onCancel={event=>{event.preventDefault();if(!doing)close();}}>
+      <h3 id={id+'-title'}><ShieldCheck size={18}/>{mode==='create'?create:mode==='join'?join:mode==='disable'?disable:resolve}</h3>
+      {mode==='disable'?<p>{t('请先保存配对密钥。停用会退出同步账户并清除本机密钥，共享历史和账户绑定会保留。重新登录需要原账户、密码和密钥。',
+        'Save your pairing key first. Signing out removes it from this device. Your account link and shared history stay intact. You need the original account, password and key to sign in again.')}</p>:mode==='resolve'?<>
+        <p>{t('用本机版本解决上次发现的以下冲突。其他设备再次同步后会采用此版本，未冲突的记录仍会正常合并。',
+          'Use this device’s version for the conflicts listed below. Other devices apply that choice on their next sync. Other records still merge normally.')}</p>
+        {conflictList}
+      </>:<>
+        <p>{mode==='create'?t('在第一台设备选择专用文件夹。创建后保存配对密钥，其他设备需用同一账户、密码和密钥登录。',
+          'Choose a dedicated folder on your first device. Save the pairing key. Other devices require the same account, password and key.'):
+          t('选择第一台设备使用的同一共享文件夹，再输入那台设备上的配对密钥。',
+          'Select the same shared folder as the first device and enter its pairing key.')}</p>
+        <p>{t('账户只在配对设备之间验证，无第三方认证服务器，也不验证邮箱。请单独保存密码和密钥。',
+          'Only paired devices verify the account. There is no third-party authentication server or email verification. Keep the password and key safe.')}</p>
+        <label>{t('同步账户','Sync account')}<input className="sync-secret" value={account} disabled={disabled}
+          readOnly={!!(state?.accountId&&state.account)} onChange={e=>setAccount(e.target.value)}
+          autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={!!account&&!accountValid}
+          aria-describedby={id+'-account'}/></label>
+        <small id={id+'-account'}>{t('3–80 个字符，支持中文、英文、数字或邮箱，不区分大小写。','Use 3–80 letters or numbers, or an email address. Case does not matter.')}</small>
+        <label>{t('同步密码','Sync password')}<input ref={password} className="sync-secret" type="password" autoComplete="off"
+          aria-describedby={id+'-password'} disabled={disabled} onChange={validateCredentials}/></label>
+        <small id={id+'-password'}>{t('12–128 个字符，不能全为空格。','Use 12–128 characters, including a non-space character.')}</small>
+        {mode==='create'?<label>{t('确认密码','Confirm password')}<input ref={repeated} className="sync-secret" type="password" autoComplete="off"
+          aria-invalid={mismatch} disabled={disabled} onChange={validateCredentials}/></label>:
+          <label>{keyLabel}<input ref={keyInput} className="sync-secret" type="password" autoComplete="off" dir="ltr"
+            maxLength={1024} disabled={disabled} onChange={validateCredentials}/></label>}
+        {mismatch&&<p role="alert" className="fb-warning">{t('两次输入的密码不一致。','Passwords do not match.')}</p>}
+        <div className="fb-confirm-info"><bdi dir="ltr">{folder||t('未选择文件夹','No folder selected')}</bdi>
+          <button type="button" disabled={disabled} onClick={()=>void choose()}><FolderOpen size={15}/>{folderLabel}</button>
+        </div>
+        <p>{t('请自行在每台设备上连接这个文件夹。资料敏感，请限制访问。传输取决于设备在线及文件夹同步进度。同步前请单独备份。',
+          'Connect the folder on each device yourself. Restrict access to this sensitive data. Delivery depends on connectivity and folder sync. Keep a separate backup.')}</p>
+        <label className="sync-auto"><input type="checkbox" disabled={disabled} checked={automatic}
+          onChange={e=>setAutomatic(e.target.checked)}/>{scheduleLabel}</label>
+      </>}
+      {error&&<p role="alert" className="fb-warning">{warning}</p>}
+      <div className="fb-actions"><button type="button" disabled={doing} onClick={close}>{t('取消','Cancel')}</button>
+        <button type="button" className={mode==='resolve'||mode==='disable'?'fb-confirm':'fb-primary'}
+          disabled={disabled||(mode==='resolve'?(!conflicts||!details.length):mode==='disable'?!signedIn:(!folder||!accountValid||!authReady))}
+          onClick={confirm}>
+          {mode==='create'?create:mode==='join'?join:mode==='disable'?t('确认退出','Confirm sign out'):t('确认采用本机版本','Confirm local version')}
+        </button>
+      </div>
+    </dialog>}
+  </section>;
+}

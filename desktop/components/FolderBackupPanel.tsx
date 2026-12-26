@@ -8,6 +8,7 @@ import { backupService, type BackupFileInfo } from '../services/backup';
 import { db, type BackupPayload } from '../services/db';
 import { COLLECTIONS, verifyBackup } from '../electron/backup-format.mjs';
 import { readProtectedBackup } from './Protection';
+import { deviceSyncBusy, planRestore, restoreWithoutSync, syncEvent, type RestorePlan } from '../services/deviceSync';
 import './folder-backup.css';
 
 type Props = {
@@ -19,7 +20,7 @@ type Props = {
   saving: boolean;
   onChange: (settings: BackupSettings) => void;
 };
-type Candidate = { payload: BackupPayload; name: string };
+type Candidate = { payload: BackupPayload; name: string; plan?:RestorePlan };
 type Notice = { text: string; failed?: boolean };
 type Previous = { count: number; folder: string };
 type Job = 'select' | 'write' | 'read' | 'restore' | 'export';
@@ -80,6 +81,8 @@ function RestoreDialog({ candidate, en, busy, onCancel, onConfirm }: {
     return () => node.close();
   }, []);
   const { payload, name } = candidate;
+  const paired=candidate.plan?.paired||[];
+  const [confirmed,setConfirmed]=useState(false);
   const scoped = payload.scope === 'user';
   const profile = payload.currentUser?.username || payload.data?.users?.[0]?.username;
   return <dialog className="fb-dialog" ref={dialog} aria-labelledby={heading} aria-busy={busy}
@@ -99,12 +102,22 @@ function RestoreDialog({ candidate, en, busy, onCancel, onConfirm }: {
         : '将覆盖文件中对应用户的资料，其他用户的资料保留。')
       : (en ? 'This backup can replace data and settings for every profile on this device.'
         : '这份备份可能覆盖本机所有用户的资料和设置。')}</p>
+    {!!paired.length&&<div className="fb-confirm-info">
+      <strong>{en?'Save the pairing keys and folders first':'请先保存配对密钥和目录'}</strong>
+      {paired.map(({id,folder})=><small key={id} translate="no">
+        {payload.data?.users?.find(profile=>profile.id===id)?.username||id} · <bdi>{folder}</bdi>
+      </small>)}
+      <p>{en?'Restoring signs these profiles out before replacing data. Account links and shared history are kept. Sign back in with the original account, password and pairing key. Missing records in this backup will not count as deletions.':
+        '恢复前以上资料会在本机退出同步。账户绑定和共享历史会保留。请使用原账户、密码和配对密钥重新登录，旧备份缺少的记录不会被视为删除。'}</p>
+      <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>
+        {' '}{en?'I saved the keys and agree to sign out':'我已保存密钥，同意在本机退出同步'}</label>
+    </div>}
     <p className="fb-warning">{en
       ? 'This cannot be undone. Back up any changes you need first. The app will reload after recovery.'
       : '恢复无法撤销。请先备份需要保留的改动，成功后将重新加载。'}</p>
     <div className="fb-actions">
       <button type="button" autoFocus disabled={busy} onClick={onCancel}>{en ? 'Cancel' : '取消'}</button>
-      <button className="fb-confirm" type="button" disabled={busy} onClick={onConfirm}>
+      <button className="fb-confirm" type="button" disabled={busy||!!paired.length&&!confirmed} onClick={onConfirm}>
         {busy ? (en ? 'Restoring…' : '正在恢复…') : (en ? 'Confirm and restore' : '确认覆盖并恢复')}
       </button>
     </div>
@@ -132,6 +145,12 @@ export default function FolderBackupPanel({ userId, lang, saved, draft, dirty, s
   const [loading, setLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const [last, setLast] = useState(current);
+  const [syncing,setSyncing] = useState(deviceSyncBusy);
+  useEffect(() => {
+    const update=()=>setSyncing(deviceSyncBusy());
+    window.addEventListener(syncEvent,update);
+    return ()=>window.removeEventListener(syncEvent,update);
+  },[]);
   const disabled = demo || saving || !!job || !!candidate;
   const folderChanged = folderPath !== settings.folderPath;
   const oldInterval = !settings.intervalHours && (settings.interval === '30m' || settings.interval === 'monthly');
@@ -212,7 +231,9 @@ export default function FolderBackupPanel({ userId, lang, saved, draft, dirty, s
         select: en ? 'Could not open the folder picker.' : '无法打开文件夹选择器。',
         write: en ? 'Backup failed. Check that the drive is online and the folder is writable.' : '备份失败，请检查磁盘是否在线、文件夹是否可写。',
         read: en ? 'Unable to validate this backup. Choose an intact backup file.' : '文件无法读取或未通过校验，请选择完整的备份文件。',
-        restore: en ? 'Restore failed. Check the file and profile before retrying.' : '恢复失败，请核对文件和用户资料后重试。',
+        restore: candidate?.plan?.paired.length
+          ? (en ? 'Restore failed. Check the backup and pairing status before retrying.' : '恢复失败，请核对备份和配对状态后重试。')
+          : (en ? 'Restore failed. Check the file and profile before retrying.' : '恢复失败，请核对文件和用户资料后重试。'),
         export: en ? 'Could not save the copy. The original queue is unchanged.' : '另存失败，原队列保持不变。',
       };
       setCandidate(undefined);
@@ -249,12 +270,13 @@ export default function FolderBackupPanel({ userId, lang, saved, draft, dirty, s
     if (listed && (listed.scope !== payload.scope || !payload.integrity ||
         (listed.scope === 'user' && payload.userId !== userId))) throw Error('scope');
     await verifyBackup(payload);
-    if (active()) setCandidate({ name, payload });
+    const plan=await planRestore(userId,db.restoreProfileIds(payload));
+    if (active()) setCandidate({ name, payload, plan });
   });
 
   const restore = () => run('restore', async () => {
     if (!candidate) return;
-    await db.restore(candidate.payload);
+    await restoreWithoutSync(userId,candidate.plan,candidate.payload);
     window.location.reload();
   });
 
@@ -348,7 +370,7 @@ export default function FolderBackupPanel({ userId, lang, saved, draft, dirty, s
           <button type="button" disabled={disabled || !folderPath || folderChanged || loading} onClick={() => setRefresh(value => value + 1)}>
             <RefreshCw size={14}/>{en ? 'Refresh' : '刷新'}
           </button>
-          <button type="button" disabled={disabled} onClick={() => input.current?.click()}>
+          <button type="button" disabled={disabled || syncing} onClick={() => input.current?.click()}>
             <ArchiveRestore size={15}/>{en ? 'Restore from file' : '从文件恢复'}
           </button>
           <input type="file" hidden accept=".json,application/json" ref={input} onChange={event => {
@@ -370,7 +392,7 @@ export default function FolderBackupPanel({ userId, lang, saved, draft, dirty, s
             <small>{formatTime(file.mtime, en)} · {formatSize(file.size)} · {file.scope === 'all'
               ? (en ? 'All profiles' : '所有资料') : (en ? 'Current profile' : '当前用户')}</small>
           </div></div>
-          <button type="button" disabled={disabled || !native?.readListedBackup}
+          <button type="button" disabled={disabled || syncing || !native?.readListedBackup}
             onClick={() => inspect(file.name, () => native!.readListedBackup(file.path), file)}>
             {en ? 'Restore' : '恢复'}
           </button>
@@ -391,7 +413,7 @@ export default function FolderBackupPanel({ userId, lang, saved, draft, dirty, s
       <p>{en ? 'Automatic delivery has stopped. Pending copies: ' : '旧版自动交付已停用，待交付 '}{legacy.count}
         {en ? '.' : ' 份。'}{!folderPath && (en ? ' Choose a folder above to resume scheduled backups.' : '如需继续自动备份，请在上方重新选择文件夹。')}</p>
     </aside>}
-    {candidate && <RestoreDialog candidate={candidate} en={en} busy={job === 'restore'}
+    {candidate && <RestoreDialog candidate={candidate} en={en} busy={job === 'restore' || syncing}
       onCancel={() => setCandidate(undefined)} onConfirm={restore}/>}
   </section>;
 }

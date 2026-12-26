@@ -1,0 +1,51 @@
+'use strict';
+// Build from the same checked-out services and pinned compiler as the desktop.
+const fs = require('node:fs');
+const path = require('node:path');
+const {createHash} = require('node:crypto');
+const {createRequire} = require('node:module');
+const desktop = path.resolve(__dirname, '../desktop');
+const esbuild = createRequire(path.join(desktop, 'package.json'))('esbuild');
+
+function build(target) {
+  if (!target) throw Error('Usage: node build.cjs <empty-output-directory>');
+  const out = path.resolve(target);
+  fs.mkdirSync(out, {recursive:true});
+  if (fs.lstatSync(out).isSymbolicLink() || fs.readdirSync(out).length) throw Error('Use an empty output directory.');
+  const sync = fs.existsSync(path.join(desktop, 'services/syncReplica.ts'));
+  const contents = "export {executeAssistantCommand} from './services/assistantEntryBridge';" +
+    (sync ? "export {runSync} from './services/syncReplica';" : '');
+  const result = esbuild.buildSync({
+    absWorkingDir:desktop,
+    stdin:{contents, resolveDir:desktop, loader:'ts'},
+    write:false, bundle:true, platform:'node', target:'node24', format:'cjs',
+    // The registry references lazy desktop pages. Their styles have no role in a CLI.
+    loader:{'.css':'empty'},
+    legalComments:'inline', define:{'import.meta.env.DEV':'false', 'import.meta.env.PROD':'true'},
+  });
+  const bytes = result.outputFiles[0].contents;
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  fs.writeFileSync(path.join(out,'bridge.cjs'),bytes,{flag:'wx'});
+  fs.writeFileSync(path.join(out,'bridge.cjs.sha256'),digest+'  bridge.cjs\n',{flag:'wx'});
+  function copy(from, name = path.basename(from)) {
+    if (fs.lstatSync(from).isSymbolicLink()) throw Error('Unexpected link: '+name);
+    fs.cpSync(from,path.join(out,name),{recursive:true,force:false,errorOnExist:true});
+  }
+  // Only named source files and attribution texts may enter the package.
+  for (const file of ['luna.cjs','runtime.cjs']) copy(path.join(__dirname,file));
+  for (const file of ['actions.cjs','acceptance.cjs','core-acceptance.cjs','sync-client.cjs',
+    'sync-acceptance.cjs','account.cjs','secure-backup.cjs','backup-acceptance.cjs','BACKUP.md','README.md','README.en.md','actions.md','SYNC.md']) {
+    const src = path.join(__dirname,file);
+    if (fs.existsSync(src)) copy(src);
+  }
+  const syncFiles = path.join(desktop,'electron/sync-files.cjs');
+  if (fs.existsSync(syncFiles)) copy(syncFiles);
+  for (const file of ['LICENSE','LICENSE-KatanOS','NOTICE','THIRD_PARTY_NOTICES.md','AUTHORS',
+    'HOUSEKEEPER-CHANGES.txt','docs/distribution-licenses','docs/bank-rewards/Bank-Bonus-Tracker-LICENSE']) {
+    copy(path.join(desktop,file));
+  }
+  console.log(JSON.stringify({ok:true,bridge:digest,sync,files:fs.readdirSync(out)}));
+}
+
+if (require.main === module) build(process.argv[2]);
+module.exports = {build};

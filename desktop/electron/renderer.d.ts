@@ -36,6 +36,8 @@ declare global {
       reloadDemoPreview?: () => Promise<boolean>;
       artwork?: import("../services/artwork").ArtworkBridge;
       openDemo?: () => Promise<void>;
+      chooseSyncFolder?: (userId:string) => Promise<string|null>;
+      deviceSync?: (userId:string,action:string,payload?:unknown) => Promise<any>;
       lockStatus?:()=>Promise<ProtectionState>
       lockNow?:()=>Promise<ProtectionState>
       unlock?:(password:string)=>Promise<ProtectionState>

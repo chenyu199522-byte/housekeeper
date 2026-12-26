@@ -131,6 +131,26 @@ describe('本地文件夹备份', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it('includes omitted local profiles in a full restore but leaves them out of a scoped restore',()=>{
+    const incoming={...owner,id:'profile-in-snapshot'} as User;
+    expect(db.restoreProfileIds({scope:'all',data:{users:[incoming]},currentUser:incoming}))
+      .toEqual([owner.id,other.id,incoming.id]);
+    expect(db.restoreProfileIds({scope:'user',userId:incoming.id,data:{users:[incoming]}}))
+      .toEqual([incoming.id]);
+  });
+
+  it('validates before disconnecting a paired profile and preserves data if that step fails',async()=>{
+    const stop=vi.fn(async()=>{throw Error('Review the restore again');});
+    const backup=db.createFullBackupPayload();
+    await expect(db.restore({...backup,data:{...backup.data,archives:undefined}},stop)).rejects.toThrow();
+    expect(stop).not.toHaveBeenCalled();
+    const original=backup.currentUser!.username;
+    backup.currentUser!.username='Replacement';
+    await expect(db.restore(backup,stop)).rejects.toThrow('Review the restore again');
+    expect(stop).toHaveBeenCalledOnce();
+    expect(db.profile.getCurrentUser()?.username).toBe(original);
+  });
+
   it.each(['user','all'] as const)('自动备份 %s 按范围写入并恢复，换设备后不会沿用来源路径', async scope => {
     vi.useFakeTimers();
     const current = plan({scope,intervalHours:7,retentionValue:1});

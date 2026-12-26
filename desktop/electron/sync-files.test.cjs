@@ -1,0 +1,223 @@
+'use strict'
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const os = require('node:os')
+const {createSyncStore} = require('./sync-files.cjs')
+
+const credentials = {account:'audit.demo',password:'Only-for-this-test'}
+
+async function fixture(t) {
+  const tmp = await fs.realpath(os.tmpdir())
+  const base = await fs.mkdtemp(path.join(tmp,'hk-sync-test-'))
+  t.after(async()=>{
+    assert.equal(path.dirname(base),tmp)
+    assert.ok(path.basename(base).startsWith('hk-sync-test-'))
+    await fs.rm(base,{recursive:true,force:true,maxRetries:3})
+  })
+  const folder = path.join(base,'shared')
+  await fs.mkdir(folder)
+  const device = async(name,user=name)=>{
+    const root = path.join(base,name)
+    await fs.mkdir(root,{recursive:true})
+    const store = createSyncStore({root})
+    return (action,payload)=>store.command(user,action,payload)
+  }
+  const pair = async()=>{
+    const a = await device('one'), b = await device('two')
+    const {key,spaceId} = await a('create',{...credentials,folder})
+    await b('join',{...credentials,folder,key})
+    return {a,b,dir:path.join(folder,'Housekeeper-Sync-'+spaceId)}
+  }
+  return {base,folder,device,pair}
+}
+
+async function sync(client,records) {
+  const result = await client('exchange',{records})
+  await client('finish',{token:result.token})
+  return result
+}
+
+test('reject a shared folder containing the local database or inside it',async t=>{
+  const {base,folder,device} = await fixture(t)
+  const nested = await device('shared/private')
+  const outer = await device('separate')
+  const sub = path.join(base,'separate','upload')
+  await fs.mkdir(sub)
+  for(const [client,location] of [[nested,folder],[outer,sub],[outer,path.dirname(sub)]]) {
+    await assert.rejects(client('create',{...credentials,folder:location}),/Keep sync and local data separate/)
+    assert.equal((await client('status')).enabled,false)
+  }
+  assert.deepEqual(await fs.readdir(folder),['private'])
+  assert.deepEqual(await fs.readdir(sub),[])
+})
+
+test('wait for the account packet before accepting a later expense on a new device',async t=>{
+  const {base,pair} = await fixture(t)
+  const {a,b,dir} = await pair()
+  const account = ['u/financeAccounts/demo',{id:'demo',type:'debit'}]
+  const purchase = ['c/transactions/test',{id:'test',accountId:'demo',amount:12.75}]
+  await sync(a,[account])
+  const packets = (await fs.readdir(dir)).filter(file=>file.endsWith('.hks'))
+  assert.equal(packets.length,1)
+  const first = path.join(dir,packets[0]), delayed = path.join(base,'delayed')
+  await sync(a,[account,purchase])
+  await fs.rename(first,delayed)
+  await assert.rejects(b('exchange',{records:[]}),/Missing history/)
+  assert.equal((await b('status')).lastSuccess,undefined)
+  await fs.rename(delayed,first)
+  const applied = await sync(b,[])
+  assert.equal(applied.received,2)
+  assert.deepEqual(new Map(applied.changes),new Map([account,purchase]))
+  assert.equal((await sync(b,applied.changes)).sent,0)
+})
+
+test('recover a local commit interrupted before finish without sending a stale assistant event',async t=>{
+  const {pair} = await fixture(t)
+  const {a,b} = await pair()
+  const task = text=>['c/todos/assistant%3Aexample',{
+    id:'assistant:example',text,createdAt:'2026-01-01',updatedAt:'2026-01-02'
+  }]
+  const receipt = ['u/assistantEntries/example',{batchId:'example',digest:'test',createdAt:'2026-01-01'}]
+  await sync(a,[task('first'),receipt])
+  const pending = await b('exchange',{records:[]})
+  assert.equal(pending.received,2)
+  // The database committed pending.changes, but the process exited before acknowledging it.
+  await sync(a,[task('second'),receipt])
+  const retry = await sync(b,pending.changes)
+  assert.equal(retry.conflicts,0)
+  assert.equal(retry.sent,0)
+  assert.deepEqual(retry.changes,[task('second')])
+  await assert.rejects(b('finish',{token:pending.token}),/Sync state changed/)
+})
+
+test('concurrent local profiles cannot bind the same shared space',async t=>{
+  const {folder,device} = await fixture(t)
+  const owner = await device('owner')
+  const {key} = await owner('create',{folder,...credentials})
+  const profiles = [await device('shared-device','alpha'),await device('shared-device','beta')]
+  const attempts = await Promise.allSettled(profiles.map(c=>c('join',{folder,...credentials,key})))
+  const winner = attempts.findIndex(r=>r.status==='fulfilled')
+  assert.notEqual(winner,-1)
+  const denied = attempts[1-winner]
+  assert.equal(denied.status,'rejected')
+  assert.match(denied.reason.message,/Already bound to another local profile/)
+  assert.equal((await profiles[1-winner]('status')).loggedIn,false)
+  await profiles[winner]('disable')
+  await assert.rejects(profiles[1-winner]('join',{folder,...credentials,key}),/Already bound to another local profile/)
+})
+
+test('keeping a local receipt must not import a second payment from a different plan for that batch',async t=>{
+  const {pair} = await fixture(t)
+  const {a,b,dir} = await pair()
+  const id = index=>'assistant:sale-1:'+index
+  const target = (module,index)=>({module,action:'create',id:id(index)})
+  const receipt = (digest,targets)=>['u/assistantEntries/sale-1',{
+    batchId:'sale-1',digest,applied:targets.length,targets,afterRevision:''
+  }]
+  const purchase = index=>['c/transactions/'+encodeURIComponent(id(index)),{
+    id:id(index),amount:12.75,type:'expense',description:'Lunch'
+  }]
+  const local = [receipt('a'.repeat(64),[target('transactions',1)]),purchase(1)]
+  const remote = [receipt('b'.repeat(64),[target('todos',1),target('transactions',2)]),
+    ['c/todos/'+encodeURIComponent(id(1)),{id:id(1),text:'Check lunch'}],purchase(2)]
+  await sync(a,local)
+  await sync(b,remote)
+  const review = await sync(a,local)
+  assert.ok(review.conflicts>0)
+  assert.deepEqual(review.changes,[])
+  const before = (await fs.readdir(dir)).sort()
+  await assert.rejects(a('exchange',{records:local,resolveLocal:true}),/duplicates|Conflicting batch targets/)
+  assert.deepEqual((await fs.readdir(dir)).sort(),before)
+  assert.deepEqual((await sync(b,remote)).changes,[])
+  // A different description stops the duplicate-amount hint. The conflicting
+  // batch must still block release of rows from the discarded plan.
+  const corrected = remote.map(([k,v])=>[k,k.startsWith('c/transactions/')?{...v,description:'Dinner'}:v])
+  await sync(b,corrected)
+  const remaining = await sync(a,local)
+  assert.deepEqual(remaining.details,['u/assistantEntries/sale-1'])
+  await assert.rejects(a('exchange',{records:local,resolveLocal:true}),/Conflicting batch targets/)
+  const reverted = [[remote[0][0],{...remote[0][1],undoneAt:'2026-12-26'}]]
+  assert.equal((await sync(b,reverted)).conflicts,1)
+  await assert.rejects(b('exchange',{records:reverted,resolveLocal:true}),/active batch/)
+  await sync(a,local)
+  const accepted=await a('exchange',{records:local,resolveLocal:true})
+  assert.equal(accepted.conflicts,0)
+  await a('finish',{token:accepted.token})
+  const merged=await sync(b,reverted)
+  assert.deepEqual(merged.changes.sort(),local.sort())
+})
+
+test('a wrong account or password grants no session and cannot replace an existing binding',async t=>{
+  const {folder,device} = await fixture(t)
+  const owner = await device('owner'), other = await device('companion')
+  const {key} = await owner('create',{folder,...credentials})
+  const input = {folder,...credentials,key}
+  for(const patch of [{account:'different.demo'},{password:'Incorrect-test-value'}]) {
+    await assert.rejects(other('join',{...input,...patch}),/Check the sync account/)
+    assert.equal((await other('status')).loggedIn,false)
+    await assert.rejects(other('export-key'))
+    await assert.rejects(other('exchange',{records:[]}))
+  }
+  const joined = await other('join',{...input,account:'  AUDIT.DEMO '})
+  assert.equal(joined.loggedIn,true)
+  assert.equal(joined.key,undefined)
+  assert.equal(joined.secret,undefined)
+  assert.equal(joined.password,undefined)
+  await other('disable')
+  await assert.rejects(other('export-key'))
+  await assert.rejects(other('create',{folder,...credentials,account:'different.demo'}),/Check the sync account/)
+  assert.equal((await other('join',input)).deviceId,joined.deviceId)
+})
+
+test('sync passwords use the same character limit as the desktop form',async t=>{
+  const {folder,device} = await fixture(t)
+  const owner = await device('owner'), companion = await device('companion')
+  const unicode = String.fromCodePoint(0x1f422)
+  for (const length of [11,129]) {
+    await assert.rejects(owner('create',{...credentials,folder,password:unicode.repeat(length)}),/character password/)
+  }
+  const input = {...credentials,folder,password:unicode.repeat(65)}
+  const {key} = await owner('create',input)
+  assert.equal((await companion('join',{...input,key})).loggedIn,true)
+})
+
+test('independent spaces sharing a folder and record IDs do not exchange or block each other',async t=>{
+  const {folder,device} = await fixture(t)
+  const a = await device('one'), b = await device('two')
+  const c = await device('three'), d = await device('four')
+  const left = {folder,...credentials}, right = {...left,account:'another.demo'}
+  const x = await a('create',left), y = await b('create',right)
+  assert.notEqual(x.spaceId,y.spaceId)
+  await c('join',{...left,key:x.key})
+  await d('join',{...right,key:y.key})
+  const record = value=>[['c/todos/sample',{id:'sample',text:value}]]
+  await sync(a,record('left'))
+  await sync(b,record('right'))
+  assert.deepEqual((await sync(c,[])).changes,record('left'))
+  assert.deepEqual((await sync(d,[])).changes,record('right'))
+  await sync(a,[])
+  assert.deepEqual((await sync(c,record('left'))).changes,[['c/todos/sample',null]])
+  assert.deepEqual((await sync(d,record('right'))).changes,[])
+})
+test('two offline clients cannot post a matching expense twice under different IDs',async t=>{
+  const {a,b}=await (await fixture(t)).pair()
+  const item=id=>['c/transactions/'+id,{id,amount:12.75,description:'Tacos',date:'2026-01-01',type:'expense',assetAccountId:'one'}]
+  const left=item('left'),right=item('right')
+  await sync(a,[left])
+  const second=await sync(b,[right])
+  assert.deepEqual(second.changes,[])
+  assert.equal(second.conflicts,2)
+  assert.equal((await sync(a,[left])).conflicts,2)
+  await assert.rejects(b('exchange',{records:[right],resolveLocal:true}),/duplicates/)
+  // Correcting the second record unblocks the other devices.
+  const correction=[right[0],{...right[1],description:'A different lunch'}]
+  assert.equal((await sync(b,[correction])).received,1)
+  assert.deepEqual((await sync(a,[left])).changes,[correction])
+  // Explicitly posted later on an up-to-date replica is a separate event.
+  const third=item('third')
+  assert.equal((await sync(b,[left,correction,third])).conflicts,0)
+  assert.deepEqual((await sync(a,[left,correction])).changes,[third])
+})

@@ -1,0 +1,65 @@
+name: Luna CLI
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - luna/**
+      - desktop/**
+      - LICENSE
+      - .github/workflows/luna.yml
+  pull_request:
+    paths:
+      - luna/**
+      - desktop/**
+      - LICENSE
+      - .github/workflows/luna.yml
+
+permissions:
+  contents: read
+concurrency:
+  group: luna-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Node 24 · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-26]
+    defaults:
+      run:
+        shell: bash
+    env:
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      GIT_CONFIG_KEY_1: url.https://github.com/.insteadOf
+      GIT_CONFIG_VALUE_1: ssh://git@github.com/
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked build dependencies without installing Electron
+        working-directory: desktop
+        run: npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=2
+      - name: Build isolated CLI from desktop sources
+        run: node luna/build.cjs "$RUNNER_TEMP/luna-package"
+      - name: Verify actions against disposable profiles
+        run: node "$RUNNER_TEMP/luna-package/acceptance.cjs"
+      - name: Verify every query, cards, concurrent writes, undo and snapshots
+        run: node "$RUNNER_TEMP/luna-package/core-acceptance.cjs"
+      - name: Verify opt-in sync using local test folders
+        run: node "$RUNNER_TEMP/luna-package/sync-acceptance.cjs"
+      - name: Verify login boundaries, offline conflicts and interrupted delivery
+        run: node --test desktop/electron/sync-files.test.cjs
+      - name: Verify encrypted retention and restore on disposable data
+        run: node "$RUNNER_TEMP/luna-package/backup-acceptance.cjs"
+      - name: Verify financial round trips and the 24-hour interval
+        run: node luna/integration.cjs "$RUNNER_TEMP/luna-package"

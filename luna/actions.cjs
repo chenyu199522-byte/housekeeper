@@ -1,0 +1,254 @@
+'use strict';
+
+// Translate short commands only. Validation, identity, preview, commit and
+// duplicate detection stay in the shared desktop assistant entry bridge.
+const { createHash } = require('node:crypto');
+
+const actions = {
+  task: '任务 便签 todo', 'task-set': '任务状态', reminder: '提醒',
+  event: '日程 schedule', reschedule: '改期', habit: '习惯', checkin: '打卡 更正打卡',
+  journal: '日记 diary', 'journal-append': '补记', book: '图书', archive: '档案',
+  account: '账户', category: '分类', expense: '支出 消费', income: '收入', json: '动作',
+};
+
+function choice(raw, options, option) {
+  for (const [name, aliases] of Object.entries(options)) {
+    if ([name, ...aliases.split(' ')].includes(raw.toLowerCase())) return name;
+  }
+  throw Error(option + ' 无效 / expected one of: ' + Object.keys(options).join(', '));
+}
+
+function argumentsOf(args) {
+  const values = new Map();
+  for (let i = 0; i < args.length; i += 2) {
+    const key = args[i], value = args[i + 1];
+    if (!/^--[a-z][a-z-]*$/.test(key)) throw Error('参数格式 / use --key value');
+    if (values.has(key)) throw Error('重复参数 / duplicate: ' + key);
+    if (typeof value !== 'string' || !value.trim() || value.startsWith('--'))
+      throw Error('缺少参数值 / missing value: ' + key);
+    values.set(key, value);
+  }
+  return {
+    take(name, required = false) {
+      const key = '--' + name;
+      const value = values.get(key);
+      if (required && value === undefined) throw Error('缺少参数 / missing: ' + key);
+      values.delete(key);
+      return value;
+    },
+    done() {
+      if (values.size) throw Error('未识别或不适用的参数 / unexpected: ' + [...values.keys()].join(', '));
+    },
+  };
+}
+
+function formatter(timeZone) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+  } catch {
+    throw Error('时区无效 / invalid IANA time zone: ' + timeZone);
+  }
+}
+
+function localMinute(time, fmt) {
+  const p = Object.fromEntries(fmt.formatToParts(time).map(({ type, value }) => [type, value]));
+  return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
+}
+
+// Desktop search displays the wall-time prefix, while calendar filters parse
+// the instant. Preserve both, including the second occurrence of a fall-back hour.
+function zonedMinute(time, fmt) {
+  const local = localMinute(time, fmt);
+  const minutes = (Date.parse(local + 'Z') - time) / 60000;
+  const hours = Math.floor(Math.abs(minutes) / 60);
+  return local + (minutes < 0 ? '-' : '+') + String(hours).padStart(2, '0') +
+    ':' + String(Math.abs(minutes) % 60).padStart(2, '0');
+}
+
+function resolveDay(value, { timeZone, now = new Date() } = {}) {
+  const text = value.trim().toLowerCase();
+  const offsets = new Map([
+    ['前天', -2], ['day before yesterday', -2], ['昨天', -1], ['yesterday', -1],
+    ['今天', 0], ['今日', 0], ['today', 0], ['明天', 1], ['tomorrow', 1],
+    ['后天', 2], ['day after tomorrow', 2],
+  ]);
+  if (offsets.has(text)) {
+    const today = localMinute(now, formatter(timeZone)).slice(0, 10);
+    // Advance calendar days, never 24 hours of elapsed time across a DST transition.
+    const day = new Date(today + 'T00:00:00Z');
+    day.setUTCDate(day.getUTCDate() + offsets.get(text));
+    return day.toISOString().slice(0, 10);
+  }
+  const parts = /^([1-9]\d{3})年(\d{1,2})月(\d{1,2})日?$/.exec(text)
+    || /^([1-9]\d{3})-(\d{1,2})-(\d{1,2})$/.exec(text)
+    || /^([1-9]\d{3})\/(\d{1,2})\/(\d{1,2})$/.exec(text);
+  if (parts) {
+    const day = parts[1] + '-' + parts[2].padStart(2, '0') + '-' + parts[3].padStart(2, '0');
+    const d = new Date(day + 'T00:00:00Z');
+    if (Number.isFinite(+d) && d.toISOString().startsWith(day)) return day;
+  }
+  throw Error('日期无效 / use YYYY-MM-DD, 今天, yesterday, tomorrow: ' + value);
+}
+
+function instant(day, value, context) {
+  const fmt = formatter(context.timeZone);
+  const full = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(Z|[+-](?:0\d|1\d|2[0-3]):[0-5]\d)?$/i.exec(value);
+  if (full && day) throw Error('日期重复 / use --date with clock times or full ISO timestamps alone');
+  if (!full && !day) throw Error('缺少日期 / provide --date or full ISO timestamps');
+  const date = resolveDay(day || full[1], context);
+  const clock = /^(上午|下午)?(\d{1,2}):([0-5]\d)(?:\s*(am|pm))?$/i.exec(full?.[2] ?? value);
+  if (!clock || (clock[1] && clock[4])) throw Error('时间格式 / use HH:mm, 下午3:30 or 3:30 PM');
+  let hour = Number(clock[2]);
+  if (clock[1] || clock[4]) {
+    if (hour < 1 || hour > 12) throw Error('十二小时制 / expected 1–12');
+    hour = hour % 12 + (clock[1] === '下午' || clock[4]?.toLowerCase() === 'pm' ? 12 : 0);
+  }
+  if (hour > 23) throw Error('小时无效 / expected 0–23');
+  const local = date + 'T' + String(hour).padStart(2, '0') + ':' + clock[3];
+  if (full?.[3]) return zonedMinute(Date.parse(local + full[3]), fmt);
+  return zonedMinute(uniqueInstant(local, fmt), fmt);
+}
+
+// A wall clock minute can have zero or two valid UTC instants. Probe actual
+// offsets on both sides of the day, including non-hour DST transitions.
+function uniqueInstant(local, fmt) {
+  const wall = Date.parse(local + 'Z');
+  const candidates = new Set();
+  for (const n of [-1, 0, 1]) {
+    const probe = wall + n * 86400000;
+    const offset = Date.parse(localMinute(probe, fmt) + 'Z') - probe;
+    if (localMinute(wall - offset, fmt) === local) candidates.add(wall - offset);
+  }
+  if (candidates.size !== 1)
+    throw Error('本地时间不存在或有歧义，请单独登记并指定偏移 / invalid or ambiguous local time: ' + local + '. Use individual events with explicit ISO offsets.');
+  return [...candidates][0];
+}
+
+// The desktop recurrence format uses wall minutes without offsets. Guard the
+// requested times before JS Date silently shifts a gap or chooses a fold.
+function checkSeries({ start, end, frequency, count }, context) {
+  const fmt = formatter(context.timeZone);
+  const base = new Date(start.slice(0, 10) + 'T00:00Z');
+  const span = Date.parse(end.slice(0, 10) + 'T00:00Z') - base.getTime();
+  for (let i = 0; i < count; i++) {
+    const date = new Date(base);
+    if (frequency === 'monthly' || frequency === 'yearly') {
+      date.setUTCMonth(base.getUTCMonth() + i * (frequency === 'monthly' ? 1 : 12) + 1, 0);
+      date.setUTCDate(Math.min(base.getUTCDate(), date.getUTCDate()));
+    } else {
+      date.setUTCDate(base.getUTCDate() + i * (frequency === 'weekly' ? 7 : 1));
+    }
+    uniqueInstant(date.toISOString().slice(0, 10) + start.slice(10, 16), fmt);
+    uniqueInstant(new Date(date.getTime() + span).toISOString().slice(0, 10) + end.slice(10, 16), fmt);
+  }
+}
+
+function money(text, allowZero = false) {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) throw Error('金额须为数字，最多两位小数 / use e.g. 12.34');
+  const [whole, fraction = ''] = text.split('.');
+  const cents = Number(whole + fraction.padEnd(2, '0'));
+  if (!Number.isSafeInteger(cents) || cents > 1e12 || (!allowZero && !cents))
+    throw Error('金额超出范围 / invalid amount');
+  return cents;
+}
+
+function buildAction(argv, context = {}) {
+  const action = choice(argv[0] || '', actions, 'action');
+  const { take, done } = argumentsOf(argv.slice(1));
+  const need = name => take(name, true);
+  const source = need('source').trim();
+  if (source.length > 256 || /[\x00-\x1f\x7f]/.test(source)) throw Error('来源 ID 无效 / invalid --source');
+  // One opaque ID per original instruction, not per attempt or per content hash.
+  const batchId = 'luna-' + createHash('sha256').update(source).digest('hex');
+  const day = () => resolveDay(need('date'), context);
+  const create = (module, data) => ({ module, action: 'create', data });
+  const change = (module, data, action = 'update') => ({ module, action, id: need('id'), data });
+  const optional = (...names) => {
+    const result = {};
+    for (const key of names) {
+      const value = take(key);
+      if (value !== undefined) result[key] = value;
+    }
+    return result;
+  };
+  function build() {
+    switch (action) {
+      case 'task': return create('todos', { text: need('text'), ...optional('color') });
+      case 'task-set': return change('todos', {
+        isCompleted: choice(need('status'), { done: '完成', open: '未完成' }, '--status') === 'done',
+      });
+      case 'reminder': return create('reminders', { text: need('text'), date: day() });
+      case 'event':
+      case 'reschedule': {
+        const date = take('date');
+        const start = instant(date, need('start'), context);
+        const end = instant(date, need('end'), context);
+        if (Date.parse(end) <= Date.parse(start)) throw Error('结束须晚于开始 / end must follow start. Use full dates across midnight.');
+        if (action === 'reschedule') return change('events', { start, end, scope: 'one' });
+        const data = { title: need('title'), start, end, ...optional('location', 'description', 'type') };
+        takeRepeat(data);
+        return create('events', data);
+      }
+      case 'habit': return create('habits', { title: need('title'), ...optional('color', 'icon') });
+      case 'checkin': return change('habits', {
+        date: day(), status: choice(need('status'), { done: '完成', skipped: '跳过', missed: '未完成 漏打' }, '--status'),
+      }, 'append');
+      case 'journal': return create('journal', { date: day(), content: need('content'), ...optional('mood') });
+      case 'journal-append': return change('journal', { content: need('content') }, 'append');
+      case 'book': return create('books', { title: need('title'), ...optional('author', 'status', 'notes') });
+      case 'archive': return create('archives', { name: need('name'), ...optional('affiliation', 'description', 'email', 'phone', 'category') });
+      case 'category': return create('categories', { name: need('name') });
+      case 'account': {
+        const accountType = choice(need('type'), { credit: '信用卡', debit: '借记卡' }, '--type');
+        const balance = need('balance');
+        const unknown = ['unknown', '未知'].includes(balance);
+        const data = { name: need('name'), accountType, openingDate: day(),
+          openingBalanceCents: unknown ? 0 : money(balance, true) };
+        if (unknown) data.openingBalanceKnown = false;
+        if (accountType === 'credit') {
+          const limit = take('limit');
+          if (limit !== undefined) {
+            data.creditLimitCents = money(limit, true);
+            if (data.openingBalanceCents > data.creditLimitCents) throw Error('可用额度超过总额度 / balance exceeds credit limit');
+          }
+        }
+        return create('accounts', data);
+      }
+      case 'expense':
+      case 'income': {
+        const data = { type: action, date: day(), description: need('description'), category: need('category'),
+          amount: money(need('amount')) / 100 };
+        const card = action === 'expense' && take('card');
+        if (card) data.walletCardId = card;
+        else data.assetAccountId = need('account');
+        return create('transactions', data);
+      }
+      case 'json': {
+        const raw = need('operations');
+        let operations;
+        try { operations = JSON.parse(raw); }
+        catch { throw Error('动作 JSON 无效 / malformed --operations JSON'); }
+        if (!Array.isArray(operations) || !operations.length || operations.length > 200)
+          throw Error('动作条数 / expected 1–200 operations');
+        return operations;
+      }
+    }
+  }
+  function takeRepeat(data) {
+    const repeat = take('repeat');
+    if (repeat === undefined) return;
+    data.frequency = choice(repeat, { daily: '每天', weekly: '每周', monthly: '每月', yearly: '每年' }, '--repeat');
+    const count = need('count');
+    if (!/^[1-9]\d{0,2}$/.test(count) || Number(count) > 366) throw Error('重复次数 / --count must be 1–366');
+    data.count = Number(count);
+    checkSeries(data, context);
+  }
+  const result = build();
+  done();
+  return { version: 1, batchId, operations: Array.isArray(result) ? result : [result] };
+}
+
+module.exports = { buildAction, resolveDay };

@@ -1,0 +1,106 @@
+'use strict';
+
+// Installed only in the main desktop window. A portable profile cannot choose
+// a sync destination on behalf of this device.
+function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
+  const actions=new Set(['status','create','join','configure','disable','exchange','finish','export-key','restore-plan','forget']);
+  let selection, choosing=false,restorePlan,session=0;
+  function checkSession(userId,current) {
+    authorize(userId);
+    if (current!==session) throw Error('Sync session changed');
+  }
+  async function pairedProfiles(userId,ids,current) {
+    const paired=[];
+    for (const id of ids) {
+      checkSession(userId,current);
+      const {accountId,spaceId,deviceId,folder}=await store.command(id,'status');
+      if (spaceId) paired.push({id,accountId,spaceId,deviceId,folder});
+    }
+    checkSession(userId,current);
+    return paired;
+  }
+  ipcMain.handle('katanos:chooseSyncFolder',async (event,userId)=>{
+    const current=session;
+    authorize(userId);
+    if (choosing) throw Error('Folder picker already open');
+    choosing=true;
+    selection=undefined;
+    try {
+      const path=await select(event);
+      if (!path) return null;
+      const folder=await resolveFolder(path);
+      checkSession(userId,current);
+      selection={userId,folder};
+      return folder;
+    } finally {
+      choosing=false;
+    }
+  });
+  ipcMain.handle('katanos:deviceSync',async (_event,userId,action,payload)=>{
+    const current=session;
+    authorize(userId);
+    if (!actions.has(action)) throw Error('Unknown sync operation');
+    // A multi-profile restore can replace another profile on this machine.
+    // Only a short-lived reviewed plan may detach those replicas. No secret
+    // from an inactive profile crosses the IPC boundary.
+    if (action==='restore-plan') {
+      const ids=payload?.ids;
+      if (!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!id.trim()||id.length>255))
+        throw Error('Invalid restore profiles');
+      const paired=await pairedProfiles(userId,[...new Set(ids)],current);
+      const token=require('node:crypto').randomUUID();
+      restorePlan={userId,token,ids:[...new Set(ids)],paired};
+      return {token,paired:paired.map(({id,folder})=>({id,folder}))};
+    }
+    if (action==='forget') {
+      const plan=restorePlan;
+      restorePlan=undefined;
+      if (!plan||plan.userId!==userId||plan.token!==payload?.token||
+          JSON.stringify(await pairedProfiles(userId,plan.ids,current))!==JSON.stringify(plan.paired))
+        throw Error('Review the restore again');
+      for (const {id} of plan.paired) {
+        checkSession(userId,current);
+        await store.command(id,'forget');
+      }
+      checkSession(userId,current);
+      return;
+    }
+    if (action==='create'||action==='join'||action==='configure') {
+      if (typeof payload?.automatic!=='boolean') throw Error('Missing sync preference');
+      if (action==='configure') payload={automatic:payload.automatic};
+      else {
+        const account=typeof payload.account==='string'?payload.account.normalize('NFKC').trim().toLowerCase():'';
+        const password=payload.password;
+        if (!/^[\p{L}\p{N}@.+_-]{3,80}$/u.test(account)||typeof password!=='string'||!password.trim()||
+            [...password].length<12||[...password].length>128) throw Error('Invalid sync credentials');
+        const granted=selection;
+        if (!granted || granted.userId!==userId || granted.folder!==payload.folder ||
+            await resolveFolder(granted.folder)!==granted.folder || granted!==selection)
+          throw Error('Choose the sync folder again');
+        const {folder,automatic,key}=payload;
+        if (action==='join' && (typeof key!=='string'||!key.trim()||key.length>1024)) throw Error('Invalid pairing key');
+        payload={folder,automatic,account,password,...(action==='join'?{key:key.trim()}:{})};
+      }
+    }
+    if (action!=='status' && action!=='disable') {
+      checkSession(userId,current);
+      const state=await store.command(userId,'status');
+      if (action==='create'||action==='join') {
+        if (state.loggedIn||(state.accountId&&(action==='create'||payload.account!==state.account)))
+          throw Error('Sign in to the linked account');
+      } else if (!state.loggedIn||!state.enabled) throw Error('Sync sign-in required');
+    }
+    checkSession(userId,current);
+    const result=await store.command(userId,action,payload);
+    if (action==='create'||action==='join'||action==='disable') selection=restorePlan=undefined;
+    // The session may have locked while filesystem or credential work ran.
+    checkSession(userId,current);
+    if (action==='create') {
+      const {key,...status}=result;
+      return status;
+    }
+    return result;
+  });
+  return ()=>{session++;selection=restorePlan=undefined;};
+}
+module.exports={installDeviceSync};

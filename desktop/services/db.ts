@@ -337,7 +337,22 @@ function repaymentEntries(previous: Transaction, next?: Transaction): Array<[str
   return delta ? [[COLLECTION_KEYS.financeDebts, JSON.stringify(adjustDebt(debts, debt, delta))]] : [];
 }
 
+// A full restore also affects profiles present only on this device. The
+// confirmation screen and commit must cover the same set of profile IDs.
+function restoreProfileIds(input: BackupPayload) {
+  const target=input.userId||input.currentUser?.id;
+  if (input.scope==='user') {
+    if (!target) throw Error('备份个人资料归属无效。');
+    return [target];
+  }
+  const current=getCurrentUserValue()?.id;
+  return [...new Set([...get<User>(COLLECTION_KEYS.users).map(user=>user.id),
+    ...(input.data?.users||[]).map(user=>user.id),...(current?[current]:[]),
+    ...(target?[target]:[]),...(input.currentUser?[input.currentUser.id]:[])])];
+}
+
 export const db = {
+  restoreProfileIds,
   archives: createArchiveRepository(() => persistSnapshot()),
   bankRewards: {
     read: (userId: string): RewardState | undefined => get<RewardState>(COLLECTION_KEYS.bankRewards).find(s => s.userId === userId),
@@ -774,7 +789,7 @@ export const db = {
     return buildUserBackupPayload(userId);
   },
 
-  restore: async (input: BackupPayload): Promise<void> => {
+  restore: async (input: BackupPayload, beforeCommit?:()=>Promise<void>): Promise<void> => {
     // Own the exact snapshot before verification, pending editor saves and the queue can yield.
     const dump = structuredClone(input);
     if (!dump || !dump.data || typeof dump.data !== 'object' || Array.isArray(dump.data)) throw new Error('备份数据格式无效。');
@@ -880,13 +895,16 @@ export const db = {
       const entries: Array<[string, string]> = [...staged].map(([key,value]) => [key,JSON.stringify(value)]);
       // Restoring data never imports or reuses a remembered login, even on this PC.
       entries.push(clearedLoginSession());
-      const affected=scoped ? [target!] : new Set([...get<User>(COLLECTION_KEYS.users).map(u=>u.id),
-        ...(data.users||[]).map(u=>u.id),...(target?[target]:[])]);
+      const affected=restoreProfileIds(dump);
       for(const id of affected)entries.push(...resetCloseOnRestore(id));
       if (dump.currentUser) entries.push([CURRENT_USER, JSON.stringify(dump.currentUser)]);
       // Refuse quota/auxiliary-storage failures before committing the account data.
       const rollbackExtras = restoreLocalExtras(dump.extras,scoped ? target : undefined);
-      try { await storageSetBatch(entries); }
+      try {
+        // Validate the complete backup before detaching any local sync sessions.
+        if (beforeCommit) await beforeCommit();
+        await storageSetBatch(entries);
+      }
       catch(error) { rollbackExtras(); throw error; }
       persistSnapshot(target);
       window.dispatchEvent(new CustomEvent('katanos:bank-rewards-changed'));

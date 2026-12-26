@@ -1,0 +1,48 @@
+# Luna 账户与跨设备同步 · Accounts and sync
+
+本版用同一套个人管家数据模型。Windows、Mac、Luna 各自保留本机资料和设置，交换加密变更。测试请先建三份空白资料。使用自己的私有共享目录，确保每台设备能读写同一个文件夹，并把同步文件下载到本机。设备间的文件传输由你选择的同步工具负责。Luna 没有内置 Google 登录、远程账户服务器或邮箱找回。
+
+## 登录与配对
+
+1. 在 Luna 运行 `node luna.cjs init`，记下本机 userId。登录资料和云盘密钥请由用户在受信任的本机终端输入，别发给聊天机器人。密码要求 12–128 个字符。账户名 3–80 个字符，支持字母、数字、汉字、@、点、加号、下划线、连字符。账号归一化后不区分大小写。
+2. 本地单机可直接使用。需要登录保护时，运行 `node luna.cjs account register --user "$profile"`，通过标准输入传入 JSON，字段为 `account` 和 `password`。首次配对也会建立本机登录保护。使用 `account status` 查看状态，`account logout --user "$profile"` 退出，`account login --user "$profile"` 重新登录。登录状态跨命令保存，退出会阻止该 CLI 访问主库、备份和同步。登录不替代操作系统文件权限。能读取主机文件的管理员也能直接读取 SQLite，请单独保护主机。
+3. 只在一台设备创建同步空间。桌面在“设置 → 自动备份 → 跨设备同步”创建。Luna 可用下方示例。把首次返回的配对密钥安全存放在密码管理器。它与备份恢复密钥不同。
+4. 其他设备使用各自的本机 userId，选择同一个共享目录，用同一账户、密码和配对密钥登录加入。三个凭证缺一不可。已绑定的资料不能改绑其他账户。退出前务必留存密钥。使用独立的设备数据目录，共享目录与本机资料目录不能相互包含。请勿对已经包含不同人资料的设备进行首次配对。
+5. 第一台设备先同步，等文件夹传输完成后其他设备再同步，最后回到第一台核对。先检查记录、金额和时区，确认后再开启自动模式。同步是双向的。已配对设备的单方修改或删除会传到其他设备。
+
+以下 Bash 示例所用的 `$profile` 是本机资料 ID，`$exchange` 是本机能访问的共享目录绝对路径。命令中的 JSON 请使用私密输入流。示例中的文件如需暂存，应设为仅本人可读，放在共享目录以外，完成后安全移除。
+
+```bash
+# 第一台，输入只含 account 和 password
+node luna.cjs sync create --user "$profile" --folder "$exchange" < account.json
+# 其他设备，输入含 account、password、key
+node luna.cjs sync join --user "$profile" --folder "$exchange" < join.json
+node luna.cjs sync status
+node luna.cjs sync run --user "$profile"
+node luna.cjs sync auto on --user "$profile"
+node luna.cjs sync due --user "$profile"
+node luna.cjs sync auto off --user "$profile"
+node luna.cjs sync disable --user "$profile"
+```
+
+## 每 24 小时
+
+初始不配对、不开自动同步、不开云盘备份。配对后可以只手动同步。每台设备独立选择是否每 24 小时尝试同步，按上次完成时间计算。桌面打开后会检查，在运行、重新聚焦或联网时补检查。Luna 写入完成后检查，空闲时可让 Dot 或系统定时任务定期调用上面的 `sync due`，到期才执行。关闭设备、退出账户、未挂载目录或云电脑未被唤醒时无法运行。没有后台常驻、开机自启或云端永久保存的假设。
+
+`sync disable` 停止同步并移除本机保存的配对密钥，保留账户绑定、已同步的本机资料和共享历史。停用前仍可通过 `sync export-key --user "$profile"` 查看密钥。重新加入须使用原账户与密钥。若其他人已取得凭证和目录权限，单机停用无法撤销他们的访问，请同时管理存储权限。
+
+## 合并与恢复
+
+- 日程、打卡、提醒、日记、书籍、档案、财务流水、账户、积分、银行活动及工作数据都可以同步。按记录合并，复杂关联表（如积分、工作账本）整体比较。同一习惯的并发编辑可能需要人工核对。密码库、桌面登录配置、AI 密钥、银行任务开关、界面布局、外部文件本体和本机备份目录不随同步迁移。不要在日记或备注中保存密钥。
+- 每个来源事件始终沿用同一批次编号及原参数，不要用新编号重试。历史回执会一起同步，撤销需要在原提交设备操作。不同 ID 的离线交易若账户、日期、方向、金额和说明完全一致会暂停核对。仅凭商家或相同金额不能识别所有重复消费。银行流水、人工记账使用不同编号或不同说明时请核对来源关联。
+- 合并前先保存并验证本机快照。摘要不符、历史文件缺失、币种不符或存在冲突时，暂停接收，不按时间戳覆盖。共享目录中可能已写入本机变更。请勿删除、更名或编辑其中的变更文件。新设备首次加入仍应核对完整性，尤其是尚在传输的文件。
+- 用 `sync status` 核对冲突条目，在有正确版本的设备检查原始记录。只有明确希望采用该设备的全部冲突版本时，使用 `sync resolve-local --user "$profile" --confirm`，或在桌面确认采用本机版本。再让其他端同步。若版本已改变，请重新核对。疑似重复流水、同一批次指向不同记录时，先在来源设备更正或撤销错误记录，不允许强行合并。
+- 同步与灾难恢复分开管理。请看 [两份加密备份](BACKUP.md)。恢复旧资料应先在独立副本比对，避免把过期状态传播到其他设备。不要用旧数据库文件直接替换正在配对的主库。
+
+## English
+
+Sync is off by default. Choose a private shared folder outside each local data directory. The folder must be independently available on all devices. Create one space, save its pairing key privately and join from each other device with the same account, password and key. The local profile ID is device-specific. Authentication is verified locally, with no central identity provider or email recovery. A name alone cannot grant access. Use a unique password and trusted devices.
+
+Use the commands above with a private JSON input stream. Registration and login use the fields `account` and `password`. Joining a space also takes `key`. Use `account logout --user "$profile"` to lock the CLI and `account login --user "$profile"` to reauthenticate. The local database is readable by a host administrator. Store the backup recovery key and the sync key separately.
+
+Run a manual round trip before enabling automatic checks. The 24-hour interval is opt-in per device. Schedule `sync due` on idle hosts. It cannot wake a sleeping computer by itself. Incoming merges pause on conflicting edits, missing dependencies or suspected duplicates. Resolve only after checking both versions. Stable source IDs are required for reliable replay protection. Sync does not copy passwords, device settings, local automation credentials or external attachments. File delivery does not confirm remote storage. Keep independent [encrypted backups](BACKUP.md).

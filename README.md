@@ -8,6 +8,12 @@
 
 第一次打开，点侧栏的「预览模式」就能试用。下方截图均来自演示资料，点击图片可放大。金额、卡号尾号、活动和日期都是示例。
 
+## Luna 无界面版（源码测试）
+
+[Luna 使用与构建](luna/) · [设备登录与同步](luna/SYNC.md) · [加密备份与恢复](luna/BACKUP.md)
+
+面向 Linux 云电脑和本地脚本。Node.js 24 可执行日程、习惯、日记、财务与积分等操作。同步默认关闭，可按需每 24 小时检查。桌面端也需要从包含该功能的源码构建，下面已发布的旧版没有此入口。请先用模拟资料验收。
+
 ## 跨平台测试版 1.0.3
 
 [下载 Windows 和 Mac 测试版、源码及校验清单](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.3) · [查看自动测试](https://github.com/chenyu199522-byte/housekeeper/actions/workflows/desktop.yml)

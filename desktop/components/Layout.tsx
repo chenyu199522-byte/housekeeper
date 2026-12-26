@@ -32,6 +32,7 @@ import { setLastProfileLanguage } from '../services/localSettings';
 import { applyTheme } from '../services/themes';
 import { modulesService } from '../services/modules';
 import { backupService, backupScheduler } from '../services/backup';
+import { scheduleDeviceSync } from '../services/deviceSync';
 import { getStorageStatus } from '../services/storage';
 import CommandPalette from './CommandPalette';
 import SeasonalEffects from './SeasonalEffects';
@@ -53,6 +54,7 @@ const AssistantHome = lazy(() => import('./AssistantHome'));
 const AppearancePicker = lazy(() => import('./AppearancePicker'));
 const StorageUsagePanel = lazy(() => import('./StorageUsagePanel'));
 const FolderBackupPanel = lazy(() => import('./FolderBackupPanel'));
+const DeviceSyncPanel = lazy(() => import('./DeviceSyncPanel'));
 const EmojiGlyph = lazy(() => import('./EmojiGlyph'));
 const EmojiPicker = lazy(() => import('./EmojiPicker'));
 const FinanceCatalogManager = lazy(() => import('./FinanceCatalogManager'));
@@ -717,6 +719,9 @@ const Layout: React.FC<LayoutProps> = ({
 
     const protection = useProtection();
     const trackUsage = !demo && timersAllowed && !protection?.locked;
+    useEffect(() => {
+        if (trackUsage && !protection?.damaged) return scheduleDeviceSync(user.id);
+    }, [trackUsage, protection?.damaged, user.id]);
     const deferSponsor = useRef(false);
     deferSponsor.current = !!(sponsor || isSettingsOpen || isMobileMenuOpen || isCommandOpen || pendingExternalUrl || assistant.session || launching);
     useEffect(() => {
@@ -1361,6 +1366,8 @@ const Layout: React.FC<LayoutProps> = ({
                                         </div>
 
                                         <StorageUsagePanel />
+                                        <DeviceSyncPanel key={'sync-'+user.id} lang={lang} userId={user.id}
+                                            locked={!!(protection?.locked || protection?.migrating || protection?.damaged)} />
                                         <FolderBackupPanel key={user.id} lang={lang} userId={user.id}
                                             saved={user.backupSettings} draft={draftUser.backupSettings}
                                             saving={saveStatus === 'saving'}

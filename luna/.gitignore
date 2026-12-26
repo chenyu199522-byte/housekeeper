@@ -1,0 +1,4 @@
+# Local ledger, snapshots, pairing settings and generated service bundle
+/data/
+/bridge.cjs
+/bridge.cjs.sha256

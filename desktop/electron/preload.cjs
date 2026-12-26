@@ -56,6 +56,8 @@ contextBridge.exposeInMainWorld('katanos', {
   } : {}),
   storageStats: () => ipcRenderer.invoke('katanos:storageStats'),
   ...(['win32','darwin'].includes(process.platform) && !process.argv.includes('--hk-classic-maintenance') ? {
+    chooseSyncFolder: userId => ipcRenderer.invoke('katanos:chooseSyncFolder',userId),
+    deviceSync: (userId,action,payload) => ipcRenderer.invoke('katanos:deviceSync',userId,action,payload),
     onOpenAssistant: (id, callback) => {
       const profile = launcherProfile = {id};
       const listener = (_event, owner) => {

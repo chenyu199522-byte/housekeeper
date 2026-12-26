@@ -1,0 +1,94 @@
+# Housekeeper Luna · 0.2.0-test.2
+
+Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。每条命令启动一个 Node.js 进程，执行完即退出。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
+
+**这是测试版。** 请先用模拟资料验收。使用 Node.js 24.x，运行打包好的版本不需要 Electron 或 npm。下载源码的用户请先看下方构建步骤。
+
+## 第一次使用
+
+在解压目录运行以下 Bash 示例。默认数据库保存在程序旁的 `data/ledger.sqlite`。也可以把 `LUNA_HOME` 指向自己的本机私有目录，方便更新程序。每台设备使用独立目录。工作数据库、操作前快照和手动生成的本机 SQLite 副本均为明文。写入后的两份自动备份为加密文件，请保护文件权限，避免把目录放进共享盘、网盘或 Git 仓库。
+
+```bash
+export LUNA_HOME="$HOME/.housekeeper-luna"
+node luna.cjs init
+node luna.cjs status
+profile=$(node luna.cjs status | node -pe "JSON.parse(require('node:fs').readFileSync(0,'utf8')).userId")
+node luna.cjs action task --user "$profile" --source task-001 --text '取干洗'
+```
+
+最后一行只预览。核对内容、资料编号和授权后，给原命令加 `--apply` 保存。相同指令重试须保留原始来源编号 `--source` 和参数。同一来源的内容冲突会被拒绝。遇到警告请检查预览，经确认后使用标准 `commit` 接口。
+
+```bash
+node luna.cjs action task --user "$profile" --source task-001 --text '取干洗' --apply
+printf '%s' '{"query":{"module":"todos"}}' | node luna.cjs query --user "$profile"
+node luna.cjs capabilities
+```
+
+首次 `init` 创建独立的空白用户，重复执行会核对已有资料。后续会话先用 `status` 确认目录、用户和时区。如果原资料突然找不到，请先检查 `LUNA_HOME`，避免在其他目录误建新库。日期遵循运行环境的本地时区，可用 `TZ` 指定。
+
+## 助手协议
+
+见[动作与 JSON 示例](actions.md)。通过标准输入传入单个 JSON 对象，成功时标准输出为一行 JSON，失败时标准错误输出包含错误并返回非零退出码。读取或修改个人资料时，须通过 `--user` 或 JSON 的 `expectedUserId` 指定用户，二者同时提供时必须相符。敏感内容请走标准输入，避免留在终端历史。
+
+| 命令 | 用法 |
+| --- | --- |
+| `status`、`capabilities` | 获取当前用户、修订号、时区、支持的模块及字段 |
+| `query`、`read` | 单模块传入 `{"query":{"module":"todos"}}`。综合阅读用 `read --user <id>` |
+| `preview` | 传入 `{"raw":{"version":1,"batchId":"唯一编号","operations":[...]}}`，核对记录和金额变化 |
+| `commit` | 传入确认过的 `raw`、`baseRevision`、`planDigest`，资料变化后须重新预览 |
+| `result` | 传入 `{"batchId":"原编号"}` 核对回执。省略编号查看上次操作 |
+| `undo-preview`、`undo-commit` | 先传入 `{"undo":{"batchId":"原编号","reason":"原因"}}`，确认后附上撤销预览的 `baseRevision` 与 `planDigest` |
+
+## 加密备份与只读恢复
+
+保存资料后自动保留最近两份不同内容的加密备份。执行 `node luna.cjs secure-backup status` 检查备份。请妥善保管独立恢复密钥，密钥丢失无法从云盘找回。导出或交付到自选云盘请使用 [secure-backup](BACKUP.md)。
+
+下方旧命令只用于手动创建明文的本机独立副本，不受自动保留两份的规则管理，不能放在共享目录。
+
+```bash
+node luna.cjs backup before --user "$profile"
+node luna.cjs restore before checked --user "$profile"
+node luna.cjs status --copy checked
+printf '%s' '{"query":{"module":"todos"}}' | node luna.cjs query --copy checked --user "$profile"
+```
+
+快照和校验文件位于 `snapshots/`。恢复只创建新的 `restored/<名称>.sqlite` 只读副本，保留主库和已有副本。名称使用小写字母开头，后接小写字母、数字、下划线或连字符，最长 40 个字符。校验和用于识别损坏，不能证明备份来源可信。只恢复自己保管的文件。
+
+## 可选设备同步
+
+默认关闭。详见[配对、冲突和停用说明](SYNC.md)。两台设备各自运行 `status` 核对本机用户。以下命令中的 `$exchange` 指向专用的交换文件夹，必须与本机数据库目录分开。
+
+```bash
+node luna.cjs sync status
+# 首台设备使用私有输入流提供 account 和 password
+node luna.cjs sync create --user "$profile" --folder "$exchange" < account.json
+# 另一台设备使用它自己的 profile。仅通过标准输入提供同一 account、password 和 key。
+node luna.cjs sync join --user "$profile" --folder "$exchange" < pairing.json
+node luna.cjs sync run --user "$profile"
+node luna.cjs sync auto on --user "$profile"
+node luna.cjs sync due
+```
+
+只在本人同意后创建或加入同步。请妥善保管密钥，切勿将含密钥的文件放进交换目录。开启自动模式后，本机成功写入时会检查是否已到 24 小时同步时间。无人运行时不会自行唤醒，需要定期运行可用系统调度器调用 `sync due`。同步故障不回滚已提交的本机记录。
+
+## 构建与验收
+
+在仓库根目录使用桌面端锁定的构建依赖，输出目录应为空。仅使用现成分发包时，在解压目录直接运行最后三个测试脚本即可。验收使用临时目录中的合成数据。
+
+```bash
+npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+node luna/build.cjs ../luna-package
+cd ../luna-package
+node acceptance.cjs
+node core-acceptance.cjs
+node sync-acceptance.cjs
+node backup-acceptance.cjs
+```
+
+使用与分享前请阅读包内 `LICENSE`、`LICENSE-KatanOS`、`NOTICE` 和第三方声明。
+
+## English quick start
+
+Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. Run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md) and [optional synchronization](SYNC.md).
+
+The live ledger and manual SQLite snapshots are plaintext. Automatic backups are encrypted and retain two distinct versions. See [backup and recovery](BACKUP.md). Keep them outside shared folders. Recovery creates a separate read-only copy. Sync is opt-in. Automatic checks run after successful writes, or a scheduler can invoke `node luna.cjs sync due`. Recording a transaction or redemption does not submit it to an institution.
