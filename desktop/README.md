@@ -1,4 +1,4 @@
-# 个人管家 Housekeeper 1.0.5 · 候选版
+# 个人管家 Housekeeper 1.0.5 · 正式版
 
 由 YU 独立维护，基于 Kevin Ricchiuto（Katania91）的 [KatanOS 1.0.9](https://github.com/Katania91/KatanOS/tree/b4baa77851d393690b8671cda9770de52329e2d8) 修改。与原项目及所列金融机构无隶属或背书关系。
 
@@ -10,7 +10,7 @@ YU 原创部分按[使用守则与许可](LICENSE)提供源码，限非商业用
 
 YU’s original contributions are available under the [noncommercial use rules and license](LICENSE). See Settings → About & support → Usage rules & license. Upstream and third-party licenses remain in effect.
 
-## Housekeeper 1.0.5 · Release candidate
+## Housekeeper 1.0.5 · Stable release
 
 Housekeeper is a bilingual Windows and macOS app for managing cards, income, spending, work and daily plans. The first public version starts at 1.0.0. Older 2.x entries in the change log describe private development builds. Switch between English and Simplified Chinese from the sidebar. Open Preview for an isolated sample profile. Personalization changes the local name and icon. The optional Ko-fi reminder appears once after two hours of foreground use on new profiles.
 

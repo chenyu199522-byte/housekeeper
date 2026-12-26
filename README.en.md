@@ -1,6 +1,6 @@
 # Housekeeper
 
-[简体中文](README.md) · [1.0.4 stable release](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.4) · [Desktop source](desktop/) · [Luna source](luna/) · [Extension source](extension/)
+[简体中文](README.md) · [1.0.5 stable release](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.5) · [Desktop source](desktop/) · [Luna source](luna/) · [Extension source](extension/)
 
 **Tell your assistant about your day in one message.** Housekeeper keeps track of spending, card benefits, income from multiple jobs, journal entries and habits. Use the Windows or Mac app on its own, or run **Luna**, the headless edition, on a Linux computer your assistant can access.
 
@@ -8,17 +8,19 @@
 
 Once you’ve set up your jobs and habits, your assistant can log both shifts, record earnings and mileage, check off the habit once and save your words. Estimated pay stays separate from deposits. The assistant can ask for a missing pay rate or clarify which card you used when two offers match. You can change your [personal rules](luna/PREFERENCES.md).
 
-## Download 1.0.4
+## Download 1.0.5
+
+**Already using the desktop app?** Export a full JSON backup for your current profile from Settings → Auto Backup → Folder backups. Follow the [migration guide](luna/DESKTOP-IMPORT.md#english) to preview it offline, import into an empty directory and verify counts and totals before adding records. Skip this if you only want to update the desktop app.
 
 | Platform | Download | Getting started |
 | --- | --- | --- |
-| Windows x64 | [EXE installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-Windows-x64.exe) | Explore sample records in Demo mode |
-| Mac with Apple silicon | [arm64 disk image](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-macOS-arm64.dmg) | Check About This Mac, then drag Housekeeper into Applications |
-| Mac with Intel | [x64 disk image](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-macOS-x64.dmg) | Follow the same steps |
-| Linux x64 for AI assistants | [Luna ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-Luna-Linux-x64.zip) | Requires Node.js 24 and command access. [Luna guide](luna/README.md#english-quick-start) |
-| Chrome, optional | [Card Offers 1.2.7](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Card-Offers-1.2.7.zip) | Extract the ZIP and [load the unpacked extension](extension/README.md) |
+| Windows x64 | [EXE installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/Housekeeper-1.0.5-Windows-x64.exe) | Explore sample records in Demo mode |
+| Mac with Apple silicon | [arm64 disk image](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/Housekeeper-1.0.5-macOS-arm64.dmg) | Check About This Mac, then drag Housekeeper into Applications |
+| Mac with Intel | [x64 disk image](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/Housekeeper-1.0.5-macOS-x64.dmg) | Follow the same steps |
+| Linux x64 for AI assistants | [Luna ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/Housekeeper-1.0.5-Luna-Linux-x64.zip) | Requires Node.js 24 and command access. [Luna guide](luna/README.md#english-quick-start) |
+| Chrome, optional | [Card Offers 1.2.7](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/Card-Offers-1.2.7.zip) | Extract the ZIP and [load the unpacked extension](extension/README.md) |
 
-[Complete source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Housekeeper-1.0.4-source.zip) · [Extension source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/Card-Offers-1.2.7-source.zip) · [SHA-256 checksums](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.4/SHA256SUMS.txt) · [Release notes](docs/releases/v1.0.4.md)
+[Complete source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/Housekeeper-1.0.5-source.zip) · [Extension source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/Card-Offers-1.2.7-source.zip) · [SHA-256 checksums](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.5/SHA256SUMS.txt) · [Release notes](docs/releases/v1.0.5.md)
 
 The desktop app supports English and Simplified Chinese. The Windows installer is unsigned. The Mac builds have an ad hoc signature only, without Developer ID signing or Apple notarization. Your system may block the app. Verify the download and keep system protections enabled.
 
@@ -26,7 +28,7 @@ The desktop app supports English and Simplified Chinese. The Windows installer i
 
 If you use Dot, Moose or another assistant, try sending it this request.
 
-> Set up Housekeeper Luna on a Linux x64 computer you have permission to use. Check for Node.js 24, command access and private persistent storage. Get the Luna ZIP and SHA256SUMS.txt from https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.4 and verify the checksum before extracting. Run `node luna.cjs guide`, then `node guide-acceptance.cjs` with isolated sample data. Stop and ask if you find existing records. Confirm my data directory, time zone and currency before initializing a new profile. Read back the result. Leave sync, external uploads and notifications off.
+> Set up Housekeeper Luna on a Linux x64 computer you have permission to use. Check for Node.js 24, command access and private persistent storage. Get the Luna ZIP and SHA256SUMS.txt from https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.5 and verify the checksum before extracting. Run `node luna.cjs guide`, then `node guide-acceptance.cjs` with isolated sample data. Ask whether to start fresh or migrate. For migration, read DESKTOP-IMPORT.md, preview offline with an empty destination, skip `init` and wait for my confirmation. For a new profile, confirm my data directory, time zone and currency before initialization. Read back the result. Leave sync, external uploads and notifications off.
 
 An assistant with the right permissions can handle setup and record entries. Scheduled reminders require a platform that can wake the assistant. **Dot was tested with sample data on Debian. Moose has not been independently verified.** Luna does not sign in to a bank or initiate payments.
 
@@ -40,7 +42,7 @@ An assistant with the right permissions can handle setup and record entries. Sch
 
 ## Upgrades and backups
 
-Back up before upgrading. Windows and Mac can [restore each other’s desktop backups](docs/desktop.md). A full restore replaces the destination records. Verify a copy in a clean environment first. Luna 1.0.4 cannot import a desktop JSON backup directly. Version 1.0.5 adds [offline desktop migration](luna/DESKTOP-IMPORT.md) for one selected profile in a fresh directory. See [Luna backup and recovery](luna/BACKUP.md).
+Back up before upgrading. Windows and Mac can [restore each other’s desktop backups](docs/desktop.md). A full restore replaces the destination records. Verify a copy in a clean environment first. Upgrading from Luna 1.0.4? Version 1.0.5 introduces [offline desktop migration](luna/DESKTOP-IMPORT.md) for one selected profile in a fresh directory. See [Luna backup and recovery](luna/BACKUP.md).
 
 Under Settings → Auto Backup → Folder backups, choose a local folder, a synced folder or removable storage. Back up one profile or all profiles every 1–168 hours and keep 1–100 copies. Check upload completion in your cloud client.
 

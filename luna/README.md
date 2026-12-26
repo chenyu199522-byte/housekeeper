@@ -1,4 +1,4 @@
-# Housekeeper Luna · 1.0.5 迁移候选版
+# Housekeeper Luna · 1.0.5 正式版
 
 Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。通常每条命令执行完即退出。只有手动运行的 `alerts watch` 会在前台持续扫描，退出后就停止。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
 
@@ -10,7 +10,7 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 
 如果你使用 Dot、Moose 或其他助手，先确认它能在你授权的 Linux 环境中下载文件、执行命令并保存私有数据。把下面这段话复制给它即可。
 
-> 请先核对我提供的 1.0.5 测试包和校验值，在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
+> 请从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.5 下载 Luna ZIP 和 SHA256SUMS.txt，核对校验值后在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
 
 助手的权限和存储条件决定可以自动完成哪些步骤。无法确认数据会保留时，只做模拟体验。
 
@@ -30,6 +30,8 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 - [分段接单、主设备、规则同步和异机恢复](CONTINUITY.md)支持选择主设备、单独选择规则共享和提醒分工。旧客户端需要先升级。
 
 ## 第一次使用
+
+**从桌面迁入？** 请直接按[迁移指南](DESKTOP-IMPORT.md)操作，跳过下方的 `init`。以下步骤用于从零新建资料。
 
 在解压目录运行以下 Bash 示例。默认数据库保存在程序旁的 `data/ledger.sqlite`。也可以把 `LUNA_HOME` 指向自己的本机私有目录，方便更新程序。每台设备使用独立目录。工作数据库、操作前快照和手动生成的本机 SQLite 副本均为明文。写入后的两份自动备份为加密文件，请保护文件权限，避免把目录放进共享盘、网盘或 Git 仓库。
 
@@ -135,11 +137,11 @@ node mirror-acceptance.cjs
 
 ## English quick start
 
-This build adds [desktop migration](DESKTOP-IMPORT.md). Check the supplied ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
+Download [Luna 1.0.5 and SHA256SUMS.txt](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.5). For [desktop migration](DESKTOP-IMPORT.md#english), skip `init`. Check the ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
 
 If you only record on Dot, use [Receive from Dot](MIRROR.md). Your computer follows the latest selected cloud data. Local-only edits pause replacement until you approve that specific change. Two-way sync is a separate option.
 
-Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. Run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md), [payroll](PAYROLL.md), [reminders](ALERTS.md) and [optional synchronization](SYNC.md). Update all participants before syncing payroll. Reminders are off by default. The caller must deliver pending items, deduplicate by notice ID and acknowledge delivery.
+Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. For a blank profile only, run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md), [payroll](PAYROLL.md), [reminders](ALERTS.md) and [optional synchronization](SYNC.md). Update all participants before syncing payroll. Reminders are off by default. The caller must deliver pending items, deduplicate by notice ID and acknowledge delivery.
 
 Read the built-in defaults with `node luna.cjs guide` and the current user’s own preferences with `guide --user ID`. The caller translates the user’s words into CLI requests. Offers can be listed or marked used without a channel or category. Choose the sync scope explicitly on each device.
 
