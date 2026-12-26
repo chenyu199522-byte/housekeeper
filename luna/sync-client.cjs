@@ -42,7 +42,11 @@ async function sync(argv){
   const scope=pair||action==='scope'?option(args,'--scope'):undefined;
   if(pair||scope!==undefined)describeScope(scope);
   const folder=pair?option(args,'--folder'):undefined;
-  const automatic=pair&&option(args,'--automatic',true);
+  const mirror=pair&&option(args,'--mirror',true);
+  const automatic=pair&&(option(args,'--automatic',true)||mirror);
+  const reviewId=action==='accept'?option(args,'--review-id'):undefined;
+  if(action==='accept')check(option(args,'--confirm',true)&&/^[0-9a-f]{64}$/.test(reviewId||''),
+    '请先询问用户。仅在同意用云端覆盖这次本机改动后指定 --review-id 和 --confirm。');
   if(['resolve-local','resolve','priority'].includes(action))check(option(args,'--confirm',true),'Review sync status and confirm with --confirm.');
   const deviceId=action==='priority'?option(args,'--device'):undefined;
   const revision=action==='priority'?option(args,'--revision'):undefined;
@@ -50,8 +54,8 @@ async function sync(argv){
   const mode=action==='auto'?args.shift():undefined;
   check(action!=='auto'||mode==='on'||mode==='off','Use sync auto on|off --user <id>');
   check(!args.length&&['status','scope','create','join','disable','export-key','auto','run','due',
-    'devices','priority','review','resolve','resolve-local'].includes(action),
-    'Use sync status|scope|create|join|auto|run|due|devices|priority|review|resolve|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
+    'devices','priority','review','resolve','resolve-local','accept'].includes(action),
+    'Use sync status|scope|create|join|auto|run|due|accept|devices|priority|review|resolve|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
   const credentials=pair?await readCredentials(action==='join'):undefined;
   const resolution=action==='resolve'?await privateInput(1024*1024):undefined;
   if(action==='resolve')check(resolution&&typeof resolution.reviewId==='string'&&Array.isArray(resolution.choices)&&
@@ -83,15 +87,15 @@ async function sync(argv){
       }
       if(pair){
         const bind=await require('./account.cjs').authorize(rt,credentials);
-        const result=await invoke(action,{folder,automatic,scope,...credentials});
+        const result=await invoke(action,{folder,automatic,scope,...(mirror?{mirror:true}:{}),...credentials});
         bind();
         return result;
       }
       if(action==='auto')return invoke('configure',{automatic:mode==='on'});
       if(action==='priority')return invoke('priority',{deviceId,revision,confirm:true});
       if(action==='review')return invoke('review',{key});
-      if(['run','due','resolve-local','resolve'].includes(action))
-        return rt.bridge.runSync(uid,invoke,action!=='due',action==='resolve-local');
+      if(['run','due','resolve-local','resolve','accept'].includes(action))
+        return rt.bridge.runSync(uid,invoke,action!=='due',action==='resolve-local',reviewId);
       return invoke(action);
     });
     return {userId:uid,...(pending?await finish(pending):reply)};
@@ -103,7 +107,9 @@ async function sync(argv){
 async function opportunistic(){
   if(!fs.existsSync(path.join(root,'device-sync-v1')))return;
   const status=await sync(['status']);
-  if(!status.enabled||!status.automatic||Date.parse(status.nextDue)>Date.now())return;
+  if(!status.enabled||!status.automatic)return;
+  if(status.mirror&&status.role==='publisher')return sync(['run','--user',status.userId]);
+  if(Date.parse(status.nextDue)>Date.now())return;
   return sync(['due','--user',status.userId]);
 }
 module.exports={sync,opportunistic,store};

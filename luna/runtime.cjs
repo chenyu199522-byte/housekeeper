@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
 const {DatabaseSync, backup} = require('node:sqlite');
-const version = '0.2.0-test.8';
+const version = '0.2.0-test.9';
 const requested = process.env.LUNA_HOME === undefined ? path.join(__dirname,'data') : path.resolve(process.env.LUNA_HOME);
 // macOS may alias /var to /private/var. Keep the final directory's link check
 // while using the same physical parent path as the sync transport.

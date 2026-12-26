@@ -1,8 +1,12 @@
-# Housekeeper Luna · 0.2.0-test.8
+# Housekeeper Luna · 0.2.0-test.9
 
 Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。通常每条命令执行完即退出。只有手动运行的 `alerts watch` 会在前台持续扫描，退出后就停止。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
 
 **这是测试版。** 请先用模拟资料验收。使用 Node.js 24.x，运行打包好的版本不需要 Electron 或 npm。下载源码的用户请先看下方构建步骤。
+
+## 日常只让 Dot 记账
+
+用 [从 Dot 接收](MIRROR.md)。云端记完即发，电脑打开并解锁后自动接收所选范围的最新内容。电脑没有独有改动就不打扰用户。有本地改动时只问这一次怎么处理。旧的双向同步仍可用，已经绑定的资料不会被自动改成另一种模式。
 
 ## 给 Dot 或全新助手
 
@@ -110,11 +114,14 @@ node bank-file-acceptance.cjs
 node continuity-acceptance.cjs
 node handoff-acceptance.cjs
 node clock-acceptance.cjs
+node mirror-acceptance.cjs
 ```
 
 使用与分享前请阅读包内 `LICENSE`、`LICENSE-KatanOS`、`NOTICE` 和第三方声明。
 
 ## English quick start
+
+If you only record on Dot, use [Receive from Dot](MIRROR.md). Your computer follows the latest selected cloud data. Local-only edits pause replacement until you approve that specific change. Two-way sync is a separate option.
 
 Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. Run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md), [payroll](PAYROLL.md), [reminders](ALERTS.md) and [optional synchronization](SYNC.md). Update all participants before syncing payroll. Reminders are off by default. The caller must deliver pending items, deduplicate by notice ID and acknowledge delivery.
 

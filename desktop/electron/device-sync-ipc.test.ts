@@ -94,6 +94,30 @@ it('requires explicit scopes at the IPC boundary and never changes scope with th
   expect(f.command).toHaveBeenLastCalledWith('a','configure',{automatic:true});
 });
 
+it('joins a one-way space only as receiver and forwards only the current replacement decision',async()=>{
+  const f=fixture();
+  const options={...credentials,folder:await f.pick(),automatic:true,key:'HKM1-simulated',mirror:true};
+  await expect(f.call('create',options)).rejects.toThrow();
+  await expect(f.call('join',{...options,key:'HK1-duplex'})).rejects.toThrow();
+  await expect(f.call('join',{...options,mirror:undefined})).rejects.toThrow();
+  await f.call('join',{...options,role:'publisher',mirrorReviewId:'ignored'});
+  expect(f.command).toHaveBeenLastCalledWith('a','join',options);
+  const receiver={enabled:true,loggedIn:true,scope:'finance',mirror:true,role:'receiver',
+    localReview:{reviewId:'a'.repeat(64),count:3,generation:11}};
+  f.command.mockResolvedValue(receiver);
+  const exchange={scope:'finance',records:[],resolveLocal:false};
+  await expect(f.call('configure',{automatic:true,mirror:true})).rejects.toThrow();
+  await expect(f.call('exchange',{...exchange,resolveLocal:true})).rejects.toThrow();
+  await expect(f.call('exchange',{...exchange,mirrorReviewId:'b'.repeat(64)})).rejects.toThrow();
+  await f.call('exchange',exchange);
+  expect(f.command).toHaveBeenLastCalledWith('a','exchange',exchange);
+  const approved={...exchange,mirrorReviewId:receiver.localReview.reviewId};
+  await f.call('exchange',approved);
+  expect(f.command).toHaveBeenLastCalledWith('a','exchange',approved);
+  f.command.mockResolvedValue({...receiver,role:'publisher'});
+  await expect(f.call('exchange',exchange)).rejects.toThrow();
+});
+
 it('pauses legacy spaces until an explicit full rejoin, allowing key recovery only with permission',async()=>{
   const f=fixture();
   const legacy={enabled:false,loggedIn:false,needsScope:true,accountId:'bound',account:credentials.account};
@@ -174,6 +198,58 @@ it('pairs two isolated IPC clients with the real store and exchanges only the co
   }finally{
     expect(dirname(base)).toBe(tmp);
     expect(basename(base)).toMatch(/^hk-sync-ipc-/);
+    await rm(base,{recursive:true,force:true,maxRetries:3});
+  }
+});
+
+it('receives an isolated Dot snapshot, pauses on local-only edits and refuses superseded approvals',async()=>{
+  const tmp=await realpath(tmpdir());
+  const base=await mkdtemp(join(tmp,'hk-dot-ipc-'));
+  try{
+    const folder=join(base,'private'),dotHome=join(base,'dot'),desktopHome=join(base,'desktop');
+    for(const dir of [folder,dotHome,desktopHome])await mkdir(dir);
+    const dot=createSyncStore({root:dotHome,safeStorage:undefined});
+    const options={...credentials,folder,scope:'journal',mirror:true,automatic:true};
+    const {key}=await dot.command('dot','create',options);
+    const ipc=new Map<string,Function>();
+    installDeviceSync({ipcMain:{handle:(name:string,fn:Function)=>ipc.set(name,fn)},
+      store:createSyncStore({root:desktopHome,safeStorage:undefined}),authorize:(owner:string)=>expect(owner).toBe('desktop'),
+      resolveFolder:realpath,select:async()=>folder});
+    const call=(action:string,payload?:unknown)=>ipc.get('katanos:deviceSync')!({},'desktop',action,payload);
+    await ipc.get('katanos:chooseSyncFolder')!({},'desktop');
+    expect(await call('join',{...options,key})).toMatchObject({mirror:true,role:'receiver',automatic:true});
+    const publish=async(text:string)=>{
+      const records=[['c/journal/example',{id:'example',text}]];
+      const sent=await dot.command('dot','exchange',{scope:'journal',records});
+      await dot.command('dot','finish',{token:sent.token});
+      return records;
+    };
+    const receive=async(records:unknown[],mirrorReviewId?:string)=>{
+      const reply=await call('exchange',{scope:'journal',records,mirrorReviewId,resolveLocal:false,mirrorDefaults:[]});
+      const status=await call('finish',{token:reply.token});
+      expect(status.sent).toBe(0);
+      return {changes:reply.changes,status};
+    };
+    expect((await receive([])).status.waiting).toBe(true);
+    const first=await publish('cloud one');
+    expect((await receive([])).changes).toEqual(first);
+    const local=[['c/journal/example',{id:'example',text:'desktop only'}]];
+    const held=await receive(local);
+    expect(held.changes).toEqual([]);
+    expect(held.status.localReview).toMatchObject({count:1,generation:1});
+    const second=await publish('cloud two');
+    await expect(receive(local,held.status.localReview.reviewId)).rejects.toThrow();
+    const changed=await receive(local);
+    expect(changed.changes).toEqual([]);
+    expect(changed.status.localReview.reviewId).not.toBe(held.status.localReview.reviewId);
+    const confirmed=await receive(local,changed.status.localReview.reviewId);
+    expect(confirmed.changes).toEqual(second);
+    expect(confirmed.status.generation).toBe(2);
+    expect(confirmed.status.localReview).toBeUndefined();
+    expect((await receive(second)).changes).toEqual([]);
+  }finally{
+    expect(dirname(base)).toBe(tmp);
+    expect(basename(base)).toMatch(/^hk-dot-ipc-/);
     await rm(base,{recursive:true,force:true,maxRetries:3});
   }
 });

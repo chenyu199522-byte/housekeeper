@@ -4,7 +4,7 @@ import type { Transaction, User } from '../types';
 import { workRows } from './workIncome';
 import { validateWorkOwners } from './workIncomeIntegrity';
 import { financeWrite } from './financeWriteQueue';
-import { getDefaultFinanceCategories } from './financeCategories';
+import { getDefaultFinanceCategories, normalizeFinanceCatalog } from './financeCategories';
 import { bankLedgerId } from './bankLedgerIndex';
 import { sourceKey } from './bankSourceAdapter';
 import { financeChanged } from './financeCatalog';
@@ -313,15 +313,40 @@ function load(userId:string,permission:Permission) {
   return {records,merge,unchanged};
 }
 
-export async function runSync(userId:string,invoke:Invoke,manual=false,resolveLocal=false) {
+// Initial profiles may already contain the exact built-in catalog. Treat only
+// unmodified defaults as empty. Custom titles, reordering and real entries
+// still require a decision before the first one-way replacement.
+function mirrorDefaults(records:RecordPair[],permission:Permission) {
+  const safe=new Set<string>();
+  for(const language of ['zh','en'] as const){
+    const clean=normalizeFinanceCatalog({language} as User);
+    const defaults=new Map<string,Row>();
+    for(const name of ['financeCategoryDefinitions','financeProjects'] as const) {
+      for(const row of clean[name]??[])defaults.set('u/'+name+'/'+recordKey(name,row),portable(name,row,permission));
+    }
+    for(const [key,value] of records){
+      if(key==='p/uberProjectId'&&value===clean.uberProjectId)safe.add(key);
+      const row=defaults.get(key);
+      if(row&&value&&Object.keys(value).length===Object.keys(row).length&&
+         Object.keys(row).every(field=>Object.hasOwn(value,field)&&value[field]===row[field]))safe.add(key);
+    }
+  }
+  return [...safe];
+}
+
+export async function runSync(userId:string,invoke:Invoke,manual=false,resolveLocal=false,mirrorReviewId?:string) {
   const status=await invoke('status');
-  if(!status.enabled || !status.loggedIn || status.needsScope || (!manual && (!status.automatic || (status.lastSuccess &&
+  if(mirrorReviewId!==undefined)check(status.mirror===true&&manual&&/^[0-9a-f]{64}$/.test(mirrorReviewId),
+    '请先核对这次本地差异 / Review the current local change first.');
+  if(!status.enabled || !status.loggedIn || status.needsScope || (!manual && (!status.automatic || (!status.mirror && status.lastSuccess &&
       Date.now()-Date.parse(status.lastSuccess)<86_400_000))))return {...status,skipped:true};
   await flushPendingEdits();
   return financeWrite(async()=>{
     await flushStorage();
     const replica=load(userId,status);
-    const {token,changes}=await invoke('exchange',{scope:status.scope,records:replica.records,resolveLocal});
+    const mirror=status.mirror?{mirrorDefaults:mirrorDefaults(replica.records,status),
+      ...(mirrorReviewId!==undefined?{mirrorReviewId}:{})}:{};
+    const {token,changes}=await invoke('exchange',{scope:status.scope,records:replica.records,resolveLocal,...mirror});
     try {
       replica.unchanged();
       if(changes.length){

@@ -25,16 +25,24 @@ export interface SyncStatus {
   received?:number;
   deviceId?:string;
   spaceId?:string;
+  mirror?:boolean;
+  role?:'receiver'|'publisher';
+  generation?:number;
+  waiting?:boolean;
+  noticePending?:boolean;
+  lastReceivedAt?:string;
+  localReview?:{count:number;reviewId:string;generation:number};
 }
 export function syncReady(state:SyncStatus) {
-  return state.enabled&&state.loggedIn&&!state.needsScope&&isSyncScope(state.scope);
+  return state.enabled&&state.loggedIn&&!state.needsScope&&isSyncScope(state.scope)&&
+    (!state.mirror||state.role==='receiver');
 }
 type Action='create'|'join'|'configure'|'disable'|'sync'|'resolve';
 export const syncEvent='katanos:device-sync';
 let busy=false;
 export const deviceSyncBusy=()=>busy;
-function announce() {
-  window.dispatchEvent(new Event(syncEvent));
+function announce(checkedProfile?:string) {
+  window.dispatchEvent(new CustomEvent(syncEvent,{detail:{checkedProfile}}));
 }
 
 function checkOwner(userId:string) {
@@ -75,35 +83,48 @@ export function restoreWithoutSync(userId:string,plan:RestorePlan|undefined,payl
 
 // A restore can replace the active profile and reload the renderer. Do not
 // let it overlap a local merge, pairing, or a pending write to the shared folder.
-export async function exclusiveProfileOperation<T>(work:()=>Promise<T>):Promise<T> {
+export async function exclusiveProfileOperation<T>(work:()=>Promise<T>,checkedProfile?:string):Promise<T> {
   if (busy) throw Error('A profile operation is already running');
   busy=true;
   announce();
   try { return await work(); }
-  finally { busy=false; announce(); }
+  finally { busy=false; announce(checkedProfile); }
 }
 export function changeSync(userId:string,action:Action,payload?:unknown,manual=true) {
+  const joinMirror=action==='join'&&(payload as {mirror?:boolean})?.mirror===true;
   return exclusiveProfileOperation(async ():Promise<SyncStatus>=>{
     const invoke=invokeFor(userId);
     if ((action==='create'||action==='join')&&!isSyncScope((payload as {scope?:unknown})?.scope))
       throw Error('Choose the sync scope');
-    if (action==='sync'||action==='resolve') {
+    const review=(payload as {mirrorReviewId?:unknown})?.mirrorReviewId;
+    if (review!==undefined&&(action!=='sync'||!manual||typeof review!=='string'||!review.trim()))
+      throw Error('Review the local records first');
+    if (action==='sync'||action==='resolve'||joinMirror) {
       const {runSync}=await import('./syncReplica');
       checkOwner(userId);
-      const result=await runSync(userId,invoke,manual,action==='resolve');
+      if (joinMirror) {
+        const paired=await invoke('join',payload);
+        if (!paired.mirror||!syncReady(paired)||paired.scope!==(payload as {scope:SyncScope}).scope)
+          throw Error('Expected a matching receiver');
+      }
+      const result=typeof review==='string'
+        ?await runSync(userId,invoke,true,false,review)
+        :await runSync(userId,invoke,manual,action==='resolve');
       checkOwner(userId);
-      if (result.received) window.dispatchEvent(new Event('katanos:profile-changed'));
+      // syncReplica calls financeChanged after flushing the write. It already
+      // emits katanos:profile-changed once for the entire received batch.
       return result;
     }
     const {key:discard,...state}=await invoke(action,payload);
     return state;
-  });
+  },action==='sync'||joinMirror?userId:undefined);
 }
 
 const retryDelay=15*60_000;
+const mirrorInterval=60_000;
 export function scheduleDeviceSync(userId:string) {
   if (!userId||window.katanos?.demoMode||!window.katanos?.deviceSync) return;
-  let active=true,checking=false,rerun=false,automatic=true,running=false,timer:number|undefined;
+  let active=true,checking=false,rerun=false,automatic=true,running=false,receiver=false,timer:number|undefined;
   const schedule=(delay:number)=>{
     window.clearTimeout(timer);
     if (active) timer=window.setTimeout(check,delay);
@@ -115,18 +136,25 @@ export function scheduleDeviceSync(userId:string) {
     try {
       const state=await syncStatus(userId);
       if (!active||busy) return;
+      receiver=state.mirror===true;
       automatic=syncReady(state)&&state.automatic;
       if (!automatic) return;
       const due=Date.parse(state.nextDue||'');
-      if (due>Date.now()) { schedule(Math.min(due-Date.now(),3_600_000)); return; }
+      if (!receiver&&due>Date.now()) { schedule(Math.min(due-Date.now(),3_600_000)); return; }
       running=true;
       const result=await changeSync(userId,'sync',undefined,false);
       if (!active||!syncReady(result)||!result.automatic) return;
+      if (receiver) {
+        // A pending local review may be approved on Dot. Poll for the
+        // decision without ever providing an approval from the timer.
+        schedule(mirrorInterval);
+        return;
+      }
       const next=Date.parse(result.nextDue||'')-Date.now();
       schedule(next>0?Math.min(next,3_600_000):retryDelay);
     } catch {
       // Missing mount, unavailable keychain or a locked session. No fallback path.
-      schedule(retryDelay);
+      schedule(receiver?mirrorInterval:retryDelay);
     } finally {
       running=false;
       checking=false;
@@ -134,9 +162,16 @@ export function scheduleDeviceSync(userId:string) {
     }
   }
   const wake=()=>{if (automatic&&!running) schedule(1000);};
-  const changed=()=>{
+  const changed=(event:Event)=>{
     if (running||busy) return;
     automatic=true;
+    // A manual pull or a mirror join just tried the exchange. Do not launch
+    // another one in response to its own status refresh.
+    if ((event as CustomEvent).detail?.checkedProfile===userId) {
+      rerun=false;
+      schedule(mirrorInterval);
+      return;
+    }
     if (checking) rerun=true;
     else wake();
   };

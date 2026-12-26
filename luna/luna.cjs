@@ -25,6 +25,8 @@ const usage = [
   'bank-preview --user <id> < batches.json  (offline simulation only)',
   'alerts status|scan|configure|due|ack|snooze --user <id>',
   'alerts watch --user <id> [--interval <seconds>] [--cycles <count>]',
+  'sync create|join --mirror --user ID --folder DIR --scope finance|journal|all (Dot publishes, computer receives)',
+  'sync accept --user ID --review-id ID --confirm (only after approval to overwrite local edits)',
   'sync devices|review --user ID | sync priority --user ID --device self|<deviceId>|off --confirm | sync resolve --user ID --confirm < decisions.json',
   'sync scope [--scope finance|journal|all] | sync create|join --user <id> --folder <dir> --scope finance|journal|all',
   'sync status|create|join|run|auto|due|disable|export-key|resolve-local [options]',
@@ -103,7 +105,7 @@ async function watch(args, alerts) {
 }
 
 const skill='skills/housekeeper-luna/SKILL.md';
-const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:4,entrypoints:usage};
+const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:5,entrypoints:usage};
 function profileInfo(rt){
   const profile=JSON.parse(rt.kv.getItem('chronos_current_user'));
   return {profile:{id:rt.userId,name:profile.username,currency:profile.currency||'USD',
@@ -147,7 +149,14 @@ async function main(action,args) {
   if (action==='sync') {
     check(fs.existsSync(syncFile),'Sync is not included in this build.');
     const reply=await require(syncFile).sync(args);
-    if(['run','due','resolve-local','resolve'].includes(args[0])&&!reply.skipped){
+    if(reply.mirror&&['create','join'].includes(args[0])&&reply.automatic){
+      try{
+        const initial=await require(syncFile).sync(['run','--user',reply.userId]);
+        Object.assign(reply,initial);
+        if(initial.received)await autoBackup(reply);
+      }catch{reply.needsSync=true;reply.error='配对已完成，尚未收到或发布资料。请检查共享文件夹并重试同步。 / Paired. Check the shared folder and retry sync.'}
+    }
+    if(['run','due','resolve-local','resolve','accept'].includes(args[0])&&!reply.skipped){
       await coordinate(reply);
       if(reply.received||reply.coordination?.changed)await autoBackup(reply);
     }
@@ -253,7 +262,7 @@ async function main(action,args) {
   return result;
 }
 async function coordinate(reply){
-  if(reply.conflicts||reply.error||reply.skipped)return;
+  if(reply.mirror||reply.conflicts||reply.error||reply.skipped)return;
   try {reply.coordination=await require('./coordination.cjs').afterSync(reply.userId)}
   catch {reply.coordination={needsReview:true,error:'Check coordination status. Data sync is separate.'}}
 }

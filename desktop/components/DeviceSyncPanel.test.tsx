@@ -15,9 +15,11 @@ const password=crypto.randomUUID();
 let state:SyncStatus;
 const command=vi.fn(async (id:string,action:string,payload?:any)=>{
   expect(id).toBe('a');
-  if (action==='create'||action==='join') state={enabled:true,loggedIn:true,scope:payload.scope,account:payload.account,accountId:'linked',folder,automatic:payload.automatic};
+  if (action==='create'||action==='join') state={enabled:true,loggedIn:true,scope:payload.scope,account:payload.account,accountId:'linked',folder,automatic:payload.automatic,
+    ...(payload.mirror?{mirror:true,role:'receiver' as const,generation:0}:{})};
   if (action==='configure') state={...state,automatic:payload.automatic};
-  if (action==='disable') state={enabled:false,automatic:false,loggedIn:false,account,accountId:'linked',scope:state.scope};
+  if (action==='disable') state={enabled:false,automatic:false,loggedIn:false,account,accountId:'linked',scope:state.scope,
+    mirror:state.mirror,role:state.role};
   return action==='create'||action==='export-key'?{...state,key:secret}:state;
 });
 const native={deviceSync:command,chooseSyncFolder:vi.fn(async()=>folder)};
@@ -168,6 +170,96 @@ it('never invokes desktop sync in isolated demo mode',()=>{
   expect(screen.queryByRole('button')).toBeNull();
 });
 
+const mirrorKey='HKM1-'+secret;
+async function prepareReceiver(){
+  fireEvent.click(await screen.findByRole('button',{name:'从 Dot 接收'}));
+  const panel=within(screen.getByRole('dialog'));
+  const confirm=panel.getByRole('button',{name:'确认并接收'}) as HTMLButtonElement;
+  fireEvent.change(panel.getByLabelText('同步账户'),{target:{value:account}});
+  fireEvent.change(panel.getByLabelText('同步密码'),{target:{value:password}});
+  fireEvent.change(panel.getByLabelText('配对密钥'),{target:{value:' '+mirrorKey+' '}});
+  fireEvent.click(panel.getByRole('button',{name:'选择同步文件夹'}));
+  await panel.findByText(folder);
+  expect(confirm.disabled).toBe(true);
+  expect(panel.queryByRole('radio',{checked:true})).toBeNull();
+  fireEvent.click(panel.getByRole('radio',{name:'财务与工作'}));
+  expect(panel.getByText(/Dot 将覆盖本机的「财务与工作」记录/)).toBeTruthy();
+  expect(panel.getByText(/本机修改不上传，设备设置和范围外数据不变/)).toBeTruthy();
+  expect(panel.queryByText(/24 小时/)).toBeNull();
+  expect(command.mock.calls.every(c=>c[1]==='status')).toBe(true);
+  expect(runSync).not.toHaveBeenCalled();
+  return confirm;
+}
+
+it('joins Dot only after confirming scope, pulls immediately and keeps manual updates after pausing',async()=>{
+  vi.mocked(runSync).mockImplementation(async()=>{
+    state={...state,lastSuccess:'2026-12-22T12:30:00Z',lastReceivedAt:'2026-12-20T11:20:00Z',generation:14,received:3};
+    return state;
+  });
+  render(<DeviceSyncPanel userId="a" lang="zh"/>);
+  fireEvent.click(await prepareReceiver());
+  const update=await screen.findByRole('button',{name:'立即更新'});
+  expect(command).toHaveBeenCalledWith('a','join',{folder,account,password,scope:'finance',key:mirrorKey,mirror:true,automatic:true});
+  expect(runSync).toHaveBeenCalledExactlyOnceWith('a',expect.any(Function),true,false);
+  expect(screen.getByText('14')).toBeTruthy();
+  expect(screen.getByText('上次更新')).toBeTruthy();
+  expect(screen.getByText(new Date(state.lastReceivedAt!).toLocaleString('zh-CN',{dateStyle:'medium',timeStyle:'short'}))).toBeTruthy();
+  expect(screen.queryByText(/发送|24 小时/)).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('switch',{name:'自动接收'}));
+  await screen.findByText('手动接收');
+  expect(command).toHaveBeenCalledWith('a','configure',{automatic:false});
+  fireEvent.click(update);
+  await waitFor(()=>expect(runSync).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole('button',{name:'停用并退出'}));
+  fireEvent.click(screen.getByRole('button',{name:'确认退出'}));
+  await screen.findByText('已退出');
+  expect(screen.queryByRole('button',{name:'登录并加入'})).toBeNull();
+  expect(screen.getByRole('button',{name:'从 Dot 接收'})).toBeTruthy();
+});
+
+it('keeps local changes on hold and confirms only the current cloud replacement review',async()=>{
+  const localReview={count:3,reviewId:'a'.repeat(64),generation:21};
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder,mirror:true,role:'receiver',
+    localReview,conflicts:1,details:['p/currency']};
+  vi.mocked(runSync).mockImplementationOnce(async()=>{
+    state={...state,localReview:undefined,conflicts:0,generation:21,received:3,lastSuccess:new Date().toISOString()};
+    return state;
+  });
+  render(<DeviceSyncPanel userId="a" lang="en"/>);
+  expect((await screen.findByRole('alert')).textContent).toContain('3 local differences');
+  expect(screen.queryByRole('button',{name:'Use this device’s version'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Keep for now'}));
+  expect(screen.queryByRole('button',{name:'Confirm cloud replacement'})).toBeNull();
+  expect(runSync).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Review again'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm cloud replacement'}));
+  await screen.findByText('21');
+  expect(runSync).toHaveBeenCalledExactlyOnceWith('a',expect.any(Function),true,false,localReview.reviewId);
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('reports a partial pairing without retrying the password when the first pull fails',async()=>{
+  vi.mocked(runSync).mockRejectedValueOnce(Error('folder offline'));
+  render(<DeviceSyncPanel userId="a" lang="zh"/>);
+  fireEvent.click(await prepareReceiver());
+  await screen.findByText(/已连接，首次更新未完成/);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('尚未接收')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'立即更新'}));
+  await waitFor(()=>expect(runSync).toHaveBeenCalledTimes(2));
+  expect(command.mock.calls.filter(c=>c[1]==='join')).toHaveLength(1);
+});
+
+it('distinguishes a connected empty space from a received version',async()=>{
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder,mirror:true,role:'receiver',
+    waiting:true,generation:0,lastSuccess:new Date().toISOString()};
+  render(<DeviceSyncPanel userId="a" lang="en"/>);
+  expect((await screen.findByRole('status')).textContent).toContain('Waiting for the first records');
+  expect(screen.getByText('No updates yet')).toBeTruthy();
+  expect(screen.queryByText(/Last success/)).toBeNull();
+});
+
 it('runs an overdue schedule once, sleeps until due again, and respects cleanup',async()=>{
   vi.useFakeTimers();
   state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder};
@@ -187,6 +279,58 @@ it('runs an overdue schedule once, sleeps until due again, and respects cleanup'
   } finally { stop(); }
   await vi.advanceTimersByTimeAsync(86400000);
   expect(runSync).toHaveBeenCalledTimes(2);
+});
+
+it('checks Dot on launch, focus, online and once per minute, independent of the old daily deadline',async()=>{
+  vi.useFakeTimers();
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,mirror:true,role:'receiver',
+    lastSuccess:new Date().toISOString(),nextDue:new Date(Date.now()+86_400_000).toISOString(),
+    localReview:{count:2,reviewId:'b'.repeat(64),generation:11}};
+  const stop=scheduleDeviceSync('a')!;
+  try{
+    await vi.advanceTimersByTimeAsync(3001);
+    expect(runSync).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(59998);
+    expect(runSync).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(runSync).toHaveBeenCalledTimes(2);
+    for(const name of ['focus','online']){
+      window.dispatchEvent(new Event(name));
+      window.dispatchEvent(new Event(name));
+      await vi.advanceTimersByTimeAsync(1001);
+    }
+    expect(runSync).toHaveBeenCalledTimes(4);
+    for(const call of vi.mocked(runSync).mock.calls)expect(call).toEqual(['a',expect.any(Function),false,false]);
+    await changeSync('a','sync');
+    await vi.advanceTimersByTimeAsync(59000);
+    expect(runSync).toHaveBeenCalledTimes(5);
+    await changeSync('a','configure',{automatic:false});
+    await vi.advanceTimersByTimeAsync(65000);
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(65000);
+    expect(runSync).toHaveBeenCalledTimes(5);
+    await changeSync('a','configure',{automatic:true});
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(runSync).toHaveBeenCalledTimes(6);
+  }finally{stop();}
+  await vi.advanceTimersByTimeAsync(130000);
+  expect(runSync).toHaveBeenCalledTimes(6);
+});
+
+it('does not self-trigger on join, grant timed approvals or schedule a publisher',async()=>{
+  vi.useFakeTimers();
+  const stop=scheduleDeviceSync('a')!;
+  try{
+    await changeSync('a','join',{mirror:true,scope:'all',automatic:true,account,folder,password,key:mirrorKey});
+    await vi.advanceTimersByTimeAsync(59999);
+    expect(runSync).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(runSync).toHaveBeenCalledTimes(2);
+    await expect(changeSync('a','sync',{mirrorReviewId:'c'.repeat(64)},false)).rejects.toThrow();
+    state={...state,role:'publisher'};
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(runSync).toHaveBeenCalledTimes(2);
+  }finally{stop();}
 });
 
 it.each([{loggedIn:false,scope:'all' as const},{loggedIn:true},{loggedIn:true,scope:'all' as const,needsScope:true}])(

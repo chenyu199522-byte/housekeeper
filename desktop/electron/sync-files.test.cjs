@@ -35,6 +35,200 @@ async function fixture(t) {
   return {base,folder,device,pair}
 }
 
+async function mirrorFixture(t){
+  const f=await fixture(t),a=await f.device('cloud'),b=await f.device('desktop')
+  const request={...credentials,folder:f.folder,mirror:true}
+  const created=await a('create',request)
+  const joined=await b('join',{...request,key:created.key})
+  const dir=path.join(f.folder,'Housekeeper-Mirror-'+created.spaceId)
+  return {...f,request,a,b,created,joined,dir,file:path.join(dir,'latest.hkm')}
+}
+const mirrorRow=(id,body=id)=>['c/journal/'+id,{id,body}]
+async function syncMirror(client,records,options={}){
+  const result=await client('exchange',{records,...options})
+  const status=await client('finish',{token:result.token})
+  return {...result,status}
+}
+
+test('mirror is a separate opt-in protocol and only the creating profile can resume as publisher',async t=>{
+  const {a,b,created,joined,request,dir,device}=await mirrorFixture(t)
+  const {key}=created
+  assert.match(key,/^HKM1-/)
+  for(const [profile,role] of [[created,'publisher'],[joined,'receiver']]){
+    assert.equal(profile.role,role)
+    assert.equal(profile.mirror,true)
+    assert.equal(profile.automatic,true)
+    assert.equal(profile.generation,0)
+    assert.equal(profile.publisherId,created.deviceId)
+    assert.equal(profile.signing,undefined)
+    assert.equal(profile.pub,undefined)
+    assert.equal(profile.secret,undefined)
+  }
+  assert.notEqual(joined.deviceId,created.deviceId)
+  assert.deepEqual(await fs.readdir(dir),['pair'])
+  const other=await device('other')
+  await assert.rejects(other('join',{...request,key,mirror:false}))
+  await assert.rejects(other('join',{...request,key,role:'publisher'}))
+  await assert.rejects(other('join',{...request,key,password:'bad-password-1111'}))
+  await assert.rejects(other('join',{...request,key,scope:'journal'}))
+  const old=await other('create',{...request,mirror:false})
+  await assert.rejects(b('configure',{automatic:true,mirror:false}))
+  await assert.rejects(b('priority',{deviceId:joined.deviceId}))
+  await assert.rejects(b('review'))
+  await assert.rejects(b('exchange',{records:[],resolution:{confirm:true}}))
+  await assert.rejects(b('exchange',{records:[],resolveLocal:true}))
+  await assert.rejects(b('exchange',{records:[],scope:'journal'}))
+  await assert.rejects(other('exchange',{records:[],mirrorReviewId:'1'.repeat(64)}))
+  await assert.rejects((await device('wrong'))('join',{...request,key:old.key}))
+  for(const [client,role] of [[a,'publisher'],[b,'receiver']]){
+    const before=await client('status')
+    assert.equal((await client('export-key')).key,key)
+    assert.equal((await client('disable')).mirror,true)
+    await assert.rejects(client('join',{...request,key,mirror:false}))
+    await client('forget')
+    const after=await client('join',{...request,key,automatic:false})
+    assert.equal(after.role,role)
+    assert.equal(after.deviceId,before.deviceId)
+    assert.equal(after.automatic,false)
+    assert.equal((await client('configure',{automatic:true})).automatic,true)
+  }
+  const rows=[mirrorRow('first')]
+  const published=await syncMirror(a,rows)
+  assert.equal(Date.parse(published.status.nextDue)-Date.parse(published.status.lastSuccess),60000)
+  assert.deepEqual((await syncMirror(b,[])).changes,rows)
+})
+
+test('mirror applies exactly one version, including deletion, across unchanged and interrupted retries',async t=>{
+  const {a,b,file,dir,device,request,created}=await mirrorFixture(t)
+  const first=[mirrorRow('a'),mirrorRow('b')]
+  const second=[mirrorRow('b','edited')]
+  assert.equal((await syncMirror(b,first)).status.waiting,true)
+  assert.equal((await syncMirror(a,[])).status.waiting,true)
+  const defaults=[['p/currency','USD'],['u/financeProjects/x',{id:'x'}]]
+  const mirrorDefaults=[defaults[1][0]]
+  assert.equal((await syncMirror(a,defaults,{mirrorDefaults})).status.waiting,true)
+  await assert.rejects(syncMirror(a,first,{mirrorDefaults:[first[0][0]]}))
+  assert.equal((await syncMirror(a,first)).status.generation,1)
+  const snapshot=await fs.readFile(file)
+  assert.equal((await syncMirror(a,[...first].reverse())).sent,0)
+  assert.deepEqual(await fs.readFile(file),snapshot)
+  const failed=await b('exchange',{records:[]})
+  await b('finish',{token:failed.token,error:'fixture rejected local write'})
+  assert.equal((await b('status')).generation,0)
+  const interrupted=await b('exchange',{records:[]})
+  assert.deepEqual(interrupted.changes,first)
+  assert.equal((await syncMirror(a,second)).status.generation,2)
+  const resumed=await syncMirror(b,first)
+  assert.deepEqual(resumed.changes,[second[0],[first[0][0],null]])
+  assert.equal(resumed.sent,0)
+  assert.equal(resumed.status.generation,2)
+  await assert.rejects(b('finish',{token:interrupted.token}))
+  assert.deepEqual((await syncMirror(b,second)).changes,[])
+  assert.equal((await syncMirror(a,[])).status.generation,3)
+  assert.deepEqual((await syncMirror(b,second)).changes,[[second[0][0],null]])
+  const c=await device('late')
+  await c('join',{...request,key:created.key})
+  const empty=await syncMirror(c,first)
+  assert.equal(empty.status.waiting,true)
+  assert.deepEqual(empty.changes,[])
+  assert.deepEqual((await fs.readdir(dir)).sort(),['latest.hkm','pair'])
+})
+
+test('mirror asks before local edits, additions and removals. Only an opaque notice reaches the cloud',async t=>{
+  const {a,b,created,joined,file,dir,request,device}=await mirrorFixture(t)
+  const first=[mirrorRow('a'),mirrorRow('b')]
+  const local=[mirrorRow('a','local-only'),mirrorRow('private')]
+  await syncMirror(a,first)
+  const stable=await fs.readFile(file)
+  const blocked=await syncMirror(b,local)
+  assert.equal(blocked.sent,0)
+  assert.deepEqual(blocked.changes,[])
+  assert.equal(blocked.status.generation,0)
+  const pending=blocked.status.localReview
+  assert.match(pending.reviewId,/^[a-f\d]{64}$/)
+  assert.deepEqual(pending,{generation:1,count:2,reviewId:pending.reviewId})
+  assert.deepEqual((await syncMirror(b,local)).status.localReview,pending)
+  assert.deepEqual(await fs.readFile(file),stable)
+  const notices=(await fs.readdir(dir)).filter(f=>f.endsWith('.hkr'))
+  assert.equal(notices.length,1)
+  const observed=await syncMirror(a,first)
+  assert.deepEqual(observed.status.localReviews,[{...pending,deviceId:joined.deviceId,approved:false}])
+  const other=await device('independent')
+  await other('join',{...request,key:created.key})
+  assert.deepEqual((await syncMirror(other,[])).changes,first)
+  const options={mirrorReviewId:pending.reviewId}
+  await assert.rejects(syncMirror(other,[],options))
+  await assert.rejects(syncMirror(a,[mirrorRow('new')],options))
+  const ok=await syncMirror(a,first,options)
+  assert.equal(ok.status.localReviews[0].approved,true)
+  assert.equal(ok.status.generation,1)
+  const applied=await syncMirror(b,local)
+  assert.deepEqual(applied.changes,[...first,[local[1][0],null]])
+  assert.equal(applied.status.localReview,undefined)
+  assert.deepEqual((await syncMirror(a,first)).status.localReviews,[])
+  assert.deepEqual(await fs.readFile(file),stable)
+  const again=await syncMirror(b,local)
+  assert.equal(again.status.localReview.count,3)
+  assert.notEqual(again.status.localReview.reviewId,pending.reviewId)
+  await assert.rejects(syncMirror(b,local,options))
+  await assert.rejects(syncMirror(a,first,options))
+  const fresh={mirrorReviewId:again.status.localReview.reviewId}
+  await assert.rejects(syncMirror(b,[...local,mirrorRow('extra')],fresh))
+  assert.deepEqual((await syncMirror(b,local,fresh)).changes,applied.changes)
+  assert.deepEqual((await syncMirror(b,first)).changes,[])
+  assert.deepEqual(await fs.readFile(file),stable)
+})
+
+test('mirror device approval is invalidated when cloud or receiver changes after review',async t=>{
+  const {a,b}=await mirrorFixture(t)
+  const first=[mirrorRow('one')],second=[mirrorRow('two')]
+  await syncMirror(a,first)
+  await syncMirror(b,[])
+  async function grant(rows){
+    const {localReview}=await syncMirror(b,rows)
+    await syncMirror(a,first)
+    await syncMirror(a,first,{mirrorReviewId:localReview.reviewId})
+    return localReview.reviewId
+  }
+  const removed=await grant([])
+  const altered=[mirrorRow('my')]
+  const again=await syncMirror(b,altered)
+  assert.equal(again.received,0)
+  assert.notEqual(again.localReview.reviewId,removed)
+  const reviewId=await grant(altered)
+  await syncMirror(a,second)
+  await assert.rejects(syncMirror(b,altered,{mirrorReviewId:reviewId}))
+  const blocked=await syncMirror(b,altered)
+  assert.equal(blocked.status.localReview.generation,2)
+  assert.equal(blocked.status.generation,1)
+  assert.notEqual(blocked.localReview.reviewId,reviewId)
+  assert.deepEqual((await syncMirror(b,second)).changes,[])
+  assert.equal((await b('status')).generation,2)
+})
+
+test('mirror rejects missing, corrupt and older versions, even while a local choice is pending',async t=>{
+  const {a,b,file}=await mirrorFixture(t)
+  const first=[mirrorRow('a')],second=[mirrorRow('a','edited')]
+  await syncMirror(a,first)
+  const old=await fs.readFile(file)
+  await syncMirror(b,[])
+  await syncMirror(a,second)
+  const current=await fs.readFile(file)
+  await syncMirror(b,[])
+  assert.equal((await b('status')).localReview.generation,2)
+  for(const bad of [null,old,current.subarray(1),Buffer.alloc(0)]){
+    if(bad)await fs.writeFile(file,bad)
+    else await fs.unlink(file)
+    await assert.rejects(syncMirror(b,[]))
+    await assert.rejects(syncMirror(a,first))
+    assert.equal((await b('status')).generation,1)
+    assert.equal((await a('status')).generation,2)
+  }
+  await fs.writeFile(file,current)
+  assert.equal((await syncMirror(b,[])).status.localReview.generation,2)
+})
+
+
 async function sync(client,records) {
   const result = await client('exchange',{records})
   await client('finish',{token:result.token})

@@ -1,9 +1,10 @@
 'use strict'
-// YU Housekeeper. Private, append-only file exchange for the desktop and Luna.
-// Only random packet identifiers are visible outside encrypted payloads.
+// YU Housekeeper. Encrypted append-only sync (v1/v2) or a separate signed
+// one-way mirror (v3). No business or profile identifiers in file names.
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const {randomBytes,createHash,createCipheriv,createDecipheriv}=require('node:crypto')
+const {generateKeyPairSync,createPrivateKey,createPublicKey,sign,verify}=require('node:crypto')
 const derive=require('node:util').promisify(require('node:crypto').scrypt)
 const DAY=86400000
 const loginError='同步账户、密码或配对密钥不匹配 / Check the sync account, password and pairing key'
@@ -127,7 +128,7 @@ function decode(s){
   return key
 }
 const room=k=>sha(Buffer.concat([Buffer.from('hk-space-1:'),k])).slice(0,32)
-const remotePath=(folder,space)=>path.join(folder,'Housekeeper-Sync-'+space)
+const remotePath=(folder,space,mirror)=>path.join(folder,(mirror?'Housekeeper-Mirror-':'Housekeeper-Sync-')+space)
 function cleanRecords(rows,scope){
   requireThat(Array.isArray(rows)&&rows.length<=250000,errorText)
   const result=new Map()
@@ -585,6 +586,189 @@ async function exchange(ctx,input,dir,secret,previous){
     changes:issues.length?[]:patch,prepared:{...common,base:[...next]},final:{...common,accepted:frontier,base:[...(issues.length?next:accepted)]}}
 }
 
+
+// HKM1 includes the recipient's shared seed and a pinned verification key.
+// The separate Ed25519 signing key lives only in the creating local profile.
+// A recipient can read the files, but cannot produce an accepted cloud version.
+const mirrorError='该空间仅允许云端单向发布 / This space only supports a one-way cloud mirror'
+const staleMirror='云端版本缺失、过旧或不一致，已保留本机数据 / Missing or inconsistent cloud version. Nothing replaced.'
+const digestOk=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x)
+const mirrorKey=(seed,pub)=>'HKM1-'+Buffer.concat([seed,Buffer.from(pub,'base64url')]).toString('base64url')
+function mirrorPair(create,key){
+  if(create){
+    const pair=generateKeyPairSync('ed25519')
+    return {seed:randomBytes(32),pub:pair.publicKey.export({type:'spki',format:'der'}).toString('base64url'),
+      priv:pair.privateKey.export({type:'pkcs8',format:'der'}).toString('base64url')}
+  }
+  const text=String(key||'').trim(),raw=Buffer.from(text.slice(5),'base64url')
+  const seed=raw.subarray(0,32),pub=raw.subarray(32).toString('base64url')
+  requireThat(raw.length===76&&mirrorKey(seed,pub)===text,loginError)
+  requireThat(publicSigner(pub).asymmetricKeyType==='ed25519',loginError)
+  return {seed,pub}
+}
+const publicSigner=pub=>createPublicKey({key:Buffer.from(pub,'base64url'),format:'der',type:'spki'})
+function publisherSigner(state,key,profile){
+  const {priv}=unseal(key,profile+'/publisher/'+state.spaceId,Buffer.from(state.signing||'','base64'))
+  const signer=createPrivateKey({key:Buffer.from(priv,'base64url'),format:'der',type:'pkcs8'})
+  requireThat(createPublicKey(signer).export({type:'spki',format:'der'}).toString('base64url')===state.pub,loginError)
+  return signer
+}
+function signedText(state,kind,payload){
+  return Buffer.from(canonical(['HKM1',state.spaceId,state.scope,state.publisherId,kind,payload]))
+}
+const signed=(state,signer,kind,payload)=>sign(null,signedText(state,kind,payload),signer).toString('base64url')
+function verifySigned(state,kind,payload,signature){
+  requireThat(typeof signature==='string'&&verify(null,signedText(state,kind,payload),publicSigner(state.pub),
+    Buffer.from(signature,'base64url')),errorText)
+}
+const sortedPairs=map=>[...map].sort(([a],[b])=>a<b?-1:a>b?1:0)
+function mirrorIndex(records){
+  const index=new Map()
+  for(const [k,v] of records){
+    if(!k.startsWith('p/'))requireThat(v&&typeof v==='object'&&!Array.isArray(v),errorText)
+    index.set(k,hash(v))
+  }
+  return {index,digest:hash(sortedPairs(index))}
+}
+function mirrorChanges(local,remote){
+  const changed=[]
+  for(const [k,v] of remote)if(local.get(k)!==v)changed.push(k)
+  for(const k of local.keys())if(!remote.has(k))changed.push(k)
+  return changed
+}
+async function readMirror(state,dir,key,previous){
+  const file=path.join(dir,'latest.hkm')
+  let raw
+  try{raw=await bytes(file)}catch(e){
+    if(e.code!=='ENOENT')throw e
+    requireThat(!previous.floor&&!state.generation,staleMirror)
+    return
+  }
+  const data=unseal(key,state.spaceId+'/mirror',raw)
+  const {generation,digest,signature}=data
+  requireThat(data.v===3&&data.scope===state.scope&&data.publisherId===state.publisherId&&digestOk(digest)&&
+    Number.isSafeInteger(generation)&&generation>0,errorText)
+  requireThat(typeof data.empty==='boolean',errorText)
+  verifySigned(state,'snapshot',[generation,digest,data.empty],signature)
+  requireThat(generation>=(state.generation||0)&&generation>=(previous.floor||0)&&
+    (generation!==previous.floor||digest===previous.digest),staleMirror)
+  const records=cleanRecords(data.records,state.scope),checked=mirrorIndex(records)
+  requireThat(checked.digest===digest,errorText)
+  return {generation,digest,index:checked.index,records,empty:data.empty}
+}
+// A review is a random one-time challenge. Its binding to local content never
+// leaves the receiver. A shared notice contains no rows, row IDs or local hashes.
+const noticeName=(state,id)=>sha(state.spaceId+'/review/'+id)
+async function notice(state,dir,key,review){
+  const id=state.deviceId,name=noticeName(state,id)
+  const payload={deviceId:id,count:review?.count||0,generation:review?.generation||0,reviewId:review?.reviewId||null}
+  await write(path.join(dir,name+'.hkr'),seal(key,state.spaceId+'/review/'+name,payload))
+}
+async function pendingNotices(state,dir,key,generation){
+  const reviews=[]
+  for(const file of await fs.readdir(dir)){
+    if(!/^[0-9a-f]{64}\.hkr$/.test(file))continue
+    const name=file.slice(0,-4)
+    const row=unseal(key,state.spaceId+'/review/'+name,await bytes(path.join(dir,file)))
+    requireThat(idOk(row.deviceId)&&row.deviceId!==state.deviceId&&name===noticeName(state,row.deviceId)&&
+      Number.isSafeInteger(row.count)&&row.count>=0&&row.count<=500000&&
+      Number.isSafeInteger(row.generation)&&row.generation>=0&&(!row.count||digestOk(row.reviewId)),errorText)
+    if(row.count&&row.generation===generation)reviews.push({deviceId:row.deviceId,count:row.count,
+      generation,reviewId:row.reviewId})
+  }
+  return reviews
+}
+async function approval(state,dir,key,review,signer){
+  const name=noticeName(state,review.deviceId),file=path.join(dir,name+'.hka'),aad=state.spaceId+'/approval/'+name
+  const proof=[review.deviceId,review.reviewId,review.generation,review.count]
+  if(signer){
+    await write(file,seal(key,aad,{proof,signature:signed(state,signer,'approval',proof)}))
+    return true
+  }
+  let raw
+  try{raw=await bytes(file)}catch(e){if(e.code==='ENOENT')return false;throw e}
+  const grant=unseal(key,aad,raw)
+  if(canonical(grant.proof)!==canonical(proof))return false
+  verifySigned(state,'approval',proof,grant.signature)
+  return true
+}
+
+async function mirrorExchange(state,p,dir,key,profile,previous){
+  requireThat(!p.resolveLocal&&!p.resolution&&!p.role&&!p.publisherId,mirrorError)
+  const requested=p.mirrorReviewId
+  requireThat(requested===undefined||digestOk(requested),staleReview)
+  const records=cleanRecords(p.records,state.scope),local=mirrorIndex(records)
+  const defaults=new Set(records.has('p/currency')?['p/currency']:[])
+  if(p.mirrorDefaults!==undefined){
+    requireThat(Array.isArray(p.mirrorDefaults),errorText)
+    for(const k of p.mirrorDefaults){
+      requireThat(records.has(k)&&/^(?:u\/(?:financeCategoryDefinitions|financeProjects)\/[^/]+|p\/uberProjectId)$/.test(k),errorText)
+      defaults.add(k)
+    }
+  }
+  for(const [k,v] of records)if(k.startsWith('p/')&&Array.isArray(v)&&!v.length)defaults.add(k)
+  const empty=records.size===defaults.size
+  const remote=await readMirror(state,dir,key,previous)
+  const publisher=state.role==='publisher'
+  const common={conflicts:0,changes:[],details:[],sent:0,received:0,waiting:false}
+  if((!remote&&(!publisher||empty))||(!publisher&&remote.empty&&!state.generation)){
+    requireThat(requested===undefined,staleReview)
+    const retained=remote?{...previous,floor:remote.generation,digest:remote.digest}:previous
+    return {...common,waiting:true,generation:state.generation,prepared:retained,final:retained}
+  }
+  if(publisher){
+    const signer=publisherSigner(state,key,profile)
+    const changed=remote?.digest!==local.digest
+    if(requested!==undefined)requireThat(!changed,staleReview)
+    // A newer signed snapshot with different content can be the result of
+    // restoring an old publisher directory. Never roll it back on auto-run.
+    if(remote&&changed)requireThat(remote.generation===previous.floor,staleMirror)
+    const generation=(remote?.generation||0)+(changed?1:0)
+    requireThat(Number.isSafeInteger(generation),errorText)
+    const digest=local.digest
+    const localReviews=await pendingNotices(state,dir,key,generation)
+    if(requested!==undefined){
+      const selected=localReviews.filter(x=>x.reviewId===requested)
+      requireThat(selected.length===1&&state.localReviews?.some(x=>x.deviceId===selected[0].deviceId&&
+        x.reviewId===requested&&x.generation===generation&&x.count===selected[0].count),staleReview)
+      await approval(state,dir,key,selected[0],signer)
+    }
+    for(const review of localReviews)review.approved=await approval(state,dir,key,review)
+    if(changed){
+      const signature=signed(state,signer,'snapshot',[generation,digest,empty])
+      const snapshot={v:3,scope:state.scope,publisherId:state.publisherId,generation,digest,
+        signature,empty,records:[...records]}
+      await write(path.join(dir,'latest.hkm'),seal(key,state.spaceId+'/mirror',snapshot))
+    }
+    const cursor={floor:generation,digest}
+    return {...common,generation,localReviews,sent:changed?mirrorChanges(remote?.index||new Map(),local.index).length:0,
+      prepared:cursor,final:cursor}
+  }
+  const {generation,digest,index}=remote
+  const prepared={...previous,floor:generation,digest}
+  const changed=mirrorChanges(local.index,index)
+  const base=new Map(previous.base)
+  const count=changed.filter(k=>previous.base?
+    local.index.get(k)!==base.get(k):records.has(k)&&!defaults.has(k)).length
+  const binding=hash([state.spaceId,state.deviceId,generation,digest,local.digest])
+  const current=previous.review?.binding===binding?previous.review:undefined
+  if(requested!==undefined)requireThat(count&&current?.reviewId===requested&&state.localReview?.reviewId===requested,staleReview)
+  if(count){
+    const reviewId=current?.reviewId||randomBytes(32).toString('hex')
+    const localReview={count,reviewId,generation}
+    prepared.review={binding,reviewId}
+    if(requested===undefined&&(!current||!await approval(state,dir,key,{...localReview,deviceId:state.deviceId}))){
+      let noticePending=false
+      // Missing notice delivery never authorizes local replacement.
+      try{await notice(state,dir,key,localReview)}catch{noticePending=true}
+      return {...common,conflicts:count,localReview,noticePending,generation:state.generation,prepared,final:prepared}
+    }
+  }
+  const changes=changed.map(k=>[k,remote.records.get(k)??null])
+  return {...common,changes,received:changes.length,generation,prepared,
+    final:{floor:generation,digest,base:[...index]}}
+}
+
 const flights=new Map()
 function createSyncStore({root,safeStorage,clock=Date.now}){
   const privateRoot=path.resolve(root,'device-sync-v1')
@@ -600,10 +784,10 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       if(needsScope())return {enabled:false,automatic:false,loggedIn:false,needsScope:true,
         account:state.account,accountId:state.accountId,folder:state.folder,deviceId:state.deviceId,spaceId:state.spaceId,
         canExportKey:!!(state.enabled&&state.secret),error:scopeError}
-      const {secret,wrapped,log,pending,reviewHash,priorityHistory,...publicInfo}=state
+      const {secret,wrapped,log,pending,reviewHash,priorityHistory,signing,pub,...publicInfo}=state
       return {...publicInfo,scopeKeys:describeScope(state.scope),
         loggedIn:!!(state.enabled&&state.secret&&state.accountId),automatic:!!(state.automatic&&state.enabled),
-        nextDue:state.automatic&&state.enabled?new Date(state.lastSuccess?Date.parse(state.lastSuccess)+DAY:clock()).toISOString():undefined}
+        nextDue:state.automatic&&state.enabled?new Date(state.lastSuccess?Date.parse(state.lastSuccess)+(state.mirror?60000:DAY):clock()).toISOString():undefined}
     }
     const save=async()=>{
       await fs.mkdir(privateRoot,{recursive:true,mode:0o700})
@@ -616,6 +800,8 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       const key=decode(value.key),seed=decode(value.seed)
       requireThat(room(key)===state.spaceId&&sha('hk-owner:'+state.account+':'+state.spaceId)===state.accountId&&value.profile===profile,loginError)
       requireThat(value.scope===state.scope&&value.protocol===state.protocol,scopeError)
+      if(state.protocol===3)requireThat(state.mirror===true&&state.pub===value.pub&&state.publisherId===value.publisherId&&
+        state.role===value.role&&state.deviceId===value.deviceId,loginError)
       return {key,seed}
     }
     const getKey=()=>session().key
@@ -624,7 +810,12 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     if(action==='status')return status()
     if(action==='forget'){
       if(state){
-        state={account:state.account,accountId:state.accountId,scope:state.scope,protocol:state.protocol,
+        if(state.mirror){
+          // Preserve the local role, encrypted signing material and generation
+          // floor. Neither a sign-out nor re-pairing grants publishing rights.
+          state.enabled=false;state.automatic=false
+          delete state.secret;delete state.pending;delete state.folder
+        }else state={account:state.account,accountId:state.accountId,scope:state.scope,protocol:state.protocol,
           enabled:false,automatic:false,conflicts:0}
         await save()
       }
@@ -640,11 +831,25 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       requireThat(!state?.enabled||needsScope(),'请先停用当前同步 / Disable existing sync first')
       requireThat(!state?.accountId||scope===(state.scope||'all'),scopeError)
       const account=accountName(p.account)
-      const seed=action==='create'?randomBytes(32):decode(p.key)
+      const mirror=p.mirror===true
+      requireThat(!state?.accountId||mirror===!!state.mirror,mirrorError)
+      requireThat(!p.role&&!p.publisherId,mirrorError)
+      const pairing=mirror?mirrorPair(action==='create',p.key):null
+      const seed=mirror?pairing.seed:action==='create'?randomBytes(32):decode(p.key)
       const key=await credential(account,p.password,seed)
       const spaceId=room(key)
       const accountId=sha('hk-owner:'+account+':'+spaceId)
       requireThat(!state?.accountId || (action==='join'&&state.accountId===accountId&&state.account===account),loginError)
+      const rejoining=state?.spaceId===spaceId
+      const pub=pairing?.pub,publisherId=mirror?sha('hk-mirror:'+spaceId+':'+pub).slice(0,32):undefined
+      const role=mirror?(rejoining?state.role:action==='create'?'publisher':'receiver'):undefined
+      const deviceId=rejoining?state.deviceId:role==='publisher'?publisherId:token()
+      const binding=mirror?{pub,publisherId,role,deviceId}:{}
+      if(mirror){
+        requireThat((role==='publisher'&&deviceId===publisherId||role==='receiver'&&deviceId!==publisherId)&&
+          (!rejoining||state.pub===pub&&state.publisherId===publisherId),loginError)
+        if(rejoining&&role==='publisher')publisherSigner(state,key,profile)
+      }
       // Binding is per local profile. Never publish a second profile from this
       // installation into a space already bound to somebody else.
       for(const name of await fs.readdir(privateRoot).catch(e=>{if(e.code==='ENOENT')return [];throw e})){
@@ -655,7 +860,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       requireThat(typeof p.folder==='string'&&path.isAbsolute(p.folder),'需要共享文件夹 / Shared folder required')
       const folder=await fs.realpath(p.folder)
       await checkFolder(folder)
-      const dir=remotePath(folder,spaceId)
+      const dir=remotePath(folder,spaceId,mirror)
       const realRoot=await fs.realpath(root)
       requireThat(!inside(realRoot,folder)&&!inside(folder,realRoot),'请将同步文件夹与本机数据分开 / Keep sync and local data separate')
       const wrapped=!!safeStorage
@@ -663,7 +868,8 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       if(action==='create'){
         await fs.mkdir(dir,{mode:0o700})
         // v1 clients reject this manifest before they can publish an unfiltered profile.
-        await write(path.join(dir,'pair'),seal(key,spaceId,{spaceId,accountId,v:2,scope}),true)
+        const manifest=mirror?{spaceId,accountId,v:3,scope,pub,publisherId}:{spaceId,accountId,v:2,scope}
+        await write(path.join(dir,'pair'),seal(key,spaceId,manifest),true)
       }
       let manifest
       try{
@@ -672,23 +878,30 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       }catch{throw Error(loginError)}
       requireThat(manifest.spaceId===spaceId&&manifest.accountId===accountId,loginError)
       const protocol=manifest.v
-      requireThat((protocol===2&&manifest.scope===scope || protocol===1&&scope==='all'&&!manifest.scope)&&
+      requireThat((mirror?protocol===3&&manifest.scope===scope&&manifest.pub===pub&&manifest.publisherId===publisherId:
+        protocol===2&&manifest.scope===scope || protocol===1&&scope==='all'&&!manifest.scope)&&
         (!state?.protocol||state.protocol===protocol),scopeError)
-      const material=JSON.stringify({key:keyString(key),seed:keyString(seed),profile,scope,protocol})
+      const material=JSON.stringify({key:keyString(key),seed:keyString(seed),profile,scope,protocol,...binding})
       const secret=wrapped?safeStorage.encryptString(material).toString('base64'):material
-      const rejoining=state?.spaceId===spaceId
-      state={...(rejoining?state:{}),account,accountId,spaceId,scope,protocol,deviceId:rejoining?state.deviceId:token(),enabled:true,
-        folder,automatic:p.automatic===true,secret,wrapped,error:undefined}
+      state={...(rejoining?state:{}),account,accountId,spaceId,scope,protocol,deviceId,enabled:true,
+        folder,automatic:p.automatic===undefined?mirror:p.automatic===true,secret,wrapped,error:undefined}
+      if(mirror){
+        Object.assign(state,binding,{mirror:true,generation:state.generation||0})
+        if(action==='create')state.signing=seal(key,profile+'/publisher/'+spaceId,{priv:pairing.priv}).toString('base64')
+      }
       state.devices??=[state.deviceId]
-      state.priority??={deviceId:null,conflicts:0,revision:hash([])}
+      if(!mirror)state.priority??={deviceId:null,conflicts:0,revision:hash([])}
       await save()
-      return {...status(),...(action==='create'?{key:keyString(seed)}:{})}
+      return {...status(),...(action==='create'?{key:mirror?mirrorKey(seed,pub):keyString(seed)}:{})}
     }
     requireThat(state,'尚未配对 / Not paired')
-    if(action==='export-key')return {...status(),key:keyString(session().seed)}
+    if(action==='export-key')return {...status(),key:state.mirror?mirrorKey(session().seed,state.pub):keyString(session().seed)}
     requireThat(state.enabled,'同步未开启 / Sync disabled')
     requireThat(!needsScope() && Object.hasOwn(scopes,state.scope) &&
-      (state.protocol===2||state.protocol===1&&state.scope==='all'),scopeError)
+      (state.mirror===true?state.protocol===3:state.protocol===2||state.protocol===1&&state.scope==='all'),scopeError)
+    requireThat(!Object.hasOwn(p,'mirror')&&!Object.hasOwn(p,'role')&&!Object.hasOwn(p,'publisherId')&&
+      (!state.mirror||['configure','finish','exchange'].includes(action))&&
+      (state.mirror||p.mirrorReviewId===undefined),mirrorError)
     if(action==='configure'){
       requireThat(!Object.hasOwn(p,'scope'),scopeError)
       requireThat(typeof p.automatic==='boolean',errorText)
@@ -706,6 +919,23 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
         state.details=x.details
         state.devices=x.devices||[state.deviceId]
         state.preferred=x.preferred||[]
+        if(state.mirror){
+          const dismiss=!x.localReview&&(state.localReview||state.noticePending)
+          if(state.role==='receiver'&&!x.waiting&&!x.localReview&&(x.generation>state.generation||x.received>0))
+            state.lastReceivedAt=state.lastSuccess
+          state.generation=x.generation
+          state.waiting=x.waiting
+          state.localReviews=x.localReviews
+          state.localReview=x.localReview
+          state.noticePending=!!x.noticePending
+          if(dismiss){
+            try{
+              const dir=remotePath(state.folder,state.spaceId,true)
+              await checkFolder(dir)
+              await notice(state,dir,getKey(),null)
+            }catch{state.noticePending=true}
+          }
+        }
         state.error=x.suspected?'疑似重复流水，请在原设备核实、更正或撤销后重新同步 / Possible duplicate. Correct or undo at the source, then sync again.':undefined
       }else state.error=String(p.error).slice(0,200)
       delete state.pending
@@ -715,7 +945,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     requireThat(['exchange','devices','priority','review','luna-coordination'].includes(action),'Unknown sync request')
     if(action==='exchange')requireThat(p.scope===state.scope,scopeError)
     try{
-      const dir=remotePath(state.folder,state.spaceId)
+      const dir=remotePath(state.folder,state.spaceId,state.mirror)
       const realRoot=await fs.realpath(root)
       await checkFolder(state.folder)
       requireThat(!inside(realRoot,state.folder)&&!inside(state.folder,realRoot),errorText)
@@ -724,6 +954,22 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       const manifest=unseal(key,state.spaceId,await bytes(path.join(dir,'pair')))
       requireThat(manifest.spaceId===state.spaceId&&manifest.accountId===state.accountId&&manifest.v===state.protocol&&
         (manifest.v===1 ? state.scope==='all'&&!manifest.scope : manifest.scope===state.scope),scopeError)
+      if(state.mirror){
+        requireThat(manifest.pub===state.pub&&manifest.publisherId===state.publisherId,loginError)
+        let previous=decodeLog(state.log,key)
+        if(state.pending&&!state.pending.localReview&&state.role==='receiver'){
+          const pending=decodeLog(state.pending.log,key)
+          // SQLite committed, but the process stopped before the local ack.
+          if(pending.base&&pending.digest===mirrorIndex(cleanRecords(p.records,state.scope)).digest)previous=pending
+        }
+        const result=await mirrorExchange(state,p,dir,key,profile,previous)
+        const {changes,prepared,final,...counts}=result
+        const id=token()
+        state.log=encodeLog(prepared,key)
+        state.pending={...counts,id,log:prepared===final?state.log:encodeLog(final,key)}
+        await save()
+        return {...counts,changes,token:id}
+      }
       const policy=await readPriority(state,dir,key,action==='priority'?p:undefined)
       Object.assign(state,policy)
       // CLI-only callback cannot cross the desktop IPC bridge. Expose bounded

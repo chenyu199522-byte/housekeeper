@@ -1,5 +1,5 @@
 import React,{useEffect,useId,useRef,useState} from 'react';
-import {ArrowLeftRight,Copy,Eye,EyeOff,FolderOpen,KeyRound,RefreshCw,ShieldCheck} from 'lucide-react';
+import {ArrowLeftRight,CloudDownload,Copy,Eye,EyeOff,FolderOpen,KeyRound,RefreshCw,ShieldCheck} from 'lucide-react';
 import {
   changeSync,deviceSyncBusy,isSyncScope,pairingKey,syncEvent,syncReady,syncScopes,syncStatus,
   type SyncScope,type SyncStatus,
@@ -8,7 +8,7 @@ import './folder-backup.css';
 import './device-sync.css';
 
 type Props={userId:string;lang:string;locked?:boolean};
-type Mode='create'|'join'|'resolve'|'disable';
+type Mode='create'|'join'|'receive'|'resolve'|'disable';
 
 function dateText(value:string|undefined,en:boolean) {
   if (!value||!Number.isFinite(Date.parse(value))) return '—';
@@ -59,6 +59,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const [busy,setBusy]=useState(deviceSyncBusy);
   const [doing,setDoing]=useState(false);
   const [mode,setMode]=useState<Mode>();
+  const [heldReview,setHeldReview]=useState('');
   const [scope,setScope]=useState<SyncScope>();
   const [folder,setFolder]=useState('');
   const [account,setAccount]=useState('');
@@ -76,6 +77,9 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const pending=useRef(false);
   const disabled=busy||doing||unavailable;
   const signedIn=state&&syncReady(state);
+  const receiving=state?.mirror&&state.role==='receiver';
+  const review=receiving&&signedIn?state.localReview:undefined;
+  const receivedAt=state?.lastReceivedAt;
   const canExport=signedIn||state?.needsScope&&state.canExportKey===true;
   const requiredScope=state?.needsScope?'all':state?.scope;
   const scopeValid=isSyncScope(scope)&&(requiredScope===undefined||scope===requiredScope);
@@ -103,7 +107,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     const token=++generation.current;
     let request=0;
     pending.current=false;
-    close();setState(undefined);setDoing(false);setCopied(false);setShown('');
+    close();setState(undefined);setDoing(false);setCopied(false);setShown('');setHeldReview('');
     if (unavailable) return;
     function refresh() {
       const serial=++request;
@@ -147,9 +151,23 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     pending.current=true;setDoing(true);setError('');setCopied(false);setShown('');
     try { await job(active); }
     catch (cause) {
+      if (active()&&mode==='receive') {
+        // Joining can succeed even if the first pull cannot read the cloud
+        // file or create a backup. Preserve the pairing for a manual retry.
+        const paired=await syncStatus(userId).catch(()=>undefined);
+        if (active()&&paired?.mirror&&syncReady(paired)) {
+          close();setState(paired);
+          setError(localizedError(paired.error,en)||t('已连接，首次更新未完成。请检查文件夹后点“立即更新”。',
+            'Connected, but the first update did not finish. Check the folder and select Update now.'));
+          return;
+        }
+      }
       if (active()) setError(cause instanceof Error&&/scope mismatch|same explicit sync scope/i.test(cause.message)?
         t('同步范围与原空间不一致。请在第一台设备上查看同步范围，再选择相同的一项。',
-          'Scope mismatch. Check the sync scope on the first device and choose the same one here.'):failed);
+          'Scope mismatch. Check the sync scope on the first device and choose the same one here.'):
+        cause instanceof Error&&/mirror mode mismatch/i.test(cause.message)?
+          t('请用“从 Dot 接收”加入单向空间，并核对配对密钥。','Use Receive from Dot for one-way spaces and check your pairing key.'):
+        review?t('本机或云端记录已变化，请重新核对后再确认。','Records have changed. Review the current versions before confirming.'):failed);
     }
     finally { if (active()) {pending.current=false;setDoing(false);} }
   }
@@ -158,7 +176,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       const next=await changeSync(userId,action,payload);
       if (!active()) return;
       setState(next);
-      if ((mode==='create'||mode==='join')&&(!syncReady(next)||next.scope!==scope)) {setError(next.error||failed);return;}
+      if ((mode==='create'||mode==='join'||mode==='receive')&&(!syncReady(next)||next.scope!==scope)) {setError(next.error||failed);return;}
       close();
     });
   }
@@ -166,8 +184,9 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     if (!mode||disabled) return;
     if (mode==='resolve'||mode==='disable') {submit(mode);return;}
     if (!scopeValid||!folder||!accountValid||!authReady) return;
-    submit(mode,{folder,automatic,scope,account:accountName,password:password.current?.value,
-      ...(mode==='join'?{key:keyInput.current?.value.trim()}:{})});
+    submit(mode==='receive'?'join':mode,{folder,automatic:mode==='receive'||automatic,scope,account:accountName,
+      password:password.current?.value,...(mode==='receive'?{mirror:true}:{}),
+      ...(mode!=='create'?{key:keyInput.current?.value.trim()}:{})});
     clearCredentials();
   }
   const choose=()=>run(async active=>{
@@ -192,10 +211,11 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   </>;
   const create=t('创建同步账户','Create sync account');
   const join=t('登录并加入','Sign in and join');
+  const receive=t('从 Dot 接收','Receive from Dot');
   const disable=t('停用并退出','Disable and sign out');
   const resolve=t('采用本机版本','Use this device’s version');
   const keyLabel=t('配对密钥','Pairing key');
-  const scheduleLabel=t('每 24 小时自动同步','Sync automatically every 24 hours');
+  const scheduleLabel=receiving?t('自动接收','Receive automatically'):t('每 24 小时自动同步','Sync automatically every 24 hours');
   const folderLabel=t('选择同步文件夹','Choose sync folder');
   const scopeLabel=t('同步范围','Sync scope');
   const names={
@@ -214,13 +234,16 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     'Sync is paused. This older space contains all modules. Select All supported modules and sign in again to continue.');
 
   return <section className="hk-fb hk-sync" aria-labelledby={id} translate="no">
-    <div className="fb-row"><h3 id={id}><ArrowLeftRight size={18}/>{t('跨设备同步','Device sync')}</h3>
+    <div className="fb-row"><h3 id={id}>{receiving?<><CloudDownload size={18}/>{receive}</>:<><ArrowLeftRight size={18}/>{t('跨设备同步','Device sync')}</>}</h3>
       <span className="fb-pill" data-enabled={!!signedIn}>
-        {unavailable?t('不可用','Unavailable'):busy?t('处理中','Working'):state?.needsScope?t('已暂停','Paused'):signedIn?
-          (state.automatic?t('自动同步','Automatic'):t('手动同步','Manual')):state?.accountId?t('已退出','Signed out'):state?t('已关闭','Off'):'—'}
+        {unavailable?t('不可用','Unavailable'):busy?t('处理中','Working'):state?.needsScope||review?t('已暂停','Paused'):signedIn?
+          (receiving?(state.automatic?t('自动接收','Automatic'):t('手动接收','Manual')):
+            state.automatic?t('自动同步','Automatic'):t('手动同步','Manual')):state?.accountId?t('已退出','Signed out'):state?t('已关闭','Off'):'—'}
       </span>
     </div>
-    <p>{t('每个空间只同步所选范围。系统密钥和设备设置留在本机。',
+    <p>{receiving?t('以 Dot 的账本为准。本机修改不会上传，覆盖前会在本机备份。',
+      'Dot supplies the records. Local edits stay here. A local backup is made before replacement.'):
+      t('每个空间只同步所选范围。系统密钥和设备设置留在本机。',
       'Each space syncs only its chosen modules. System keys and device settings stay on this device.')}</p>
     {!unavailable&&state?.needsScope&&<p className="fb-warning" role="status">{legacy}</p>}
     {!unavailable&&!state?.needsScope&&isSyncScope(state?.scope)&&<div className="fb-row">
@@ -230,23 +253,49 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       <strong><bdi>{state.account}</bdi></strong></div>}
     {unavailable?<p>{bridge?.demoMode?t('体验模式不会连接同步文件夹。','Demo mode never connects to a sync folder.'):
       t('请在已解锁的桌面版中设置同步。','Set up sync in the unlocked desktop app.')}</p>:
-      signedIn?<><div className="fb-destination">
+      signedIn?<>
+      {receiving&&state.waiting&&<p role="status">{t('已连接，等待 Dot 发布首份数据。本机记录保持不变。',
+        'Connected. Waiting for the first records from Dot. Your local data is unchanged.')}</p>}
+      {review&&<div className="fb-confirm-info sync-warning" role="alert">
+        <strong>{en?`Paused · ${review.count} local differences`:`已暂停接收 · 本机有 ${review.count} 条不同记录`}</strong>
+        <p>{en?`Cloud version ${review.generation} will replace local records in the selected scope after a local backup.`:
+          `确认后将先在本机备份，再用云端第 ${review.generation} 版覆盖所选范围内的本机记录。`}</p>
+        {state.noticePending?<p>{t('差异通知尚未写入共享文件夹，可在此核对或稍后更新。',
+          'The review notice could not reach the shared folder. Review here or try updating later.')}</p>:
+          <p>{t('也可以在 Dot 确认。下一次检查会读取确认结果。','You can also confirm on Dot. The next check will read that decision.')}</p>}
+        <div className="fb-actions">
+          {heldReview===review.reviewId?<button type="button" disabled={disabled} onClick={()=>setHeldReview('')}>
+            {t('重新核对','Review again')}</button>:<>
+            <button type="button" disabled={disabled} onClick={()=>setHeldReview(review.reviewId)}>{t('暂时保留','Keep for now')}</button>
+            <button type="button" disabled={disabled||!review.reviewId} onClick={()=>submit('sync',{mirrorReviewId:review.reviewId})}>
+              {t('确认用云端覆盖','Confirm cloud replacement')}</button>
+          </>}
+        </div>
+      </div>}
+      <div className="fb-destination">
         <small>{t('共享文件夹','Shared folder')}</small><strong dir="ltr">{state.folder}</strong>
         <div className="sync-stats">
-          <div><small>{t('上次成功','Last success')}</small><strong>{state.lastSuccess?dateText(state.lastSuccess,en):t('尚未同步','Not synced yet')}</strong></div>
-          {state.automatic&&<div><small>{t('下次同步','Next sync')}</small><strong>{dateText(state.nextDue,en)}</strong></div>}
-          {state.lastSuccess&&<div><small>{t('上次同步记录','Last sync')}</small><strong>{t('发送','Sent')} {state.sent??0} · {t('接收','Received')} {state.received??0}</strong></div>}
+          {receiving?<>
+            <div><small>{t('上次更新','Last update')}</small><strong>{state.generation?dateText(receivedAt,en):t('尚未接收','No updates yet')}</strong></div>
+            <div><small>{t('已接收的云端版本','Received cloud version')}</small><strong>{state.generation||'—'}</strong></div>
+          </>:<>
+            <div><small>{t('上次成功','Last success')}</small><strong>{state.lastSuccess?dateText(state.lastSuccess,en):t('尚未同步','Not synced yet')}</strong></div>
+            {state.automatic&&<div><small>{t('下次同步','Next sync')}</small><strong>{dateText(state.nextDue,en)}</strong></div>}
+            {state.lastSuccess&&<div><small>{t('上次同步记录','Last sync')}</small><strong>{t('发送','Sent')} {state.sent??0} · {t('接收','Received')} {state.received??0}</strong></div>}
+          </>}
         </div>
       </div>
       <div className="fb-row fb-schedule"><label><input type="checkbox" role="switch" checked={state.automatic}
         disabled={disabled} onChange={e=>submit('configure',{automatic:e.target.checked})}/>{scheduleLabel}</label>
         <div className="fb-actions"><button type="button" className="fb-primary" disabled={disabled} onClick={()=>submit('sync')}>
-          <RefreshCw size={15}/>{t('立即同步','Sync now')}</button>
+          <RefreshCw size={15}/>{receiving?t('立即更新','Update now'):t('立即同步','Sync now')}</button>
           <button type="button" disabled={disabled} onClick={()=>{setShown('');setMode('disable');}}>{disable}</button></div>
       </div>
-      <p>{t('到期时若应用未打开，下次打开并解锁后补同步。停用会保留共享文件夹中的历史。',
+      <p>{receiving?t('自动接收会在打开并解锁、恢复联网、切回窗口时和每分钟检查一次。关闭后仍可手动更新。',
+        'Automatic checks run on unlocked launch, reconnect, window focus and every minute. You can still update manually when off.'):
+        t('到期时若应用未打开，下次打开并解锁后补同步。停用会保留共享文件夹中的历史。',
         'If the app is closed when sync is due, it catches up on the next unlocked launch. Disabling keeps shared history.')}</p>
-      {conflicts>0&&<div className="fb-confirm-info sync-warning" role="alert">
+      {!receiving&&conflicts>0&&<div className="fb-confirm-info sync-warning" role="alert">
         <strong>{en?`${conflicts} conflicting records`:`${conflicts} 条记录有冲突`}</strong>
         <p>{t('两边版本都已保留。本次暂缓接收更新，请先核对冲突记录。','Both versions are kept. Incoming changes are paused until the conflicts are resolved.')}</p>
         {conflictList}
@@ -256,9 +305,11 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         {state.accountId&&<p>{t('这份资料已绑定同步账户。请用原账户、密码和配对密钥重新登录。',
           'This profile is linked. Sign in again with its original account, password and pairing key.')}</p>}
         <div className="fb-actions">
-          {!state.accountId&&!state.needsScope&&<button type="button" className="fb-primary" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
-          <button type="button" className={state.accountId?'fb-primary':''} disabled={disabled}
-            onClick={()=>{setShown('');setAccount(state.account||'');setMode('join');}}>{join}</button>
+          {!state.needsScope&&(!state.accountId||receiving)&&<button type="button" className="fb-primary" disabled={disabled}
+            onClick={()=>{setShown('');setAccount(state.account||'');setMode('receive');}}><CloudDownload size={15}/>{receive}</button>}
+          {!state.accountId&&!state.needsScope&&<button type="button" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
+          {!state.mirror&&<button type="button" className={state.accountId?'fb-primary':''} disabled={disabled}
+            onClick={()=>{setShown('');setAccount(state.account||'');setMode('join');}}>{join}</button>}
         </div>
       </>}
     {!unavailable&&canExport&&<>
@@ -273,23 +324,25 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     {!!warning&&!mode&&<p role="alert" className="fb-warning">{warning}</p>}
     {mode&&!unavailable&&<dialog ref={dialog} className="fb-dialog hk-sync-dialog" aria-labelledby={id+'-title'}
       onCancel={event=>{event.preventDefault();if(!doing)close();}}>
-      <h3 id={id+'-title'}><ShieldCheck size={18}/>{mode==='create'?create:mode==='join'?join:mode==='disable'?disable:resolve}</h3>
+      <h3 id={id+'-title'}><ShieldCheck size={18}/>{mode==='create'?create:mode==='join'?join:mode==='receive'?receive:mode==='disable'?disable:resolve}</h3>
       {mode==='disable'?<p>{t('请先保存配对密钥。停用会退出同步账户并清除本机密钥，共享历史和账户绑定会保留。重新登录需要原账户、密码和密钥。',
         'Save your pairing key first. Signing out removes it from this device. Your account link and shared history stay intact. You need the original account, password and key to sign in again.')}</p>:mode==='resolve'?<>
         <p>{t('用本机版本解决上次发现的以下冲突。其他设备再次同步后会采用此版本，未冲突的记录仍会正常合并。',
           'Use this device’s version for the conflicts listed below. Other devices apply that choice on their next sync. Other records still merge normally.')}</p>
         {conflictList}
       </>:<>
-        <p>{mode==='create'?t('在第一台设备选择专用文件夹。创建后保存配对密钥，其他设备需用同一账户、密码和密钥登录。',
+        <p>{mode==='receive'?t('使用 Dot 在 Luna 创建的单向空间。选择相同范围和私有共享文件夹，输入同一同步账户、密码和配对密钥。',
+          'Use the one-way space created in Luna on Dot. Select its scope and private shared folder, then enter its sync account, password and pairing key.'):
+          mode==='create'?t('在第一台设备选择专用文件夹。创建后保存配对密钥，其他设备需用同一账户、密码和密钥登录。',
           'Choose a dedicated folder on your first device. Save the pairing key. Other devices require the same account, password and key.'):
           t('选择第一台设备使用的同一共享文件夹，再输入那台设备上的配对密钥。',
           'Select the same shared folder as the first device and enter its pairing key.')}</p>
-        <p>{t('账户只在配对设备之间验证，无第三方认证服务器，也不验证邮箱。请单独保存密码和密钥。',
-          'Only paired devices verify the account. There is no third-party authentication server or email verification. Keep the password and key safe.')}</p>
+        {mode!=='receive'&&<p>{t('账户只在配对设备之间验证，无第三方认证服务器，也不验证邮箱。请单独保存密码和密钥。',
+          'Only paired devices verify the account. There is no third-party authentication server or email verification. Keep the password and key safe.')}</p>}
         <fieldset className="sync-scope" disabled={disabled}>
           <legend>{scopeLabel}</legend>
-          <p>{state?.needsScope?legacy:t('创建后范围固定，所有设备必须选择相同的范围。',
-            'The scope is fixed when you create a space. Choose the same scope on every device.')}</p>
+          {mode!=='receive'&&<p>{state?.needsScope?legacy:t('创建后范围固定，所有设备必须选择相同的范围。',
+            'The scope is fixed when you create a space. Choose the same scope on every device.')}</p>}
           {syncScopes.map(option=><label key={option} data-selected={scope===option}>
             <input type="radio" name={id+'-scope'} value={option} checked={scope===option} required
               disabled={requiredScope!==undefined&&requiredScope!==option}
@@ -313,17 +366,26 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         <div className="fb-confirm-info"><bdi dir="ltr">{folder||t('未选择文件夹','No folder selected')}</bdi>
           <button type="button" disabled={disabled} onClick={()=>void choose()}><FolderOpen size={15}/>{folderLabel}</button>
         </div>
+        {mode==='receive'?<div className="fb-confirm-info sync-warning" id={id+'-replace'}>
+          <strong>{en?`Dot will replace local records in ${scope?names[scope]:'the selected scope'}.`:
+            `Dot 将覆盖本机的${scope?'「'+names[scope]+'」':'所选范围'}记录。`}</strong>
+          <p>{t('确认后立即接收并开启自动更新。覆盖前本机先备份，发现本机独有修改时会暂停询问。本机修改不上传，设备设置和范围外数据不变。',
+            'Receive now and enable automatic updates. A local backup is made first. Local changes pause replacement for review and never upload. Device settings and other data stay unchanged.')}</p>
+          <p>{t('有差异时会发送加密核对请求给 Dot，包含条数和版本等信息，不含记录内容。',
+            'If there are differences, Dot gets an encrypted review request with a count and version. It contains no record content.')}</p>
+        </div>:<>
         <p>{t('请自行在每台设备上连接这个文件夹。资料敏感，请限制访问。传输取决于设备在线及文件夹同步进度。同步前请单独备份。',
           'Connect the folder on each device yourself. Restrict access to this sensitive data. Delivery depends on connectivity and folder sync. Keep a separate backup.')}</p>
         <label className="sync-auto"><input type="checkbox" disabled={disabled} checked={automatic}
           onChange={e=>setAutomatic(e.target.checked)}/>{scheduleLabel}</label>
+        </>}
       </>}
       {error&&<p role="alert" className="fb-warning">{warning}</p>}
       <div className="fb-actions"><button type="button" disabled={doing} onClick={close}>{t('取消','Cancel')}</button>
         <button type="button" className={mode==='resolve'||mode==='disable'?'fb-confirm':'fb-primary'}
           disabled={disabled||(mode==='resolve'?(!conflicts||!details.length):mode==='disable'?!signedIn:(!scopeValid||!folder||!accountValid||!authReady))}
-          onClick={confirm}>
-          {mode==='create'?create:mode==='join'?join:mode==='disable'?t('确认退出','Confirm sign out'):t('确认采用本机版本','Confirm local version')}
+          aria-describedby={mode==='receive'?id+'-replace':undefined} onClick={confirm}>
+          {mode==='create'?create:mode==='join'?join:mode==='receive'?t('确认并接收','Confirm and receive'):mode==='disable'?t('确认退出','Confirm sign out'):t('确认采用本机版本','Confirm local version')}
         </button>
       </div>
     </dialog>}

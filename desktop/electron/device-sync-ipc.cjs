@@ -68,6 +68,8 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
     }
     if (action==='create'||action==='join'||action==='configure') {
       if (typeof payload?.automatic!=='boolean') throw Error('Missing sync preference');
+      if (Object.hasOwn(payload,'mirror')&&(action!=='join'||payload.mirror!==true))
+        throw Error('Desktop can only join a mirror as a receiver');
       if (action==='configure') {
         if (Object.hasOwn(payload,'scope')) throw Error('Sync scope is fixed for this space');
         payload={automatic:payload.automatic};
@@ -82,9 +84,12 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
         if (!granted || granted.userId!==userId || granted.folder!==payload.folder ||
             await resolveFolder(granted.folder)!==granted.folder || granted!==selection)
           throw Error('Choose the sync folder again');
-        const {folder,automatic,key,scope}=payload;
+        const {folder,automatic,key,scope,mirror}=payload;
         if (action==='join' && (typeof key!=='string'||!key.trim()||key.length>1024)) throw Error('Invalid pairing key');
-        payload={folder,automatic,scope,account,password,...(action==='join'?{key:key.trim()}:{})};
+        if (action==='join'&&key.trim().startsWith('HKM1-')!==(mirror===true))
+          throw Error('Mirror mode mismatch');
+        payload={folder,automatic,scope,account,password,...(action==='join'?{key:key.trim()}:{}),
+          ...(mirror?{mirror:true}:{})};
       }
     }
     if (action!=='status' && action!=='disable') {
@@ -93,12 +98,19 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
       if (action==='create'||action==='join') {
         if (state.loggedIn||(state.accountId&&(action==='create'||payload.account!==state.account)))
           throw Error('Sign in to the linked account');
+        if (state.accountId&&!!state.mirror!==!!payload.mirror) throw Error('Mirror mode mismatch');
         if (state.needsScope&&(action!=='join'||payload.scope!=='all')||
             state.scope!==undefined&&state.scope!==payload.scope)
           throw Error('Sync scope mismatch');
       } else if (!(action==='export-key'&&state.needsScope===true&&state.canExportKey===true)) {
         if (!state.loggedIn||!state.enabled||state.needsScope||!scopes.has(state.scope)) throw Error('Sync sign-in required');
         if (action==='exchange'&&payload?.scope!==state.scope) throw Error('Sync scope mismatch');
+        if (action==='exchange'&&state.mirror) {
+          if (state.role!=='receiver'||payload.resolveLocal||payload.resolution) throw Error('Receive only');
+          if (payload.mirrorReviewId!==undefined&&
+              (typeof payload.mirrorReviewId!=='string'||!payload.mirrorReviewId||
+                payload.mirrorReviewId!==state.localReview?.reviewId)) throw Error('Review the local records again');
+        }
       }
     }
     checkSession(userId,current);
