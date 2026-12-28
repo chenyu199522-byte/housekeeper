@@ -93,7 +93,14 @@ const smoke=async({launch,close,work,dir,data,env,exe})=>{
     fs.rmSync(debug,{force:true});
     await button('install');
     console.log('install requested');
-    await waitFor(()=>fs.existsSync(debug)&&!fs.existsSync(path.join(updates,'transaction.json')),120);
+    await waitFor(async()=>{
+      if(fs.existsSync(debug)&&!fs.existsSync(path.join(updates,'transaction.json')))return true;
+      if(!page.isClosed()){
+        const s=await read().catch(()=>null);
+        if(s?.phase==='error')throw Error('Installation error: '+s.error);
+      }
+      return false;
+    },200);
     console.log('worker completed');
     await sleep(1200);
     await attach();

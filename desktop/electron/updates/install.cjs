@@ -46,7 +46,7 @@ async function stage({file,asset,dataRoot,version,dir,app,current}){
   space(parent,asset.size*6);
   const work=await fs.promises.mkdtemp(path.join(parent,'.hk-update-'));
   // Work stays on the installation volume. Extract from a second, private
-  // verified copy so another download cannot replace a file under tar/ditto.
+  // verified copy so another download cannot replace a file during extraction.
   const archive=path.join(work,'payload.zip');
   await fs.promises.copyFile(file,archive,fs.constants.COPYFILE_EXCL);
   if(!await validFile(archive,asset))throw Error('trust');
@@ -57,8 +57,12 @@ async function stage({file,asset,dataRoot,version,dir,app,current}){
     await command('/usr/bin/ditto',['-x','-k',archive,work]);
     await command('/usr/bin/ditto',[root,runtime]);
   }else{
-    fs.mkdirSync(next);
-    await command(system('tar.exe'),['-xf',archive,'-C',next]);
+    // .NET reads Unicode filenames without depending on the console code page.
+    // The pinned command receives paths as data, never as a PowerShell expression.
+    const unzip="$ErrorActionPreference='Stop';Add-Type -AssemblyName System.IO.Compression.FileSystem;"+
+      "[IO.Compression.ZipFile]::ExtractToDirectory($env:HK_ZIP,$env:HK_STAGE,[Text.Encoding]::UTF8)";
+    await command(system('WindowsPowerShell/v1.0/powershell.exe'),['-NoLogo','-NoProfile','-NonInteractive','-Command',unzip],
+      {env:{...process.env,HK_ZIP:archive,HK_STAGE:next}});
     fs.mkdirSync(runtime);
     for(const f of fs.readdirSync(root)){
       if(!/^(Housekeeper\.exe|icudtl\.dat|.*\.dll|.*\.bin)$/i.test(f))continue;
