@@ -78,6 +78,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const disabled=busy||doing||unavailable;
   const signedIn=state&&syncReady(state);
   const receiving=state?.mirror&&state.role==='receiver';
+  const firstSetup=!!state&&!unavailable&&!signedIn&&!state.accountId&&!state.needsScope;
   const review=receiving&&signedIn?state.localReview:undefined;
   const receivedAt=state?.lastReceivedAt;
   const canExport=signedIn||state?.needsScope&&state.canExportKey===true;
@@ -263,12 +264,10 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
             state.automatic?t('自动同步','Automatic'):t('手动同步','Manual')):state?.accountId?t('已退出','Signed out'):state?t('已关闭','Off'):'—'}
       </span>
     </div>
-    <p>{receiving?t('以 Dot 的账本为准。本机修改不会上传，覆盖前会在本机备份。',
-      'Dot supplies the records. Local edits stay here. A local backup is made before replacement.'):
-      !unavailable&&state&&!state.accountId&&!signedIn?t('以 Dot 为准，选“从 Dot 接收”。多台设备都要编辑，先在一台上创建同步账户，再在其他设备登录并加入。',
-      'Choose Receive from Dot for one-way updates. To edit on multiple devices, create a sync account on one device and sign in on the others.'):
+    {!firstSetup&&<p>{receiving?t('以 Dot 的记录为准。本机修改不会上传，更新前会先备份。有本机改动时会暂停，等你核对。',
+      'Dot provides the records. This device backs up before updating. Local edits stay here and pause updates for review.'):
       t('每个空间只同步所选范围。系统密钥和设备设置留在本机。',
-      'Each space syncs only its chosen modules. System keys and device settings stay on this device.')}</p>
+      'Each space syncs only its chosen modules. System keys and device settings stay on this device.')}</p>}
     {!unavailable&&state?.needsScope&&<p className="fb-warning" role="status">{legacy}</p>}
     {!unavailable&&!state?.needsScope&&isSyncScope(state?.scope)&&<div className="fb-row">
       <span>{scopeLabel}</span><strong>{names[state.scope]}</strong>
@@ -278,8 +277,16 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     {unavailable?<p>{bridge?.demoMode?t('体验模式不会连接同步文件夹。','Demo mode never connects to a sync folder.'):
       t('请在已解锁的桌面版中设置同步。','Set up sync in the unlocked desktop app.')}</p>:
       signedIn?<>
-      {receiving&&state.waiting&&<p role="status">{t('已连接，等待 Dot 发布首份数据。本机记录保持不变。',
-        'Connected. Waiting for the first records from Dot. Your local data is unchanged.')}</p>}
+      {receiving&&!warning&&!review&&!busy&&!doing&&<div className="sync-receipt" role="status">
+        {state.waiting?t('已连接。文件夹里还没有可接收的版本，请检查 Dot 是否已发布、文件是否已传到这台电脑。',
+          'Connected. Waiting for the first records. Check that Dot published them and the files reached this device.'):
+          !state.generation?t('已配对，尚未接收记录。请先让 Dot 发布，再把加密文件传到下方文件夹。',
+            'Paired. No records received yet. Ask Dot to publish, then transfer the encrypted files to the folder below.'):
+          state.received===0?t('上次检查时，文件夹里没有新版本。本机记录未更改。',
+            'The last check found no new version in this folder. Local records stayed unchanged.'):
+          t('已接收下方版本。若 Dot 有更新，请先确认新文件已传到本机。',
+            'Received the version below. If Dot has newer records, check that the files reached this device.')}
+      </div>}
       {review&&<div className="fb-confirm-info sync-warning" role="alert">
         <strong>{en?`Review ${review.count} local differences`:`请核对本机的 ${review.count} 条不同记录`}</strong>
         <p>{en?`Cloud version ${review.generation} will replace local records in the selected scope after a local backup.`:
@@ -334,13 +341,23 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       </>:state&&<>
         {state.accountId&&<p>{t('这份资料已绑定同步账户。请用原账户、密码和配对密钥重新登录。',
           'This profile is linked. Sign in again with its original account, password and pairing key.')}</p>}
-        <div className="fb-actions">
-          {!state.needsScope&&(!state.accountId||receiving)&&<button type="button" className="fb-primary" disabled={disabled}
-            onClick={()=>{setShown('');setAccount(state.account||'');setMode('receive');}}><CloudDownload size={15}/>{receive}</button>}
-          {!state.accountId&&!state.needsScope&&<button type="button" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
-          {!state.mirror&&<button type="button" className={state.accountId?'fb-primary':''} disabled={disabled}
-            onClick={()=>{setShown('');setAccount(state.account||'');setMode('join');}}>{join}</button>}
-        </div>
+        {!state.needsScope&&(!state.accountId||receiving)&&<div className={firstSetup?'sync-choice sync-one-way':'fb-actions'}>
+          {firstSetup&&<div><h4>{t('由 Dot 记，电脑接收','Record with Dot')}</h4>
+            <p>{t('以 Dot 为准，选“从 Dot 接收”。需要 Dot 提供的同步账户和可传递加密文件的私有文件夹。',
+              'Choose Receive from Dot for one-way updates. You need the sync account from Dot and a private folder for encrypted files.')}</p></div>}
+          <button type="button" className="fb-primary" disabled={disabled}
+            onClick={()=>{setShown('');setAccount(state.account||'');setMode('receive');}}><CloudDownload size={15}/>{receive}</button>
+        </div>}
+        {!state.mirror&&<div className={firstSetup?'sync-choice':''}>
+          {firstSetup&&<div><h4>{t('多台设备都要编辑','Edit on multiple devices')}</h4>
+            <p>{t('在第一台设备创建同步账户，其他设备登录并加入。双方的修改都会同步。',
+              'Create a sync account on the first device and join on the others. Changes sync in both directions.')}</p></div>}
+          <div className="fb-actions">
+            {!state.accountId&&!state.needsScope&&<button type="button" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
+            <button type="button" className={state.accountId?'fb-primary':''} disabled={disabled}
+              onClick={()=>{setShown('');setAccount(state.account||'');setMode('join');}}>{join}</button>
+          </div>
+        </div>}
       </>}
     {!unavailable&&canExport&&<>
       <div className="fb-row"><h4><KeyRound size={16}/>{keyLabel}</h4>
@@ -361,8 +378,8 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
           'Use this device’s version for the conflicts listed below. Other devices apply that choice on their next sync. Other records still merge normally.')}</p>
         {conflictList}
       </>:<>
-        <p>{mode==='receive'?t('使用 Dot 在 Luna 创建的单向空间。选择相同范围和私有共享文件夹，输入同一同步账户、密码和配对密钥。',
-          'Use the one-way space created in Luna on Dot. Select its scope and private shared folder, then enter its sync account, password and pairing key.'):
+        <p>{mode==='receive'?t('先让 Dot 在 Luna 创建单向空间，选相同范围，输入同步账户、密码和配对密钥。选择接收加密文件的本机文件夹。配对不会自动连接网盘。',
+          'Ask Dot to create a one-way space in Luna. Match its scope and enter the sync credentials. Choose the local folder that receives encrypted files. Pairing does not connect a cloud drive.'):
           mode==='create'?t('在第一台设备选择专用文件夹。创建后保存配对密钥，其他设备需用同一账户、密码和密钥登录。',
           'Choose a dedicated folder on your first device. Save the pairing key. Other devices require the same account, password and key.'):
           t('选择第一台设备使用的同一共享文件夹，再输入那台设备上的配对密钥。',

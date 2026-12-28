@@ -27,6 +27,7 @@ const usage = [
   'bank-preview --user <id> < batches.json  (offline simulation only)',
   'alerts status|scan|configure|due|ack|snooze --user <id>',
   'alerts watch --user <id> [--interval <seconds>] [--cycles <count>]',
+  'cutover preview|apply|verify --user ID --folder DIR (one-time finance intake, see CUTOVER.md)',
   'sync create|join --mirror --user ID --folder DIR --scope finance|journal|all (Dot publishes, computer receives)',
   'sync accept --user ID --review-id ID --confirm (only after approval to overwrite local edits)',
   'sync devices|review --user ID | sync priority --user ID --device self|<deviceId>|off --confirm | sync resolve --user ID --confirm < decisions.json',
@@ -67,10 +68,10 @@ function match(userId,expected,required=true) {
   check(expected===userId,'Profile mismatch. Check status and supply --user or expectedUserId.');
 }
 
-async function autoBackup(result){
+async function autoBackup(result,options){
   if(!fs.existsSync(path.join(__dirname,'secure-backup.cjs')))return;
   try{
-    const backup=await require('./secure-backup.cjs').autoBackup(result.userId);
+    const backup=await require('./secure-backup.cjs').autoBackup(result.userId,options);
     result.backup={ok:true,created:backup.created,copies:backup.files.length,cloud:backup.cloud};
   }catch{
     result.backup={ok:false,error:'Data saved. Backup failed. Check secure-backup status. Do not repeat the entry.'};
@@ -132,7 +133,10 @@ async function main(action,args) {
   if (action==='alerts') {
     const {alerts}=require('./alerts.cjs');
     if(args[0]==='watch') return watch(args.slice(1),alerts);
-    return alerts(args,input);
+    const reply=await alerts(args,input);
+    if(['ack','snooze'].includes(args[0])&&!reply.alreadyAcknowledged)
+      await autoBackup(reply,{localOnly:true});
+    return reply;
   }
   if (action==='coordination'){
     const reply=await require('./coordination.cjs').command(args,input);
@@ -147,6 +151,11 @@ async function main(action,args) {
   if (action==='bank') {
     const reply=await require('./bank.cjs').bank(args,input);
     if(reply.applied>0)await afterWrite(reply);
+    return reply;
+  }
+  if (action==='cutover'){
+    const reply=await require('./cutover.cjs').cutover(args,input);
+    if(reply.mode==='apply'&&!reply.replayed)await autoBackup(reply,{localOnly:true});
     return reply;
   }
   if (action==='sync') {

@@ -375,6 +375,14 @@ function load(userId:string,permission:Permission) {
   return {records,merge,unchanged};
 }
 
+// Run the same owner, bank, payroll and link checks as the receiver without
+// touching storage. The CLI rechecks inside its SQLite transaction on apply.
+export function validateFinanceCutover(userId:string,scopeKeys:Permission['scopeKeys'],changes:RecordPair[]) {
+  const replica=load(userId,{scope:'finance',scopeKeys});
+  replica.merge(changes);
+  replica.unchanged();
+}
+
 // Initial profiles may already contain the exact built-in catalog. Treat only
 // unmodified defaults as empty. Custom titles, reordering and real entries
 // still require a decision before the first one-way replacement.

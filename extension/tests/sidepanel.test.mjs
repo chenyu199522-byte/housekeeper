@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {currentTab,onPage,captureRows,runSelection} from '../capture.mjs';
 import {emptyState,key,putCard} from '../store.mjs';
+import {libraryRows} from '../library.mjs';
 
 function event() {
   const listeners=new Set();
@@ -36,7 +37,7 @@ test('rules are a local, optional-to-open link in the shared panel header',()=>{
 
 test('panel opens in the clicked tab only, no global fallback',async t=>{
   const m=JSON.parse(readFileSync(new URL('../manifest.json',import.meta.url)));
-  assert.equal(m.version,'1.2.7');
+  assert.equal(m.version,'1.2.8');
   assert.equal(m.minimum_chrome_version,'116');
   assert.equal(m.side_panel,undefined);
   assert.equal(m.action.default_popup,undefined);
@@ -212,4 +213,15 @@ test('card change does not write a receipt for the wrong card',async t=>{
   await assert.rejects(run(),/所选卡片/);
   assert.deepEqual(f.calls,[]);
   assert.deepEqual(f.saved(),[]);
+});
+
+test('all offers retains separate saved merchants sharing terms, and suppresses inbox and discovery copies',()=>{
+  const terms='Spend $20 or more, earn $10 back';
+  const offers=['Coffee','Flowers'].map((merchant,i)=>({id:'id-'+i,merchant,terms,status:'enrolled',rewardCents:1000}));
+  const inbox=[{raw:terms,confirmed:true},{raw:'Books\nGet $10 back',confirmed:true}];
+  const card={ref:'one',label:'Night',product:'sapphire',offers,inbox,discovered:[...inbox]};
+  const rows=libraryRows({cards:[card]});
+  assert.deepEqual(rows.map(row=>row.label),['Coffee','Flowers','Books']);
+  assert.ok(rows.every(row=>row.status==='enrolled'));
+  assert.equal(libraryRows({cards:[card,{...card,ref:'two'}]}).length,6);
 });

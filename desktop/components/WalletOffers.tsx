@@ -134,11 +134,11 @@ function OfferDetail({offer,today,disabled,onAction,amount,setAmount,back,pos,to
       <header className="wo-brand">
         <MerchantMark category={name.kind}/>
         <div className="wo-names">
-          <div className="wo-name-line"><h3 dir="auto">{name.en}</h3>
+          <div className="wo-name-line"><h3 dir="auto" translate="no">{name.en}</h3>
             <CopyText text={name.en} label={/[a-z]/i.test(name.en)?'复制英文名':'复制店名'} caption/>
           </div>
           {(name.zh||name.kind)&&<div className="wo-zh-line">{name.zh&&<>
-            <span title="中文参考译名">{name.zh}</span><CopyText text={name.zh} label="复制中文名"/></>}
+            <span lang="zh-CN" translate="no">{name.zh}</span><CopyText text={name.zh} label="复制中文名"/></>}
             {name.kind&&<span className="wo-kind">{name.kind}</span>}
           </div>}
         </div>
@@ -354,7 +354,9 @@ function OfferBrowser({user,node,today,disabled,compare,onCard,onCompare,initial
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();detail(true,o.id);}}}
             onClick={e=>{const sel=window.getSelection();if(sel&&!sel.isCollapsed&&e.currentTarget.contains(sel.anchorNode))return;detail(true,o.id);}}>
             <span className="wo-flex wo-merchant"><MerchantMark category={name.kind}/>
-              <span><b dir="auto">{name.en}</b>{(name.zh||name.kind)&&<small>{name.zh||name.kind}</small>}</span>
+              <span><b dir="auto" translate="no">{name.en}</b>
+                {user.language==='en'?<small>{o.category||name.kind}</small>:
+                  name.zh?<small translate="no">{name.zh}</small>:name.kind&&<small>{name.kind}</small>}</span>
             </span>
             <span className="wo-rule"><b>{displayRule(o)}</b>{!!p.rows.length&&<small>{progressText(p)}</small>}{state!=='enrolled'&&<StateTag state={state}/>}</span>
             <Deadline offer={o} today={today}/>

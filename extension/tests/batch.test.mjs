@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {makeOffer} from '../core.mjs';
-import {parseBatch, parseTile, reviewBatch} from '../batch.mjs';
+import {parseBatch, parseTile, reviewBatch, manualDraft} from '../batch.mjs';
 
 const bean = 'Blue Bean Spend $35, get $5 back in-store through 12/31/2027';
 const tea = '远山 线上满 $10 返 5.25%，最高 $20。2027年3月1日 至 2027年3月31日';
@@ -265,4 +265,24 @@ test('channel-only review excludes ambiguous, incomplete and points rows',()=>{
   assert.ok(item('Spend $50, earn $10 back'));
   for(const term of ['Get 6X points','Earn $10 back online','Earn $10 back excluding food','Earn $5 back up to 2 times','Get 10% or $5 back']) assert.ok(!item(term),term);
   assert.ok(!item('Spend $50, earn $10 back',''));
+});
+
+test('manual points review preserves exact terms without attaching a dollar amount or changing the bank capture row',()=>{
+  for(const clause of ['Earn +6 Membership Rewards® points per eligible dollar spent, up to 5,000 points',
+    'Earn 4X points','Spend $100 and get 3,000 miles','每消费 1 美元即可赚取 6 点会员奖励积分®']){
+    const raw='Example\n'+clause+'\nExpires 12/31/27';
+    const original=parseTile(raw);
+    const manual=manualDraft(original);
+    assert.notEqual(original.fields.kind,'points');
+    assert.equal(manual.fields.kind,'points',clause);
+    assert.equal(manual.fields.status,'unknown');
+    const offer=makeOffer(manual.fields);
+    assert.equal(offer.terms,raw);
+    for(const key of ['rewardCents','capCents','rateBps','channel'])assert.ok(!Object.hasOwn(offer,key));
+    assert.equal(reviewBatch(card,[manual])[0].error,'');
+  }
+  for(const clause of ['Earn $10 and get 200 points','Earn 20% back and get 300 points','Get 500 points or $5 back'])
+    assert.notEqual(manualDraft(parseTile('Example\n'+clause)).fields.kind,'points');
+  const rows=['4','6','4'].map(x=>manualDraft(parseTile('Example\nEarn '+x+'X points')));
+  assert.deepEqual(reviewBatch(card,rows).map(o=>o.duplicate),[false,false,true]);
 });

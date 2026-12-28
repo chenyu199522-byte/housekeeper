@@ -299,20 +299,20 @@ function deliver(control, key, owner, keep) {
   }
 }
 
-async function save(control, userId) {
+async function save(control, userId, {localOnly=false}={}) {
   const snapshot = await capture(userId);
   const key = keyFor(control, snapshot.owner, true);
   const { keep, created, unreadable } = saveLocal(snapshot, key);
-  const cloud = deliver(control, key, snapshot.owner, keep);
+  const cloud = localOnly ? {skipped:true} : deliver(control, key, snapshot.owner, keep);
   return { ok: true, userId, created, files: describe(keep), unreadable, cloud };
 }
 
 function describe(items) {
   return items.map(({ file, created }) => ({ file, createdAt: new Date(created).toISOString() }));
 }
-async function autoBackup(userId) {
+async function autoBackup(userId,options) {
   check(typeof userId === 'string' && userId, 'Missing backup user.');
-  return serialized(control => save(control, userId));
+  return serialized(control => save(control, userId,options));
 }
 
 function restore(file, name, userId, key) {

@@ -134,6 +134,21 @@ async function test() {
   checkLedger(b);
   checkLedger(a);
   assert.deepEqual(fs.readFileSync(file),bytes);
+  // Existing Luna records must survive a one-time, authenticated Windows intake.
+  const dest=device('cloud');
+  dest.run(['account','register',...dest.who],auth);
+  const opts=['--folder',folder,...dest.who],credentials={...auth,key:created.key};
+  const preview=dest.run(['cutover','preview',...opts],credentials);
+  assert.equal(preview.canApply,true,JSON.stringify(preview.conflict));
+  assert.equal(preview.counts.postedAdded,1);
+  assert.equal(preview.after.expenseCents,1502);
+  assert.deepEqual(dest.query('transactions'),[]);
+  const commit=['cutover','apply',...opts,'--sha256',preview.sha256,'--confirm'];
+  assert.equal(dest.run(commit,credentials).verified,true);
+  assert.equal(dest.run(commit,credentials).written,0);
+  assert.equal(dest.run(['cutover','verify',...opts],credentials).verified,true);
+  checkLedger(dest);
+  assert.equal(dest.sync('status').enabled,false);
   console.log(JSON.stringify({ok:true,calls,expenseCents:1502,postedPerProfile:1,repeatedPull:true,
     distinctOwners:true,automationEnabled:false,sourceUnchanged:true,transport:'same-machine simulation'}));
 }

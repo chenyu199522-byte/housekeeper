@@ -63,6 +63,8 @@ function test(home) {
   assert.equal(bill.id,plan.id);
   fail('snooze',{id:bill.id,minutes:0});
   const snooze = alert('snooze',{id:bill.id,minutes:5});
+  assert.equal(snooze.backup?.created,true);
+  assert.equal(snooze.backup.cloud.skipped,true);
   assert.equal(alert('due').count,0);
   now = '2024-03-27T13:06:00Z';
   const [retry] = alert('due').items;
@@ -78,6 +80,8 @@ function test(home) {
   const delayed = find('reminder',reminder,'due');
   assert.equal(delayed.date,'2024-03-25');
   const receipt = alert('ack',{id:delayed.id,notifyAt:delayed.notifyAt});
+  assert.equal(receipt.backup?.created,true);
+  assert.equal(receipt.backup.cloud.skipped,true);
   assert.equal(receipt.ackedAt,alert('ack',{id:delayed.id}).ackedAt);
   assert.equal(alert('due').count,0);
   const event = write('event',{title:'Meeting',start:'2024-03-27T09:45-04:00',end:'2024-03-27T10:00-04:00'});

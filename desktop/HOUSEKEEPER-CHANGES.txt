@@ -1,5 +1,9 @@
 Housekeeper · Independent adaptation by YU
 
+1.0.6 Windows, macOS and Luna - YU
+Fix false sync conflicts after restart. Add a manual signed mirror relay and
+one-time financial comparison, plus bilingual wallet and sync improvements.
+
 1.0.5 Windows, macOS and Luna - YU
 Luna can inspect a sealed desktop export offline and migrate one profile
 into a fresh private directory. Includes readback, replay checks and

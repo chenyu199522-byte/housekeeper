@@ -103,6 +103,11 @@ export function offerRule(o) {
 }
 export function sameOffer(a,b) {
   const key = v => v.merchant.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  // Points have no fixed cash amount. Their actual reward lives in the terms.
+  if(a.rateBps==null && a.rewardCents==null && b.rateBps==null && b.rewardCents==null){
+    const terms=o=>String(o.terms||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+    if(terms(a)!==terms(b))return false;
+  }
   return key(a) === key(b) && (a.minCents || 0) === (b.minCents || 0) &&
     ['start','end','channel','rateBps','rewardCents','capCents'].every(k => a[k] === b[k]);
 }

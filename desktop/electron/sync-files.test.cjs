@@ -134,6 +134,56 @@ test('mirror applies exactly one version, including deletion, across unchanged a
   assert.deepEqual((await fs.readdir(dir)).sort(),['latest.hkm','pair'])
 })
 
+test('an untouched catalog rebuilt on Windows restart does not pause an existing mirror',async t=>{
+  const {a,b,device}=await mirrorFixture(t)
+  const initial=[mirrorRow('kept'),['p/currency','USD']]
+  const builtins=[
+    ['u/financeCategoryDefinitions/food',{id:'food',system:true,active:true,order:0}],
+    ['u/financeProjects/project%3Auber',{id:'project:uber',role:'uber',name:'UBER',active:true,order:2}],
+    ['p/uberProjectId','project:uber']
+  ]
+  const mirrorDefaults=builtins.map(([key])=>key)
+  await syncMirror(a,initial)
+  assert.deepEqual((await syncMirror(b,[])).changes,initial)
+  const restarted=await device('desktop')
+  const local=[...initial,...builtins]
+  const retry=await syncMirror(restarted,local,{mirrorDefaults})
+  assert.equal(retry.status.conflicts,0)
+  assert.equal(retry.received,0)
+  assert.deepEqual(retry.changes,[])
+  assert(!retry.status.localReview)
+  const next=[...initial,mirrorRow('next')]
+  await syncMirror(a,next)
+  const advanced=await syncMirror(restarted,local,{mirrorDefaults})
+  assert.deepEqual(advanced.changes,[next.at(-1)])
+  assert.equal(advanced.status.generation,2)
+  // A real local edit must still pause. Only the untouched rows are defaults.
+  const [projectKey,project]=builtins[1]
+  for(const delta of [{name:'My routes'},{order:10},{active:false}]){
+    const edited=[...next,builtins[0],[projectKey,{...project,...delta}],builtins[2]]
+    const blocked=await syncMirror(restarted,edited,{mirrorDefaults:[mirrorDefaults[0],mirrorDefaults[2]]})
+    assert.equal(blocked.status.localReview.count,1)
+    assert.deepEqual(blocked.changes,[])
+  }
+  for(const changed of [
+    next.slice(1),[next[0],['p/currency','EUR'],next[2]],[...next,mirrorRow('local-only')],
+    [...next,['p/financeCategories',[]]]
+  ]) {
+    const blocked=await syncMirror(restarted,[...changed,...builtins],{mirrorDefaults})
+    assert.equal(blocked.status.localReview.count,1)
+    assert.deepEqual(blocked.changes,[])
+  }
+  // First cloud customization wins over a regenerated default. Then restoring
+  // the exact default locally is a genuine edit relative to that cloud base.
+  const custom=[projectKey,{...project,name:'Synced project'}]
+  await syncMirror(a,[...next,custom])
+  const accepted=await syncMirror(restarted,[...next,...builtins],{mirrorDefaults})
+  assert.deepEqual(accepted.changes,[custom])
+  const reset=await syncMirror(restarted,[...next,...builtins],{mirrorDefaults})
+  assert.equal(reset.status.localReview.count,1)
+  assert.deepEqual(reset.changes,[])
+})
+
 test('mirror asks before local edits, additions and removals. Only an opaque notice reaches the cloud',async t=>{
   const {a,b,created,joined,file,dir,request,device}=await mirrorFixture(t)
   const first=[mirrorRow('a'),mirrorRow('b')]

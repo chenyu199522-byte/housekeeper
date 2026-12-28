@@ -3,7 +3,7 @@ import {bindTranslation,merchantName} from './language.mjs';
 import {products,channels,statuses,makeOffer,formValues,offerRule,serializePacket,receiptOffer} from './core.mjs';
 import {issuers,readerKey,demoCard,createDemoProvider,runDemoBatch} from './providers.mjs';
 import {readState,saveState,currentCard,putCard,putOffer,markConfirmed} from './store.mjs';
-import {parseBatch,parseTile,reviewBatch} from './batch.mjs';
+import {parseBatch,parseTile,reviewBatch,manualDraft} from './batch.mjs';
 import {currentTab,onPage,captureRows,runSelection} from './capture.mjs';
 import {tabJobId,jobMessage,readJob,clearJob} from './jobs.mjs';
 import {localOnly,openDirectory,openLibrary,detectedBank} from './library.mjs';
@@ -147,7 +147,8 @@ function editOffer(item,draft) {
     `${item ? '' : `<details><summary>粘贴优惠文字 · 离线提取</summary>
       <textarea id="paste" maxlength="800" rows="3" aria-label="优惠原文" placeholder="远山咖啡 Spend $15, get $5 back in-store through 12/31/2027"></textarea>
       <p>仅粘贴商家和优惠条件。请先去除个人信息。</p>
-      <button type="button" class="secondary" id="extract">提取为草稿</button></details>`}
+      <button type="button" class="secondary" id="extract">提取为草稿</button></details>
+      <p role="status" id="draft-status" hidden></p>`}
     <div class="grid">
       <label>商家<input required maxlength="80" name="merchant" value="${value('merchant')}" placeholder="商家名称" autofocus></label>
       <label>分类<input maxlength="40" name="category" value="${value('category')}" placeholder="选填"></label>
@@ -186,12 +187,16 @@ function editOffer(item,draft) {
   } else {
     modal.querySelector('#extract').onclick = () => {
       try {
-        const draft = parseTile(modal.querySelector('#paste').value).fields;
+        const draft = manualDraft(parseTile(modal.querySelector('#paste').value)).fields;
         for (const [key,value] of Object.entries(draft)) inputs[key].value = value;
         updateKind();
         modal.querySelector('details').open = false;
         inputs.merchant.focus();
-        errorMessage(new Error('已填入草稿。请逐项核对商家、渠道、日期和金额。'));
+        modal.querySelector('[role=alert]').hidden=true;
+        const status=modal.querySelector('#draft-status');
+        status.textContent=draft.kind==='points'?'已按积分或里程填写草稿，保留原条款。请核对后保存。':
+          '已填入草稿，尚未保存。请核对商家、日期和奖励。';
+        status.hidden=false;
       } catch (error) { errorMessage(error); }
     };
   }
@@ -308,7 +313,8 @@ function listOffers(card) {
       <span class="tag ${escape(o.status)}">${statuses[o.status]}</span>
     </button>`;
   }).join('') || `<div class="empty"><h3>${text ? '没有匹配的优惠' : receipts(card).length?'已有 '+receipts(card).length+' 项已领优惠':'还没有优惠'}</h3>
-    <p>${text ? '可按商家、优惠名称、分类或条款查找。' : receipts(card).length?'点下方「导出优惠」，适用条件可在管家中核实。':'手动添加，或粘贴商家文字生成草稿。'}</p></div>`;
+    <p>${text ? '可按商家、优惠名称、分类或条款查找。' : receipts(card).length?
+      localOnly(card.product)?'点「领取记录」查看原条款。此来源仅在插件内保存。':'点下方「导出优惠」，适用条件可在管家中核实。':'手动添加，或粘贴商家文字生成草稿。'}</p></div>`;
   list.querySelectorAll('[data-item]').forEach(b => b.onclick = () => editOffer(rows[b.dataset.item]));
 }
 function renderDemo() {
@@ -369,7 +375,7 @@ function batchPaste(input='') {
     `<label>商户和优惠条款<textarea rows="8" id="raw-list" name="raw" required autofocus placeholder="每条之间空一行，或每行一条。">${escape(input)}</textarea></label>
     <p>只粘贴优惠文字，请去除个人信息。每批最多 100 项，核对后再保存。</p>`,
     '<button type="submit" class="primary">识别优惠</button>',
-    ({raw})=>reviewRows(parseBatch(raw).map(r=>({...r,selected:true})),raw));
+    ({raw})=>reviewRows(parseBatch(raw).map(r=>({...manualDraft(r),selected:true})),raw));
 }
 function reviewRows(rows,raw) {
   const card=realCard();
@@ -379,7 +385,7 @@ function reviewRows(rows,raw) {
     <details><summary>原文与条件</summary><p class="copy-text">${escape(r.raw)}</p>
     ${r.issues.length?'<p class="warn">'+escape(r.issues.join(' '))+'</p>':''}
     <div class="grid">${Object.entries({merchant:'商家',kind:'类型',reward:'返现（美元或 %）',min:'门槛（美元）',cap:'上限（美元）',channel:'渠道',category:'分类（选填）',start:'起始',end:'截止',status:'领取状态'}).map(([k,label])=>{
-      const opts={kind:{fixed:'美元',rate:'百分比'},channel:channelOptions,status:statuses}[k];
+      const opts={kind:{fixed:'美元',rate:'百分比',points:'积分或里程'},channel:channelOptions,status:statuses}[k];
       return `<label>${label}${opts?`<select data-k="${k}">${options(opts,r.fields[k])}</select>`:`<input data-k="${k}" type="${['start','end'].includes(k)?'date':'text'}" value="${escape(r.fields[k])}">`}</label>`;
     }).join('')}</div></details></article>`).join('');
   show('核对 · '+escape(card.label),'<p>领取状态默认待核实。请核实含限制的项目。</p>'+html,
@@ -406,7 +412,20 @@ function reviewRows(rows,raw) {
   }
   list.forEach((el,i)=>{
     el.querySelector('[data-pickrow]').onchange=e=>{rows[i].selected=e.target.checked;update()};
-    el.querySelectorAll('[data-k]').forEach(input=>input.oninput=()=>{rows[i].fields[input.dataset.k]=input.value;update()});
+    const fields=rows[i].fields;
+    const rewardType=()=>{
+      for(const field of ['reward','cap']){
+        const input=el.querySelector('[data-k="'+field+'"]');
+        input.disabled=input.closest('label').hidden=fields.kind==='points';
+        if(input.disabled)input.value=fields[field]='';
+      }
+    };
+    rewardType();
+    el.querySelectorAll('[data-k]').forEach(input=>input.oninput=()=>{
+      fields[input.dataset.k]=input.value;
+      if(input.dataset.k==='kind')rewardType();
+      update();
+    });
   });
   modal.querySelector('#back-paste').onclick=()=>batchPaste(raw);
   update();
@@ -474,15 +493,28 @@ async function watchJob(){
     '<button type="button" id="stop" class="secondary">停止后续操作</button>');
   modal.querySelector('[data-close]').disabled=true;
   modal.querySelector('#stop').onclick=async e=>{
-    e.currentTarget.disabled=true;
-    await jobMessage('stop');
+    const button=e.currentTarget;
+    button.disabled=true;
+    try{
+      if(!(await jobMessage('stop'))?.ok)throw Error();
+      button.textContent='已请求停止，正在核对当前项目';
+    }catch{
+      button.disabled=false;
+      if(button.isConnected)errorMessage(new Error('未收到停止回执。请重试并在官网核实。'));
+    }
+  };
+  const disconnected=()=>{
+    busy=false;
+    show('无法读取后台状态','<p>尚不确定领取是否完成。后台可能仍在运行，请先重新检查状态或到官网核实，不要重复领取。</p>',
+      '<button type="button" id="check-job" class="primary">重新检查状态</button>');
+    modal.querySelector('#check-job').onclick=()=>watchJob();
   };
   const update=async()=>{
     const job=await readJob();
     if(job?.active){
       modal.querySelector('#progress').textContent='已处理 '+job.done+' / '+job.total+' · 新领取 '+job.out.confirmed+' 项 · 原已领 '+job.out.existing+' 项';
       const meter=modal.querySelector('progress');meter.max=job.total;meter.value=job.done;
-      return setTimeout(()=>update().catch(errorMessage),500);
+      return setTimeout(()=>update().catch(disconnected),500);
     }
     state=await readState();
     busy=false;render();
@@ -491,9 +523,9 @@ async function watchJob(){
       (out?.confirmed!=null?'<strong>新领取 '+out.confirmed+' 项 · 原已领 '+out.existing+' 项</strong><p>未确认 '+out.unknown+' 项 · 需手动处理 '+(out.manual?.length||0)+' 项 · 未处理 '+(job.total-out.confirmed-out.existing-out.unknown-(out.manual?.length||0))+' 项</p>':'<p>请在原页面重新核对领取状态。</p>'),
       '<button type="button" class="primary" id="done-scan">完成</button>');
     modal.querySelector('#done-scan').onclick=()=>modal.close();
-    await clearJob();
+    await clearJob().catch(()=>errorMessage(new Error('已保留本次处理结果，重新打开时可能再次显示。')));
   };
-  await update();
+  await update().catch(disconnected);
 }
 async function scanOffers(card) {
   if(busy)return;

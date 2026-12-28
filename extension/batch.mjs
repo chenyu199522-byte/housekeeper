@@ -154,6 +154,16 @@ export function parseBatch(raw) {
   return segments(raw).map(draft);
 }
 
+// Manual review only. Keep the bank capture path conservative: no automatic
+// enrollment, cash value, channel or point valuation is inferred here.
+export function manualDraft(row) {
+  const text=row.raw.normalize('NFKC');
+  const points=/(?:\b(?:earn|get|receive)\s+(?:an?\s+)?(?:additional\s+)?\+?\s*[\d,.]+\s*x?\s*(?:[\w®]+\s+){0,4}(?:points?|pts|miles?)\b|[\d,.]+\s*(?:倍|点)?\s*(?:会员奖励|奖励|会员)?(?:积分|里程))/i.test(text);
+  const cash=/[%€£¥]|\b(?:cash\s*back|back|statement credit|(?:get|earn|receive|save)\s+\$)|返现|返利|现金|减\s*\$?/i.test(text);
+  if(!points||cash||row.fields.reward)return row;
+  return {...row,fields:{...row.fields,kind:'points',reward:'',cap:''}};
+}
+
 // The caller has already identified one offer. A wrapped description, line break
 // or unrecognized heading inside it must never manufacture a second offer.
 export function parseTile(raw) {

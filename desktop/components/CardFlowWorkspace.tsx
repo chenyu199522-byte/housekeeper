@@ -385,7 +385,13 @@ const Wallet=React.memo(function Wallet({user,transactions,plans,debts,bankSpend
           backLabel:origin==='best'?'返回最佳用卡':origin==='flow'?'返回收支流向':origin==='planner'?'返回申请规划':origin==='points'?'返回积分与里程':'返回卡夹',
           archive:activeCard?.credit?<CardArchive {...plannerProps} accountId={activeCard.id}/>:undefined,
           editAccount:activeCard?()=>editCard(activeCard.id):undefined,
-          financialSummary:activeCard?<div><dt>{activeCard.credit?'当前欠款':'可用金额'}</dt><dd>{hideAmounts?'••••':(activeCard.credit?activeCard.amounts.debtCents:activeCard.amounts.availableCents)==null?'待补':money((activeCard.credit?activeCard.amounts.debtCents:activeCard.amounts.availableCents)!)}</dd></div>:null,
+          financialSummary:activeCard?<><div><dt>{activeCard.credit?'当前欠款':'可用金额'}</dt><dd>{hideAmounts?'••••':(activeCard.credit?activeCard.amounts.debtCents:activeCard.amounts.availableCents)==null?'待补':money((activeCard.credit?activeCard.amounts.debtCents:activeCard.amounts.availableCents)!)}</dd></div>
+            {activeCard.credit&&!hideAmounts&&<div className="aw-statement" data-outstanding={!!activeCard.due}>
+              <dt>账单剩余应还</dt>
+              <dd>{activeCard.due==null?activeCard.billNote:money(activeCard.due)}</dd>
+              {activeCard.date&&activeCard.due!==0&&<time dateTime={activeCard.date}>
+                {activeCard.bills.length>1?'最近还款日':'还款日'} {activeCard.date}</time>}
+            </div>}</>:null,
           onRewards:()=>openRewards(opened.accountId)}}/>
     </div>:<div className="af-rewards">
       <RewardAssets key={assetKey} toolbar={null} cards={cards} hidden={hideAmounts} onHide={setHideAmounts} money={money}

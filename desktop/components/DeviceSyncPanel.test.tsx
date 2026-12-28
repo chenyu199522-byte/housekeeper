@@ -352,6 +352,27 @@ it('distinguishes a connected empty space from a received version',async()=>{
   expect(screen.queryByText(/Last success/)).toBeNull();
 });
 
+it.each(['zh','en'] as const)('explains folder delivery without implying a cloud login in %s',async lang=>{
+  const en=lang==='en';
+  render(<DeviceSyncPanel userId="a" lang={lang}/>);
+  await screen.findByText(en?'Record with Dot':'由 Dot 记，电脑接收');
+  expect(screen.getByText(en?'Edit on multiple devices':'多台设备都要编辑')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:en?'Receive from Dot':'从 Dot 接收'}));
+  expect(screen.getByText(en?/Pairing does not connect a cloud drive/:/配对不会自动连接网盘/)).toBeTruthy();
+  expect(command.mock.calls.every(([,op])=>op==='status')).toBe(true);
+});
+
+it.each(['zh','en'] as const)('limits no-change feedback to the local folder and clears it on error in %s',async lang=>{
+  state={enabled:true,loggedIn:true,folder,scope:'finance',automatic:false,mirror:true,role:'receiver',
+    received:0,generation:5,lastSuccess:new Date().toISOString()};
+  render(<DeviceSyncPanel userId="a" lang={lang}/>);
+  expect((await screen.findByRole('status')).textContent).toMatch(lang==='en'?/no new version in this folder/:/文件夹里没有新版本/);
+  vi.mocked(runSync).mockRejectedValueOnce(Error('offline'));
+  fireEvent.click(screen.getByRole('button',{name:lang==='en'?'Update now':'立即更新'}));
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
 it('runs an overdue schedule once, sleeps until due again, and respects cleanup',async()=>{
   vi.useFakeTimers();
   state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder};

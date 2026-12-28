@@ -25,7 +25,7 @@ function build(target) {
     "export {prepareLunaDesktop,importLunaDesktop,exportLunaDesktop} from './services/lunaDesktop';" +
     "export {walletProductKey,inferWalletCardType} from './services/walletCardType';" +
     "export {walletProduct,termsForDate} from './services/walletBenefits';" +
-    (sync ? "export {runSync} from './services/syncReplica';" : '');
+    (sync ? "export {runSync,validateFinanceCutover} from './services/syncReplica';" : '');
   const result = esbuild.buildSync({
     absWorkingDir:desktop,
     stdin:{contents, resolveDir:desktop, loader:'ts'},
@@ -45,6 +45,9 @@ function build(target) {
   }
   // Only named source files and attribution texts may enter the package.
   for (const file of ['luna.cjs','runtime.cjs']) copy(path.join(__dirname,file));
+  for (const file of ['cutover.cjs','cutover-plan.cjs','cutover-bank.cjs','cutover-bank-test.cjs',
+    'cutover-acceptance.cjs','CUTOVER.md','relay.cjs','relay-test.cjs','RELAY.md'])
+    copy(path.join(__dirname,file));
   for (const file of ['desktop-import.cjs','desktop-reader.cjs','desktop-import-acceptance.cjs','desktop-reader-test.cjs',
     'desktop-bank-acceptance.cjs','DESKTOP-IMPORT.md'])
     copy(path.join(__dirname,file));

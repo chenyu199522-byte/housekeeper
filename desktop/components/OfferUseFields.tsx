@@ -84,7 +84,7 @@ export function RecordFields({o,today,useId}:{o:CardOffer;today:string;useId?:st
     p.exhausted||p.remainingPoints!=null||p.remainingCents!=null||p.remainingUses!=null||p.qualifyingCents?progressText(p):''
   ].filter(Boolean).join(' · ');
   return <>
-    <div className="oe-full oe-tip"><strong>{[name.zh,name.en].filter(Boolean).join(' · ')}</strong>
+    <div className="oe-full oe-tip"><strong translate="no">{[name.zh,name.en].filter(Boolean).join(' · ')}</strong>
       <div>{rule}</div>
     </div>
     {current&&<label className="oe-full">这笔记录<select name="phase" value={phase} onChange={e=>setPhase(e.target.value)}>

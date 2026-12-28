@@ -3,6 +3,29 @@
   background:var(--hk-accent-ink);
   border-color:transparent;
 }
+.hk-sync .sync-choice {
+  display:flex;
+  flex-wrap:wrap;
+  gap:.75rem 1rem;
+  align-items:center;
+  padding:.9rem;
+  border:1px solid var(--hk-line);
+  border-radius:.9rem;
+}
+.hk-sync .sync-choice>div:first-child {flex:1 1 17rem; min-width:0}
+.hk-sync .sync-choice h4 {margin-bottom:.25rem}
+.hk-sync .sync-choice button {max-width:100%; white-space:normal}
+.hk-sync .sync-one-way,.hk-sync .sync-receipt {
+  background:color-mix(in srgb,var(--hk-accent-ink) 7%,var(--hk-panel));
+  border-color:color-mix(in srgb,var(--hk-accent-ink) 35%,var(--hk-line));
+}
+.hk-sync .sync-receipt {border-inline-start:3px solid var(--hk-accent-ink); padding:.6rem .85rem; border-radius:.4rem; font-size:.84rem}
+.hk-sync .hk-sync-dialog {width:min(34rem,calc(100% - 2rem)); padding:clamp(.9rem,3vw,1.35rem)}
+.hk-sync .hk-sync-dialog[open] {grid-template-columns:minmax(0,1fr); gap:.7rem}
+.hk-sync .hk-sync-dialog .fb-confirm-info bdi {overflow-wrap:anywhere; min-width:0}
+@container (max-width:25rem) {
+  .hk-sync .sync-choice .fb-actions,.hk-sync .sync-choice button {width:100%}
+}
 .hk-sync .sync-stats {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));

@@ -79,6 +79,7 @@ async function exercise(bundle, temp, restoreDir) {
     if(process.env[key]) env[key]=process.env[key];
   }
   const errors = [];
+  let verifyRestart;
   async function launch(second) {
     console.log('Starting installed app',process.arch,second?'restart':'fresh');
     const {page,close}=await startApp(executablePath,env,temp,data);
@@ -98,6 +99,7 @@ async function exercise(bundle, temp, restoreDir) {
       }
       if(second) {
         await checkLang(second);
+        await verifyRestart(page);
         console.log('PASS language preference after relaunch');
         return;
       }
@@ -135,6 +137,7 @@ async function exercise(bundle, temp, restoreDir) {
       const response=JSON.parse(result.stdout);
       assert(response.userId && response.queryModules.walletCards && response.queryModules.transactions);
       console.log('PASS read-only assistant API');
+      verifyRestart=await require('./test-mirror-restart.cjs')(page,temp,data,response.userId);
       assert.deepEqual(errors,[]);
       return changed;
     } finally {

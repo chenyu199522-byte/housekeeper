@@ -1,6 +1,7 @@
 import type { User } from '../../types'
 import { bonus } from './bonus'
 import { business } from './business'
+import { wallet } from './wallet'
 import { finance } from './finance'
 import { navigation } from './navigation'
 import { zhTranslations } from '../locales/zh'
@@ -13,7 +14,7 @@ for(const [key,zh] of Object.entries(zhTranslations)){
   const en=(enTranslations as any)[key]
   if(typeof en==='string'&&typeof zh==='string'&&zh&&!/[一-龥]/u.test(en))ui[zh]=en
 }
-Object.assign(ui,finance,navigation,bonus,business)
+Object.assign(ui,finance,navigation,bonus,business,wallet)
 const han=/[\u3400-\u9fff]/
 let english=false, lastUser:User|null=null
 const personal=new Set<string>()
@@ -46,6 +47,10 @@ export function englishText(raw:string):string{
   const key=raw.trim()
   if(!key||personal.has(key)||key.length>750||/^https?:|^data:/i.test(key))return raw
   const message=key
+    .replace(/^满 (\$[\d,.]+) 返 (\$[\d,.]+|[\d.]+%)$/, 'Spend $1, get $2 back')
+    .replace(/^返 (\$[\d,.]+|[\d.]+%)$/, '$1 back')
+    .replace(/^(\d{1,2}) 月 (\d{1,2}) 日$/, (text,m,d)=>Number(m)>0&&Number(m)<=12
+      ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m)-1]+' '+Number(d):text)
     .replace(/^确认用满 (.+)$/,'Record $1 as used')
     .replace(/^还剩\s*(\d+)\s*天$/,(_,n)=>n+(n==='1'?' day left':' days left'))
     .replace(/^用「新增奖励活动」记录第一项 ([A-Z]{3}) 奖励。$/, 'Select “Add bonus” to track your first $1 bonus.')

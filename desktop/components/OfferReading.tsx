@@ -48,14 +48,14 @@ export function ParallelTerms({offer}:{offer:CardOffer}){
     {source==='Dot 核译'?<BadgeCheck size={17}/>:<Languages size={17}/>}{source}</span></h4>;
   const en=<h4>{caption}<CopyText label={'复制完整'+caption} text={offer.terms}/></h4>;
   return <section className="wo-parallel" data-only={!source} aria-label={source?'中英文条件对照':caption}>
-    {title&&<p className="wo-bank-title" dir="auto">{title}</p>}
+    {title&&<p className="wo-bank-title" dir="auto" translate="no">{title}</p>}
     <div className="wo-pair-head">{source&&zh}{en}</div>
     {rows.map((row,i)=><div className="wo-clause" key={i}>
       {source&&<div className="wo-chinese">
-        {i===0?zh:<h4>中文</h4>}<p lang="zh-CN">{row.zh}</p>
+        {i===0?zh:<h4>中文</h4>}<p lang="zh-CN" translate="no">{row.zh}</p>
       </div>}
       <div className="wo-original">{i===0?en:<h4>{caption}</h4>}
-        <p className="wo-terms" dir="auto" lang={chinese?'zh-CN':undefined}>{row.en}</p></div>
+        <p className="wo-terms" dir="auto" translate={offer.source?'no':undefined} lang={chinese?'zh-CN':undefined}>{row.en}</p></div>
     </div>)}
   </section>;
 }

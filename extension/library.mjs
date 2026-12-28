@@ -23,7 +23,9 @@ export function libraryRows(state){
     const seen=new Set();
     const add=(o,status,summary,raw=o.terms)=>{
       const key=normalize(raw);
-      if(key && seen.has(key))return;
+      // Separate saved offers can share a stock phrase. Only suppress
+      // copies of the same raw row from the inbox or the discovery list.
+      if(!o.id && key && seen.has(key))return;
       if(key)seen.add(key);
       const name=o.merchant||raw?.split('\n')[0]||'商家待核实';
       const zh=o.id?merchantName(o,card.translations?.[o.id]):'';

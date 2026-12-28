@@ -1,4 +1,8 @@
-# Housekeeper Luna · 1.0.5 正式版
+# Housekeeper Luna · 1.0.6 正式版
+
+**两边都记过账？** 先做[首次财务对账](CUTOVER.md)。没有共享文件夹时，可手动[中转已加密的镜像](RELAY.md)。默认不传送。
+
+**Already have records on both devices?** Review the [one-time finance intake](CUTOVER.md#english) before switching. [Transfer encrypted snapshots](RELAY.md#english) on demand if there is no shared folder.
 
 Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电脑上记录资料。它复用个人管家桌面版的助手协议、预览、查询、提交和撤销逻辑。通常每条命令执行完即退出。只有手动运行的 `alerts watch` 会在前台持续扫描，退出后就停止。登记消费、转账或积分兑换只会改变本地记录，不能操作银行或会员账户。
 
@@ -10,7 +14,7 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 
 如果你使用 Dot、Moose 或其他助手，先确认它能在你授权的 Linux 环境中下载文件、执行命令并保存私有数据。把下面这段话复制给它即可。
 
-> 请从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.5 下载 Luna ZIP 和 SHA256SUMS.txt，核对校验值后在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
+> 请从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.6 下载 Luna ZIP 和 SHA256SUMS.txt，核对校验值后在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
 
 助手的权限和存储条件决定可以自动完成哪些步骤。无法确认数据会保留时，只做模拟体验。
 
@@ -137,7 +141,7 @@ node mirror-acceptance.cjs
 
 ## English quick start
 
-Download [Luna 1.0.5 and SHA256SUMS.txt](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.5). For [desktop migration](DESKTOP-IMPORT.md#english), skip `init`. Check the ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
+Download [Luna 1.0.6 and SHA256SUMS.txt](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.6). For [desktop migration](DESKTOP-IMPORT.md#english), skip `init`. Check the ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
 
 If you only record on Dot, use [Receive from Dot](MIRROR.md). Your computer follows the latest selected cloud data. Local-only edits pause replacement until you approve that specific change. Two-way sync is a separate option.
 

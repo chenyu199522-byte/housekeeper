@@ -10,9 +10,9 @@ const {execFile,execFileSync} = require('node:child_process');
 const exec = require('node:util').promisify(execFile);
 const {path7za} = require('7zip-bin');
 const asar = require('@electron/asar');
-const {version} = require('../package.json');
+const {version:buildVersion} = require('../package.json');
 const root = path.resolve(__dirname,'..');
-const installerName = 'Housekeeper-'+version+'-Windows-x64.exe';
+const installerName = 'Housekeeper-'+buildVersion+'-Windows-x64.exe';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const read = (...parts) => fs.readFileSync(path.join(...parts));
 
@@ -66,7 +66,7 @@ function inventory(directory) {
   return entries;
 }
 
-function verifyPackage(dir,unpacked) {
+function verifyPackage(dir,unpacked,version) {
   const files=inventory(dir);
   if(fs.existsSync(unpacked)) assert.deepEqual(files,inventory(unpacked),'Installer differs from win-unpacked');
   assert(!fs.existsSync(path.join(dir,'resources/elevate.exe')));
@@ -106,8 +106,12 @@ function isolatedEnv(work,data) {
     LOCALAPPDATA:temp,USERPROFILE:temp,HOME:temp,VITE_DEV_SERVER_URL:''};
 }
 
-async function withWindowsInstaller(outDir,callback) {
+async function withWindowsInstaller(outDir,callback,version=buildVersion) {
   host();
+  // Isolated release-to-release regressions can pin an earlier signed-off
+  // version. The build and CI always require this checkout's version.
+  assert(/^\d+\.\d+\.\d+$/.test(version));
+  const installerName='Housekeeper-'+version+'-Windows-x64.exe';
   const out=path.resolve(root,outDir);
   const installer=path.join(out,installerName);
   const unpacked=path.join(out,'win-unpacked');
@@ -162,7 +166,7 @@ async function withWindowsInstaller(outDir,callback) {
     for(const args of [['t',archive],['x',archive,'-o'+dir]]) {
       execFileSync(path7za,args,{cwd:work,windowsHide:true,timeout:120000,stdio:['ignore','ignore','inherit']});
     }
-    verifyPackage(dir,unpacked);
+    verifyPackage(dir,unpacked,version);
     // Emulate the installer language hint only in the disposable extracted copy.
     fs.writeFileSync(path.join(dir,'resources/housekeeper-language.txt'),'en',{flag:'wx'});
     const result=await callback({launch,close,dir,work,data,env,cli,exe,installer,version});
@@ -177,7 +181,7 @@ async function withWindowsInstaller(outDir,callback) {
   }
 }
 
-async function smoke({launch,close,dir,data,env,cli,work}) {
+async function smoke({launch,close,dir,data,env,cli,work,version}) {
   const {page}=await launch();
   const language='[data-hk-language-switch]';
   const selected=code=>language+' [lang='+code+'][data-current=true]';
@@ -202,9 +206,11 @@ async function smoke({launch,close,dir,data,env,cli,work}) {
   const response=JSON.parse(result.stdout);
   assert(response.userId && response.queryModules.walletCards && response.queryModules.transactions);
   console.log('PASS Windows navigation, bilingual license and assistant API',routes.length,'routes');
+  const verifyRestart=await require('./test-mirror-restart.cjs')(page,work,data,response.userId);
   await close();
   const restarted=await launch();
   await restarted.page.locator(selected('zh')).waitFor({state:'attached'});
+  await verifyRestart(restarted.page);
   console.log('PASS Windows language preference after relaunch');
 }
 
@@ -219,5 +225,5 @@ async function main() {
   console.log('PASS',installerName,digest);
 }
 
-module.exports={withWindowsInstaller};
+module.exports={withWindowsInstaller,smoke};
 if(require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -92,6 +92,7 @@ function seal(key,aad,value){
   return buf
 }
 function unseal(key,aad,bytes){
+  requireThat(bytes.length>28,errorText)
   try{
     const cipher=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12))
     cipher.setAAD(Buffer.from('housekeeper/v1/'+aad))
@@ -644,6 +645,9 @@ async function readMirror(state,dir,key,previous){
     requireThat(!previous.floor&&!state.generation,staleMirror)
     return
   }
+  return verifySnapshot(state,key,previous,raw)
+}
+function verifySnapshot(state,key,previous,raw){
   const data=unseal(key,state.spaceId+'/mirror',raw)
   const {generation,digest,signature}=data
   requireThat(data.v===3&&data.scope===state.scope&&data.publisherId===state.publisherId&&digestOk(digest)&&
@@ -659,6 +663,47 @@ async function readMirror(state,dir,key,previous){
 // A review is a random one-time challenge. Its binding to local content never
 // leaves the receiver. A shared notice contains no rows, row IDs or local hashes.
 const noticeName=(state,id)=>sha(state.spaceId+'/review/'+id)
+// Offline verification for the relay and the first cutover. No profile,
+// pairing state, signing key or writable sync session is created here.
+async function mirrorVerifier({account,password,key,scope}){
+  describeScope(scope)
+  const owner=accountName(account),{seed,pub}=mirrorPair(false,key)
+  const secret=await credential(owner,password,seed),spaceId=room(secret)
+  const accountId=sha('hk-owner:'+owner+':'+spaceId)
+  const publisherId=sha('hk-mirror:'+spaceId+':'+pub).slice(0,32)
+  const state={spaceId,accountId,v:3,scope,pub,publisherId}
+  const pair=raw=>{
+    requireThat(Buffer.isBuffer(raw)&&raw.length<=4096&&canonical(unseal(secret,spaceId,raw))===canonical(state),loginError)
+  }
+  const snapshot=(manifest,raw)=>{
+    pair(manifest)
+    requireThat(Buffer.isBuffer(raw)&&raw.length<=128*1024*1024,errorText)
+    const {records,generation,digest,empty}=verifySnapshot(state,secret,{},raw)
+    return {spaceId,accountId,scope,publisherId,generation,digest,empty,records:[...records]}
+  }
+  const marker=(file,raw)=>{
+    requireThat(/^[a-f0-9]{64}\.hk[ra]$/.test(file)&&Buffer.isBuffer(raw)&&raw.length<=4096,errorText)
+    const name=file.slice(0,-4),grant=file.endsWith('.hka')
+    const row=unseal(secret,spaceId+(grant?'/approval/':'/review/')+name,raw)
+    if(grant){
+      requireThat(Array.isArray(row.proof)&&row.proof.length===4&&Object.keys(row).length===2,errorText)
+      verifySigned(state,'approval',row.proof,row.signature)
+    }else requireThat(Object.keys(row).length===4,errorText)
+    const [deviceId,reviewId,generation,count]=grant?row.proof:[row.deviceId,row.reviewId,row.generation,row.count]
+    requireThat(idOk(deviceId)&&deviceId!==publisherId&&name===noticeName(state,deviceId)&&
+      Number.isSafeInteger(count)&&count>=0&&count<=500000&&Number.isSafeInteger(generation)&&
+      (count>0?generation>0&&digestOk(reviewId):!grant&&generation===0&&reviewId===null),errorText)
+    return {generation,identity:hash([deviceId,reviewId,generation,count])}
+  }
+  return {spaceId,pair,snapshot,marker}
+}
+async function readVerifiedMirror(folder,credentials){
+  const v=await mirrorVerifier(credentials)
+  await checkFolder(folder)
+  const dir=remotePath(folder,v.spaceId,true)
+  await checkFolder(dir)
+  return v.snapshot(await bytes(path.join(dir,'pair')),await bytes(path.join(dir,'latest.hkm')))
+}
 async function notice(state,dir,key,review){
   const id=state.deviceId,name=noticeName(state,id)
   const payload={deviceId:id,count:review?.count||0,generation:review?.generation||0,reviewId:review?.reviewId||null}
@@ -699,10 +744,12 @@ async function mirrorExchange(state,p,dir,key,profile,previous){
   requireThat(requested===undefined||digestOk(requested),staleReview)
   const records=cleanRecords(p.records,state.scope),local=mirrorIndex(records)
   const defaults=new Set(records.has('p/currency')?['p/currency']:[])
+  const catalogDefaults=new Set()
   if(p.mirrorDefaults!==undefined){
     requireThat(Array.isArray(p.mirrorDefaults),errorText)
     for(const k of p.mirrorDefaults){
       requireThat(records.has(k)&&/^(?:u\/(?:financeCategoryDefinitions|financeProjects)\/[^/]+|p\/uberProjectId)$/.test(k),errorText)
+      catalogDefaults.add(k)
       defaults.add(k)
     }
   }
@@ -746,10 +793,15 @@ async function mirrorExchange(state,p,dir,key,profile,previous){
   }
   const {generation,digest,index}=remote
   const prepared={...previous,floor:generation,digest}
-  const changed=mirrorChanges(local.index,index)
   const base=new Map(previous.base)
+  // A desktop restart can regenerate the built-in catalog absent from a Luna
+  // snapshot. The renderer marks only exact, untouched catalog rows. Retain
+  // them without re-deleting them on every poll, but accept a new cloud value.
+  // A prior cloud row reset to a default is still a real local modification.
+  const rebuilt=k=>previous.base&&!base.has(k)&&catalogDefaults.has(k)
+  const changed=mirrorChanges(local.index,index).filter(k=>index.has(k)||!rebuilt(k))
   const count=changed.filter(k=>previous.base?
-    local.index.get(k)!==base.get(k):records.has(k)&&!defaults.has(k)).length
+    !rebuilt(k)&&local.index.get(k)!==base.get(k):records.has(k)&&!defaults.has(k)).length
   const binding=hash([state.spaceId,state.deviceId,generation,digest,local.digest])
   const current=previous.review?.binding===binding?previous.review:undefined
   if(requested!==undefined)requireThat(count&&current?.reviewId===requested&&state.localReview?.reviewId===requested,staleReview)
@@ -785,7 +837,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
         account:state.account,accountId:state.accountId,folder:state.folder,deviceId:state.deviceId,spaceId:state.spaceId,
         canExportKey:!!(state.enabled&&state.secret),error:scopeError}
       const {secret,wrapped,log,pending,reviewHash,priorityHistory,signing,pub,...publicInfo}=state
-      return {...publicInfo,scopeKeys:describeScope(state.scope),
+      return {...publicInfo,...(pending?{hasPending:true}:{}),scopeKeys:describeScope(state.scope),
         loggedIn:!!(state.enabled&&state.secret&&state.accountId),automatic:!!(state.automatic&&state.enabled),
         nextDue:state.automatic&&state.enabled?new Date(state.lastSuccess?Date.parse(state.lastSuccess)+(state.mirror?60000:DAY):clock()).toISOString():undefined}
     }
@@ -1031,5 +1083,5 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     return task
   }}
 }
-module.exports={createSyncStore,accountName,credential,describeScope}
+module.exports={createSyncStore,accountName,credential,describeScope,mirrorVerifier,readVerifiedMirror}
 
