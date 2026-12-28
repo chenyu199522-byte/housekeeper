@@ -33,17 +33,25 @@ function synchronize(value, bump) {
     write('luna/README.md',read('luna/README.md').replace(/(Housekeeper Luna · |Luna |releases\/tag\/v)\d+\.\d+\.\d+/g,(_, name) => name+value));
   }
 }
-function pin(env) {
+function trust(env) {
+  const mode=env.HK_UPDATE_MODE || 'platform';
+  assert(['platform','community'].includes(mode),'Unknown release signing mode');
   const windows = env.HK_WINDOWS_THUMBPRINT, mac = env.HK_APPLE_TEAM_ID;
-  assert.match(windows, /^[0-9A-F]{40}$/);
-  assert.match(mac, /^[0-9A-Z]{10}$/);
+  if(mode==='platform'){
+    assert.match(windows, /^[0-9A-F]{40}$/);
+    assert.match(mac, /^[0-9A-Z]{10}$/);
+  }
   const publicKey = env.HK_UPDATE_PUBLIC_KEY?.trim() || '';
   assert(/^-----BEGIN PUBLIC KEY-----[\n\rA-Za-z0-9+/=]+-----END PUBLIC KEY-----$/.test(publicKey),'Missing or malformed release public key');
   const key = crypto.createPublicKey(publicKey);
   assert.equal(key.asymmetricKeyType,'ed25519');
+  return {pem:key.export({type:'spki',format:'pem'}),signers:mode==='community'?{mode}:{windows,mac}};
+}
+function pin(env) {
+  const {pem,signers}=trust(env);
   const base = 'desktop/electron/updates/';
-  write(base+'public.pem',key.export({type:'spki',format:'pem'}));
-  write(base+'signers.json',JSON.stringify({windows,mac})+'\n');
+  write(base+'public.pem',pem);
+  write(base+'signers.json',JSON.stringify(signers)+'\n');
 }
 if (require.main===module) {
   const cmd=process.argv[2], current=version(JSON.parse(read('desktop/package.json')).version);
@@ -53,4 +61,4 @@ if (require.main===module) {
   else if (cmd) synchronize(version(cmd),true);
   console.log(cmd && !cmd.startsWith('--') ? cmd : current);
 }
-module.exports={version,newer,pin};
+module.exports={version,newer,pin,trust};

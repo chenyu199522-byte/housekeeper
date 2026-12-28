@@ -2,7 +2,7 @@ name: Desktop
 on:
   workflow_dispatch:
   push:
-    branches: ['**']
+    branches-ignore: ['feature/isolated-updates-106']
     paths:
       - desktop/**
       - LICENSE

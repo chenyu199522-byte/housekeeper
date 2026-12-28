@@ -118,7 +118,9 @@ const smoke=async({launch,close,work,dir,data,env,exe})=>{
     change(u('client.cjs'),release,base);
     // Only unsigned development fixtures use an EXE digest. The signed
     // release workflow exercises the unmodified OS verifier and real pin.
-    if(process.argv.includes('--signed-fixture')){
+    if(process.argv.includes('--community-fixture')){
+      assert.deepEqual(JSON.parse(fs.readFileSync(u('signers.json'),'utf8')),{mode:'community'});
+    }else if(process.argv.includes('--signed-fixture')){
       assert.equal(JSON.parse(fs.readFileSync(u('signers.json'),'utf8')).windows,process.env.HK_WINDOWS_THUMBPRINT);
       assert.match(process.env.HK_WINDOWS_THUMBPRINT,/^[A-F0-9]{40}$/);
     }else{

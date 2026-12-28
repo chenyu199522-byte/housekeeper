@@ -111,7 +111,7 @@ function startDemo() {
   app.commandLine.appendSwitch('force-webrtc-ip-handling-policy','disable_non_proxied_udp');
   app.enableSandbox();
   app.setName(demoTitle(selected));
-  if (process.platform === 'win32') app.setAppUserModelId((require('../package.json').housekeeperAppId || 'app.yu.housekeeper') + '.demo');
+  if (process.platform === 'win32') app.setAppUserModelId((require('./storage-paths.cjs').storagePaths(process.execPath).legacy?'com.katanos.app':require('../package.json').housekeeperAppId || 'app.yu.housekeeper') + '.demo');
   protocol.registerSchemesAsPrivileged([{scheme,privileges:{
     standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,
   }}]);

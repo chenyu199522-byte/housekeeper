@@ -9,6 +9,12 @@ const system=name=>path.join(process.env.SystemRoot,'System32',name);
 async function platformTrust(dir){
   try{
     const pins=JSON.parse(fs.readFileSync(path.join(__dirname,'signers.json'),'utf8'));
+    // The installed release selects its trust policy. A feed or a
+    // candidate cannot opt out of a paid installation's OS signer checks.
+    if(pins.mode==='community'&&Object.keys(pins).length===1){
+      if(mac)await command('/usr/bin/codesign',['--verify','--deep','--strict',dir]);
+      return;
+    }
     if(mac){
       if(!/^[A-Z0-9]{10}$/.test(pins.mac))throw Error();
       await command('/usr/bin/codesign',['--verify','--deep','--strict','-R=anchor apple generic and certificate leaf[subject.OU] = "'+pins.mac+'" and identifier "app.yu.housekeeper"',dir]);
@@ -31,6 +37,11 @@ async function stage({file,asset,dataRoot,version,dir,app,current}){
     mac&&(!root.endsWith('/Housekeeper.app')||root.startsWith('/Volumes/')||root.includes('/AppTranslocation/')))throw Error('platform');
   const inside=(a,b)=>!path.relative(a,b).startsWith('..'+path.sep)&&path.relative(a,b)!=='..'&&!path.isAbsolute(path.relative(a,b));
   if(inside(root,dataRoot)||inside(dataRoot,root)||inside(root,dir)||fs.lstatSync(root).isSymbolicLink())throw Error('storage');
+  // Verify the pinned manifest again at the installer boundary.
+  const {verifyEnvelope}=require('./client.cjs');
+  const target=process.platform+'-'+process.arch;
+  const trusted=verifyEnvelope(JSON.parse(fs.readFileSync(path.join(dir,'release-'+target+'.json'))),target);
+  if(trusted.version!==version||JSON.stringify(asset)!==JSON.stringify(trusted.assets[target]))throw Error('trust');
   if(!await validFile(file,asset))throw Error('trust');
   space(parent,asset.size*6);
   const work=await fs.promises.mkdtemp(path.join(parent,'.hk-update-'));
@@ -53,7 +64,7 @@ async function stage({file,asset,dataRoot,version,dir,app,current}){
       if(!/^(Housekeeper\.exe|icudtl\.dat|.*\.dll|.*\.bin)$/i.test(f))continue;
       await fs.promises.copyFile(path.join(root,f),path.join(runtime,f));
     }
-    for(const f of ['Uninstall Housekeeper.exe','resources/housekeeper-language.txt']){
+    for(const f of ['Uninstall Housekeeper.exe','resources/housekeeper-language.txt','resources/housekeeper-legacy-v1','resources/elevate.exe']){
       if(fs.existsSync(path.join(root,f)))await fs.promises.copyFile(path.join(root,f),path.join(next,f));
     }
   }

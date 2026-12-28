@@ -148,7 +148,7 @@ app.on('second-instance', (_event,argv) => {
   showWindow();
 });
 if (!isMac) app.commandLine.appendSwitch('lang', nativeText('zh-CN', 'en-US'));
-if (process.platform === 'win32') app.setAppUserModelId(require('../package.json').housekeeperAppId || 'app.yu.housekeeper');
+if (process.platform === 'win32') app.setAppUserModelId(locations.legacy?'com.katanos.app':require('../package.json').housekeeperAppId || 'app.yu.housekeeper');
 if (!app.isPackaged) {
   app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', 'file://*');
 }
@@ -195,14 +195,14 @@ const {createMaintenance,restoreClassicFiles}=require('./storage-maintenance.cjs
 const profileFiles=require('./profile-files.cjs');
 const maintenance=createMaintenance(roots,()=>!mainWindow?.isVisible()||require('electron').powerMonitor.getSystemIdleTime()>=30);
 const updateHealth=restoreClassic?null:require('./updates/desktop.cjs').register({
-  app,ipcMain,serviceRoot,dataRoot,getWindow:()=>mainWindow,background:bankBackground,
+  app,ipcMain,serviceRoot,dataRoot,getWindow:()=>mainWindow,background:bankBackground&&locations.isolated,
   canInstall:()=>!lock.check()&&!lock.state().migrating&&!lock.state().damaged&&!isQuitting,
   flush:async()=>{await autosaveQueue.flush();await assistantLauncher?.flush();},
 });
 ipcMain.handle('katanos:storageStats',()=>maintenance.stats());
 if (!restoreClassic) ipcMain.handle('katanos:openDemo', () => require('./demo-launch.cjs').openDemo(app,displayLanguage));
 require('./login-start.cjs').installLoginStart({
-  ipcMain,app,getWindow:()=>mainWindow,platform:process.platform,execPath:process.execPath,
+  ipcMain,app,legacy:locations.legacy,getWindow:()=>mainWindow,platform:process.platform,execPath:process.execPath,
   isolated:restoreClassic || Boolean(process.env.KATANOS_DATA_DIR), packagedLocation:app.isPackaged,
 });
 if(!restoreClassic)require('./bank-import-ipc.cjs').installBankImportIPC({ipcMain,getWindow:()=>mainWindow,

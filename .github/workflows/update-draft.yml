@@ -2,14 +2,13 @@ name: Housekeeper signed update draft
 
 on:
   push:
-    branches: [main]
-    paths: [desktop/package.json]
+    branches: [main, feature/isolated-updates-106]
   workflow_dispatch:
 
 permissions:
   contents: read
 concurrency:
-  group: housekeeper-release
+  group: housekeeper-release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -19,6 +18,7 @@ env:
   GIT_CONFIG_KEY_1: url.https://github.com/.insteadOf
   GIT_CONFIG_VALUE_1: ssh://git@github.com/
   HK_UPDATE_PUBLIC_KEY: ${{ vars.HK_UPDATE_PUBLIC_KEY }}
+  HK_UPDATE_MODE: ${{ vars.HK_UPDATE_MODE }}
   HK_APPLE_TEAM_ID: ${{ vars.HK_APPLE_TEAM_ID }}
   HK_WINDOWS_THUMBPRINT: ${{ vars.HK_WINDOWS_THUMBPRINT }}
   TZ: America/Los_Angeles
@@ -27,6 +27,121 @@ defaults:
     shell: bash
 
 jobs:
+  native-community:
+    if: github.ref == 'refs/heads/feature/isolated-updates-106' && github.repository == 'chenyu199522-byte/housekeeper'
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, platform: win32, arch: x64}
+          - {os: macos-26, platform: darwin, arch: arm64}
+          - {os: macos-15-intel, platform: darwin, arch: x64}
+          - {os: ubuntu-24.04, platform: linux, arch: x64}
+    env:
+      HK_UPDATE_MODE: community
+      HK_UPDATE_PUBLIC_KEY: ''
+      HK_WINDOWS_THUMBPRINT: ''
+      HK_APPLE_TEAM_ID: ''
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify committed community policy and key
+        run: |
+          test "$(node -p process.arch)" = "$ARCH"
+          test "$(node -p process.platform)" = '${{ matrix.platform }}'
+          node release/version.cjs --sync
+          echo "VERSION=$(node release/version.cjs)" >> "$GITHUB_ENV"
+          node <<'NODE'
+          const fs=require('node:fs'), assert=require('node:assert/strict');
+          const dir='desktop/electron/updates/';
+          const key=fs.readFileSync(dir+'public.pem','utf8');
+          const {pem,signers}=require('./release/version.cjs').trust({HK_UPDATE_PUBLIC_KEY:key,HK_UPDATE_MODE:'community'});
+          assert.deepEqual(JSON.parse(fs.readFileSync(dir+'signers.json')),signers);
+          assert.equal(key.replace(/\r\n/g,'\n').trim(),pem.trim());
+          fs.writeFileSync(dir+'public.pem',pem);
+          fs.appendFileSync(process.env.GITHUB_ENV,'HK_UPDATE_PUBLIC_KEY<<END_HK_PUBLIC_KEY\n'+pem+'END_HK_PUBLIC_KEY\n');
+          NODE
+          mkdir assets
+          cd desktop
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npm ci --ignore-scripts --no-fund --no-audit
+          else
+            npm ci --no-fund --no-audit
+          fi
+          node scripts/check-desktop.cjs
+      - name: Prepare Windows build tools
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: node scripts/test-windows.cjs --prepare
+      - name: Build Windows installer and exercise native update and rollback
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: |
+          node scripts/build-installer.cjs release-windows
+          node ../release/payload.cjs release-windows/win-unpacked/resources/app.asar
+          node scripts/test-update-windows.cjs release-windows --community-fixture
+          node scripts/test-windows.cjs release-windows
+      - name: Package Windows installer and complete archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item -LiteralPath "desktop/release-windows/Housekeeper-$env:VERSION-Windows-x64.exe" -Destination assets
+          tar.exe -a -cf "assets/Housekeeper-$env:VERSION-win32-x64.zip" -C desktop/release-windows/win-unpacked .
+          if ($LASTEXITCODE) { throw 'ZIP failed' }
+      - name: Exercise native Mac update and rollback on the current architecture
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        run: |
+          npm run build:mac
+          node scripts/test-update-mac.cjs
+          npm run test:mac
+          app=release-mac/mac/Housekeeper.app
+          if [[ "$ARCH" == arm64 ]]; then app=release-mac/mac-arm64/Housekeeper.app; fi
+          node ../release/payload.cjs "$app/Contents/Resources/app.asar"
+          cp "release-mac/Housekeeper-$VERSION-macOS-$ARCH.dmg" ../assets/
+          ditto -c -k --keepParent "$app" "../assets/Housekeeper-$VERSION-darwin-$ARCH.zip"
+      - name: Linux Luna installation, update and recovery
+        if: runner.os == 'Linux'
+        run: |
+          staging="$RUNNER_TEMP/luna-package"
+          node luna/build.cjs "$staging"
+          cmp desktop/electron/updates/public.pem "$staging/updates/public.pem"
+          python3 luna/package.py "$staging" "$RUNNER_TEMP/luna-release"
+          cp "$RUNNER_TEMP"/luna-release/*.zip assets/
+          (cd "$staging" && tar -czf "$GITHUB_WORKSPACE/assets/Housekeeper-$VERSION-linux-x64.tar.gz" *)
+          node luna/update-acceptance.cjs "$staging"
+          node --test release/draft.test.cjs
+          node "$staging/acceptance.cjs"
+          node "$staging/backup-acceptance.cjs"
+          node --test extension/tests/*.test.mjs
+          node release/extension.cjs "$RUNNER_TEMP/extension"
+          (cd "$RUNNER_TEMP/extension" && zip -r "$GITHUB_WORKSPACE/assets/Card-Offers-2.$VERSION.zip" .)
+      - name: Run desktop regressions after native acceptance
+        if: runner.os != 'Linux'
+        working-directory: desktop
+        run: |
+          npm run typecheck
+          npm run check:licenses
+          node --test electron/updates/*.test.cjs
+          npm test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          path: assets/*
+          compression-level: 0
+          if-no-files-found: error
+
   version:
     if: github.ref == 'refs/heads/main' && github.repository == 'chenyu199522-byte/housekeeper'
     runs-on: ubuntu-24.04
@@ -40,7 +155,15 @@ jobs:
       - id: read
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.before }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" != 0000000000000000000000000000000000000000 ]]; then
+            previousFile=$(gh api "repos/{owner}/{repo}/contents/desktop/package.json?ref=$BASE_SHA" --jq .content | base64 -d | sha256sum)
+            if [[ "$previousFile" == "$(sha256sum < desktop/package.json)" ]]; then
+              echo 'No desktop package version change'
+              exit 0
+            fi
+          fi
           current=$(node release/version.cjs)
           previous=$(gh api 'repos/{owner}/{repo}/releases/latest' --jq .tag_name)
           [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
@@ -54,7 +177,7 @@ jobs:
           echo "version=$current" >> "$GITHUB_OUTPUT"
 
   build:
-    if: needs.version.outputs.version != ''
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.version != ''
     needs: version
     runs-on: ${{ matrix.os }}
     environment: release-build
@@ -107,8 +230,14 @@ jobs:
       - if: runner.os == 'Windows'
         working-directory: desktop
         run: node scripts/build-portable.cjs release-windows
+      - name: Build community NSIS without Authenticode
+        if: runner.os == 'Windows' && env.HK_UPDATE_MODE == 'community'
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: node scripts/build-installer.cjs release-windows
       - name: Sign Windows app, helper, NSIS uninstaller and installer
-        if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && env.HK_UPDATE_MODE != 'community'
         working-directory: desktop
         shell: pwsh
         env:
@@ -126,13 +255,18 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unexpected trust anchor' }
           node desktop/scripts/test-windows.cjs release-windows
           if ($LASTEXITCODE) { throw 'Installer acceptance failed' }
-          node desktop/scripts/test-update-windows.cjs release-windows --signed-fixture
+          $fixture = if ($env:HK_UPDATE_MODE -ceq 'community') { '--community-fixture' } else { '--signed-fixture' }
+          node desktop/scripts/test-update-windows.cjs release-windows $fixture
           if ($LASTEXITCODE) { throw 'Upgrade acceptance failed' }
           Copy-Item -LiteralPath "desktop/release-windows/Housekeeper-$env:VERSION-Windows-x64.exe" -Destination assets
           tar.exe -a -cf "assets/Housekeeper-$env:VERSION-win32-x64.zip" -C desktop/release-windows/win-unpacked .
           if ($LASTEXITCODE) { throw 'ZIP failed' }
+      - name: Build an ad hoc signed Mac app for the community channel
+        if: runner.os == 'macOS' && env.HK_UPDATE_MODE == 'community'
+        working-directory: desktop
+        run: npm run build:mac
       - name: Build Developer ID app, notarize, staple and assess
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.HK_UPDATE_MODE != 'community'
         working-directory: desktop
         env:
           HK_SIGNED_BUILD: '1'
@@ -141,7 +275,7 @@ jobs:
           APPLE_ID: ${{ secrets.HK_APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.HK_APPLE_PASSWORD }}
         run: npm run build:mac
-      - name: Verify signed DMG payload and archive signed app
+      - name: Verify Mac payload and archive the app
         if: runner.os == 'macOS'
         run: |
           cd desktop
@@ -175,6 +309,7 @@ jobs:
           if-no-files-found: error
 
   draft:
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.version != ''
     needs: [version, build]
     runs-on: ubuntu-24.04
     environment: release-sign
@@ -240,5 +375,9 @@ jobs:
             test "$(gh api "repos/{owner}/{repo}/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
           fi
           (cd assets && sha256sum -c SHA256SUMS.txt)
+          title="Housekeeper $VERSION"
+          if [[ "$HK_UPDATE_MODE" == community ]]; then
+            title="$title · Community (Ed25519, no Authenticode or Apple notarization)"
+          fi
           gh release create "v$VERSION" assets/* --draft --target "$GITHUB_SHA" \
-            --title "Housekeeper $VERSION" --generate-notes
+            --title "$title" --generate-notes

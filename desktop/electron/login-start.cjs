@@ -1,10 +1,11 @@
 // Login belongs to the current OS user, independent of profile backup and AI settings.
 // Windows owns a dedicated tray entry. macOS registers the installed app itself.
 const path=require('node:path').win32;
-const name = (require('../package.json').housekeeperAppId || 'app.yu.housekeeper') + '.background';
+const publicName = (require('../package.json').housekeeperAppId || 'app.yu.housekeeper') + '.background';
 const background = '--bank-import-background';
 
-function installLoginStart({ipcMain,app,getWindow,platform,execPath,isolated,packagedLocation=false}) {
+function installLoginStart({ipcMain,app,getWindow,platform,execPath,isolated,packagedLocation=false,legacy=false}) {
+  const name=legacy?'com.katanos.app.background':publicName;
   const installation=execPath;
   const packaged = app.isPackaged && packagedLocation && !isolated;
   const windows = packaged && platform==='win32' &&
