@@ -72,3 +72,36 @@ Send 1–12 Finances v1.0 transaction exports as the only field `batches`, order
 Each step reports cumulative counts, provisional and posted expenses in cents, and per-source status. Only eligible pending purchases contribute to `pendingExpenseCents`. Use `settlement` for changes within a step. Keep source identifiers private. Run `node bank-acceptance.cjs` in a built distribution for an isolated CLI check with generated data.
 
 Posted credits use negative amounts. For example, a validated $8.25 credit linked via `refund_of_transaction_id` to a settled $41.69 purchase changes the estimated `netExpenseCents` to 3344 and `confirmedRefundCents` to 825. The gross posted amount remains 4169. Replaying the same credit does not increase `refundCount`. Only refunds matched to simulated ledger purchases reduce net spend. The source credit may still need review. No refund or payment is issued.
+
+## 本人逐笔确认的待分类正式流水（R1 和 R2）
+
+运行 `node luna.cjs bank status --user ID --account LOCAL`。在 `records` 中核实每笔的来源账户、来源编号、金额、日期和原始凭据。仅处理 `state=review`、`reviewCause=unclassified` 的正式流水。须先取得本人对每笔消费或资金循环的明确确认。复制各自的 `evidenceDigest`，在 `reason` 中写明确认依据。以下示例使用模拟编号。
+
+~~~json
+{"requestId":"demo-review-001","decisions":[
+ {"sourceId":"buy","evidenceDigest":"替换为第一笔摘要","action":"apply","confirmedKind":"expense","category":"food","projectId":"project:personal","reason":"本人已确认咖啡店小票"},
+ {"sourceId":"cycle","evidenceDigest":"替换为第二笔摘要","action":"ignore","confirmedCycle":true,"reason":"本人已确认资金循环，对端未知"}
+]}
+~~~
+
+每批 1 到 100 项，共用一个已绑定的来源和一个稳定的 `requestId`。单笔可以把 `requestId` 和该笔字段写在同一层。任一项无效会停止整批操作。
+
+- 仅将本人确认的 `unknown` 流出记为实际消费，保留银行原始性质。必须指定有效分类和项目。
+- 本人确认的资金循环可来自 `unknown`、`transfer`，或银行标成 `expense` 的流出，包括 `shopping_superstores`。每笔都要填写 `confirmedCycle: true`。只保存来源及确认理由，保留银行原文和性质，不推测对端，不创建转账、收支或商家规则。
+- 已关联账目、附近同额账目、退款、冲正、身份待核实、风险标记和证据冲突均须另行核对。银行暂记仍走原有流程，依据明确时计入预计支出，收到同源正式入账后替换一次。
+
+~~~sh
+node luna.cjs bank review-preview --user ID --account LOCAL --source-account SOURCE < review.json
+node luna.cjs bank review-commit --user ID --account LOCAL --source-account SOURCE --revision BASE --digest PLAN < review.json
+node luna.cjs bank status --user ID --account LOCAL
+~~~
+
+核对预览中的 `changes`、`ledgerAdded` 和 `ledgerUpdated`。纯资金循环批次须满足 `changes.counts.ignored` 等于确认笔数，`transferred`、新增和更新账目均为 0。BASE 和 PLAN 分别取自 `baseRevision`、`planDigest`。使用同一份输入提交，检查 `backup.ok`。逐笔读回原 `kind` 和摘要。确认的消费应有 `confirmedKind=expense` 及对应账目。资金循环应为 `state=ignored`，`resolution` 保留本人确认理由，无 `ledgerId`。重试用同一编号、输入和凭据，`alreadyApplied=true`、`applied=0` 即完成。凭据过期或证据变化须重新核对，禁止自动换编号重试。运行 `node review-test.cjs` 可在隔离临时库使用模拟资料验收。
+
+### Owner-confirmed reviews
+
+Use the status and review commands above with one bound account, one stable request ID and 1–100 individually confirmed decisions. Verify the original evidence, date, amount and source IDs of each unclassified posting. Copy its own `evidenceDigest` and document the owner's reason. One invalid item blocks the entire request.
+
+Use `confirmedKind: "expense"` with a category and project for a verified unknown outflow. Use `action: "ignore"` and `confirmedCycle: true` only for a confirmed funds cycle classified as unknown, transfer or an expense debit. The original bank evidence stays intact. No counterpart, transfer, income, expense or merchant rule is created for a cycle. Stop for linked or conflicting entries, possible duplicates, refunds, reversals or risk flags. Eligible pending estimates are replaced once by a matching posting.
+
+For a cycle-only preview, verify the ignored count and zero added, updated or transferred entries. Commit the same input with the exact revision and digest. Check the backup and read back each ignored item's reason, unchanged kind, matching evidence digest and absent ledger ID. A retry with identical proof must return `alreadyApplied=true` and `applied=0`. Review any changed evidence before proceeding.

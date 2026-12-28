@@ -91,6 +91,8 @@ jobs:
           node "$RUNNER_TEMP/luna-package/offer-acceptance.cjs"
           node "$RUNNER_TEMP/luna-package/bank-acceptance.cjs"
           node "$RUNNER_TEMP/luna-package/bank-file-acceptance.cjs"
+          node "$RUNNER_TEMP/luna-package/review-test.cjs"
+          node "$RUNNER_TEMP/luna-package/mirror-acceptance.cjs" --daily-only
           node "$RUNNER_TEMP/luna-package/continuity-acceptance.cjs"
           node "$RUNNER_TEMP/luna-package/handoff-acceptance.cjs"
           node "$RUNNER_TEMP/luna-package/clock-acceptance.cjs"

@@ -44,18 +44,18 @@ function init(rows:unknown[],state?:unknown){
   fixture.data.set('users',JSON.stringify([fixture.profile]));
   fixture.data.set('tx',JSON.stringify(rows));
 }
-async function exchange(changes:unknown[]=[]){
+async function exchange(changes:unknown[]=[],mirror=false,reviewId?:string,finish?:(payload:unknown)=>void){
   let sent=new Map<string,any>();
   await runSync('local',async(op,p)=>{
-    if(op==='status')return {enabled:true,loggedIn:true,scope:'finance',scopeKeys:{
-      collections:['transactions','financeDebts'],profileRows:[],fields:['bankImport'],receiptModules:[]}};
+    if(op==='status')return {mirror,role:'receiver',enabled:true,loggedIn:true,scope:'finance',scopeKeys:{
+      collections:['transactions','financeDebts'],profileRows:['financeAccounts'],fields:['bankImport'],receiptModules:[]}};
     if(op==='exchange'){
       sent=new Map((p as {records:[string,unknown][]}).records);
       return {token:'test',changes};
     }
-    if(op==='finish')return {};
+    if(op==='finish'){finish?.(p);return {};}
     throw Error(op);
-  },true);
+  },true,false,reviewId);
   return sent;
 }
 describe('paired bank identity',()=>{
@@ -87,6 +87,68 @@ describe('paired bank identity',()=>{
     }finally{
       Object.defineProperty(window,'katanos',{configurable:true,value:original});
     }
+  });
+  it('protects nine enabled local merchant and reward rules even with bank jobs paused',async()=>{
+    const rules=Array.from({length:9},(_,i)=>({id:'sample-'+i,enabled:true,preset:i<7?'merchant-expense':'uber-reward'}));
+    const local={enabled:false,autoDiscover:true,bindings:[binding],rules:[],classification:{schemaVersion:1,revision:1,rules}};
+    init([],local);
+    for(const remote of [null,{...local,bindings:[]},{...local,classification:undefined},
+      {...local,rules:[{sourceAccountId:'bank-a'}]},
+      {...local,classificationPrevious:local.classification},
+      {...local,classification:{...local.classification,rules:rules.map((r,i)=>i?r:{...r,enabled:false})}},
+      {...local,classification:{...local.classification,rules:rules.slice(1)}}]){
+      await expect(exchange([['p/bankImport',remote]],true)).rejects.toThrow(/bank bindings and rules/);
+      expect(fixture.store).not.toHaveBeenCalled();
+      expect(fixture.profile.bankImport).toEqual(local);
+    }
+    const original=window.katanos;
+    Object.defineProperty(window,'katanos',{configurable:true,value:{assistantEntryBackup:vi.fn(async()=>({fileName:'copy',digest:'test'})),saveSnapshot:vi.fn()}});
+    try{
+      await exchange([['p/bankImport',{...structuredClone(local),enabled:true,autoDiscover:false,records:[]}]],true);
+      expect(fixture.profile.bankImport).toMatchObject(local);
+      expect(fixture.store).toHaveBeenCalledOnce();
+    }finally{Object.defineProperty(window,'katanos',{configurable:true,value:original});}
+  });
+  it('keeps explicit empty bindings and local discovery even with a valid mirror review ID',async()=>{
+    const local={enabled:false,autoDiscover:true,bindings:[],rules:[]};
+    init([],local);
+    for(const remote of [null,{...local,bindings:[binding]}]){
+      const finish=vi.fn();
+      await expect(exchange([['p/bankImport',remote]],true,request,finish)).rejects.toThrow(/bank bindings and rules/);
+      expect(finish).toHaveBeenCalledWith({token:'test',error:expect.stringMatching(/bank bindings and rules/)});
+      expect(fixture.profile.bankImport).toEqual(local);
+    }
+    expect(fixture.store).not.toHaveBeenCalled();
+  });
+  it('cannot invalidate a local binding through a separate account update',async()=>{
+    const account={id:binding.accountId,active:true,accountType:'credit'};
+    init([],{enabled:false,bindings:[binding]});
+    fixture.profile.financeAccounts=[account];
+    for(const remote of [null,{...account,deleted:true},{...account,active:false},{...account,accountType:'debit'}]){
+      await expect(exchange([['u/financeAccounts/'+binding.accountId,remote]],true)).rejects.toThrow(/bank bindings and rules/);
+      expect(fixture.profile.financeAccounts).toEqual([account]);
+    }
+    expect(fixture.store).not.toHaveBeenCalled();
+  });
+  it('starts a new receiver with both bank switches off and never writes over a change made during backup',async()=>{
+    const original=window.katanos;
+    const incoming={enabled:true,autoDiscover:true,bindings:[binding],rules:[]};
+    const backup=vi.fn(async()=>({fileName:'copy',digest:'test'}));
+    Object.defineProperty(window,'katanos',{configurable:true,value:{assistantEntryBackup:backup,saveSnapshot:vi.fn()}});
+    try{
+      init([]);
+      await exchange([['p/bankImport',incoming]],true);
+      expect(fixture.profile.bankImport).toEqual({...incoming,enabled:false,autoDiscover:false});
+      fixture.store.mockClear();
+      init([],fixture.profile.bankImport);
+      backup.mockImplementationOnce(async()=>{
+        fixture.data.set('tx','[{"id":"local-change"}]');
+        return {fileName:'copy',digest:'test'};
+      });
+      await expect(exchange([['p/bankImport',incoming]],true)).rejects.toThrow(/Local data changed/);
+      expect(fixture.store).not.toHaveBeenCalled();
+      expect(fixture.data.get('tx')).toContain('local-change');
+    }finally{Object.defineProperty(window,'katanos',{configurable:true,value:original});}
   });
   it('projects only new verified bank IDs and keeps text, raw evidence and local proof unchanged',async()=>{
     init([imported],bank);

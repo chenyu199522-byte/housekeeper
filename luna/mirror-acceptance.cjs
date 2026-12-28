@@ -189,6 +189,8 @@ function finance(){
   pc.sync();
   assert.deepEqual(pc.entries(),authoritative);
   bank(cloud,[pc,mac]);
+  assert.deepEqual(pc.notes(),[local]);
+  assert.deepEqual(cloud.notes(),[diary]);
 }
 
 function bank(cloud,peers){
@@ -229,6 +231,41 @@ function bank(cloud,peers){
     const rows=peer.entries();
     assert.equal(rows.length,count+1);
     assert.equal(rows.filter(([id,,amount])=>id===ledgerId&&amount===4169).length,1);
+  }
+  const unknown={...settled,pending_transaction_id:undefined,transaction_id:'buy',amount:11,personal_finance_category_primary:'other',personal_finance_category_detailed:'other'};
+  submit(unknown,'03');
+  submit({...unknown,transaction_id:'cycle',amount:-19},'04');
+  const store={...unknown,transaction_id:'store',amount:5000,merchant_name:'Example Superstore',name:'Example Superstore',
+    personal_finance_category_primary:'shopping',personal_finance_category_detailed:'shopping_superstores'};
+  submit(store,'05');
+  submit({...store,transaction_id:'other-store'},'06');
+  const records=status(cloud).records;
+  const evidenceDigest=id=>records.find(r=>r.sourceId===id).evidenceDigest;
+  const flags=[...cloud.who,'--account',account,'--source-account',source];
+  const data={requestId:'mirror-review',decisions:[
+    {sourceId:'buy',evidenceDigest:evidenceDigest('buy'),action:'apply',confirmedKind:'expense',category:'food',projectId:'project:personal',reason:'Confirmed purchase'},
+    {sourceId:'cycle',evidenceDigest:evidenceDigest('cycle'),action:'ignore',confirmedCycle:true,reason:'Confirmed funds cycle'},
+    {sourceId:'store',evidenceDigest:evidenceDigest('store'),action:'ignore',confirmedCycle:true,reason:'Confirmed superstore funds cycle'}]};
+  const plan=cloud.run(['bank','review-preview',...flags],data);
+  const commit=()=>cloud.run(['bank','review-commit',...flags,'--revision',plan.baseRevision,'--digest',plan.planDigest],data);
+  assert.equal(commit().ledgerAdded,1);
+  assert.equal(commit().applied,0);
+  for(const peer of peers){
+    assert(peer.sync().received>0);
+    assert.equal(peer.sync().received,0);
+    const received=status(peer);
+    assert.equal(received.records.find(r=>r.sourceId==='cycle').state,'ignored');
+    const ignored=received.records.find(r=>r.sourceId==='store');
+    assert.equal(ignored.kind,'expense');
+    assert.equal(ignored.description,'Example Superstore');
+    assert.equal(ignored.amountCents,500000);
+    assert.equal(ignored.sourceCategory,'shopping_superstores');
+    assert.equal(ignored.state,'ignored');
+    assert.equal(ignored.ledgerId,undefined);
+    assert.equal(received.records.find(r=>r.sourceId==='other-store').state,'review');
+    assert.equal(received.records.find(r=>r.sourceId==='buy').ledgerId,'bank-feed:'+peer.user+':'+JSON.stringify(['finances',source,'buy']));
+    assert.equal(received.summary.linkedExpenseCents,5269);
+    assert.equal(peer.entries().length,count+2);
   }
 }
 function scoped(scope){
@@ -400,7 +437,83 @@ function simultaneous(){
   assert.equal(left.entries().length,2);
 }
 
+function daily(){
+  const {pacificDay}=require('./sync-client.cjs');
+  for(const [utc,day] of [
+    ['2026-03-08T07:59:59Z','2026-03-07'],['2026-03-08T08:00:00Z','2026-03-08'],
+    ['2026-03-09T07:00:00Z','2026-03-09'],['2026-11-01T07:00:00Z','2026-11-01'],
+    ['2026-11-02T07:59:59Z','2026-11-01'],['2026-11-02T08:00:00Z','2026-11-02']
+  ])assert.equal(pacificDay(Date.parse(utc)),day);
+  const {make,pair,folder,credentials}=group('daily');
+  const cloud=make('cloud'),pc=make('receiver');
+  const deny=peer=>peer.sync('daily',[],null,true);
+  deny(cloud);
+  const {key}=pair(cloud,null,{automatic:false});
+  deny(cloud);
+  const card=cloud.account();
+  cloud.spend('example',card,'12.34','DAY_ONE');
+  pair(pc,key,{automatic:true});
+  deny(pc);
+  fs.renameSync(folder,folder+'-offline');
+  deny(cloud);
+  fs.renameSync(folder+'-offline',folder);
+  assert.equal(cloud.status().lastDaily,undefined);
+  const first=cloud.sync('daily');
+  assert.equal(first.generation,1);
+  assert.equal(first.skipped,false);
+  assert(first.sent>0);
+  assert.equal(first.lastDaily,first.day);
+  assert.deepEqual(cloud.sync('receipts').acknowledged,[]);
+  const remote=path.join(root,'private-handoff'),staging=path.join(root,'staged');
+  for(const p of [remote,staging])fs.mkdirSync(p);
+  const cycle=(sender=false)=>cloud.run(['relay-cycle',...(sender?['publisher',...cloud.who]:
+    ['receiver','--folder',staging]),'--remote',remote],{...credentials,key});
+  assert.equal(cycle(true).transfer.sent,1);
+  assert.equal(cycle(true).transfer.sent,0);
+  assert.equal(cycle().transfer.received,1);
+  assert.equal(cycle().transfer.received,0);
+  const other=make('separate');
+  other.sync('join',['--scope','finance','--mirror','--folder',staging,'--automatic'],{...credentials,key});
+  assert.deepEqual(other.entries(),cloud.entries());
+  assert.equal(cycle().receiptChanges,1);
+  assert.equal(cycle().receiptChanges,0);
+  assert.deepEqual(cycle(true).acknowledged,[other.status().deviceId]);
+  assert.equal(pc.sync('due').generation,1);
+  assert.equal(pc.sync().received,0);
+  assert.deepEqual(cloud.sync('receipts').acknowledged,[other.status().deviceId,pc.status().deviceId].sort());
+  assert.deepEqual(pc.entries(),cloud.entries());
+  cloud.spend('later',card,'9.87','DAY_TWO');
+  const retry=cloud.sync('daily');
+  assert.equal(retry.sent,0);
+  assert.equal(retry.skipped,true);
+  assert.equal(retry.generation,1);
+  assert.equal(pc.entries().length,1);
+  // Only the disposable local fixture's success date is moved back.
+  const stateDir=path.join(path.dirname(folder),'cloud','device-sync-v1');
+  const stateFile=path.join(stateDir,fs.readdirSync(stateDir).find(x=>x.endsWith('.json')));
+  const state=JSON.parse(fs.readFileSync(stateFile));
+  fs.writeFileSync(stateFile,JSON.stringify({...state,lastDaily:'2001-01-01'}));
+  assert.equal(cloud.sync('daily').generation,2);
+  assert.deepEqual(cloud.sync('receipts').acknowledged,[]);
+  assert.equal(pc.sync('due').generation,2);
+  assert.deepEqual(pc.entries(),cloud.entries());
+  assert.equal(pc.entries().length,2);
+  assert.equal(pc.sync('due').received,0);
+  edit(pc,pc.entries()[0][0]);
+  assert(pc.sync('due').localReview);
+  assert.deepEqual(cloud.sync('receipts').acknowledged,[]);
+  cloud.sync('auto',['on']);
+  deny(cloud);
+  const journal=group('daily-journal');
+  const author=journal.make('author');
+  journal.pair(author,null,{automatic:false,scope:'journal'});
+  deny(author);
+  console.log(JSON.stringify({ok:true,isolated:true,calls,profiles,checks:['Pacific DST','wrong role or scope',
+    'empty source','offline retry','same-day skip','missed days','automatic receive','authenticated receipts','local pause']}));
+}
 try{
+  if(process.argv[2]==='--daily-only')daily();
+  else {
   finance();
   const financeCalls=calls;
   scoped('journal');
@@ -412,10 +525,12 @@ try{
   console.log(JSON.stringify({ok:true,calls,financeCalls,profiles,isolated:true,checks:[
     'mirror identity','wrong account/key/scope','publisher action push','two receivers','replay',
     'edit and undo','local review','stale generation','late edit','confirmed overwrite','private data retained',
-    'pending to posted','journal only','all data','legacy isolation','first pull','receiver confirmation','stale folder',
+    'pending to posted','confirmed purchase','confirmed cycles','unreviewed sibling retained','bank replay zero',
+    'journal only','all data','legacy isolation','first pull','receiver confirmation','stale folder',
     'explicit automatic pairing','simultaneous reviews','pause automatic publishing',
     'manual pairing does not transfer records','one-time publish stays manual','separate receiving switch'
   ]}));
+  }
 }
 finally{
   assert.equal(path.dirname(root),temp);

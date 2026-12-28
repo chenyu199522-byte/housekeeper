@@ -143,6 +143,9 @@ jobs:
           node --test release/draft.test.cjs
           node "$staging/acceptance.cjs"
           node "$staging/backup-acceptance.cjs"
+          node "$staging/review-test.cjs"
+          node "$staging/mirror-acceptance.cjs" --daily-only
+          node --test "$staging/relay-test.cjs" desktop/electron/sync-files.test.cjs
           node --test extension/tests/*.test.mjs
           node release/extension.cjs "$RUNNER_TEMP/extension"
           (cd "$RUNNER_TEMP/extension" && zip -r "$GITHUB_WORKSPACE/assets/Card-Offers-2.$VERSION.zip" .)
@@ -316,6 +319,9 @@ jobs:
           (cd "$staging" && tar -czf "$GITHUB_WORKSPACE/assets/Housekeeper-$VERSION-linux-x64.tar.gz" *)
           node "$staging/acceptance.cjs"
           node "$staging/backup-acceptance.cjs"
+          node "$staging/review-test.cjs"
+          node "$staging/mirror-acceptance.cjs" --daily-only
+          node --test "$staging/relay-test.cjs" desktop/electron/sync-files.test.cjs
           node luna/update-acceptance.cjs "$staging"
           node --test extension/tests/*.test.mjs
           node release/extension.cjs "$RUNNER_TEMP/extension"

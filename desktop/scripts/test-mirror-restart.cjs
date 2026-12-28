@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const exec=require('node:util').promisify(require('node:child_process').execFile);
 const {createSyncStore}=require('../electron/sync-files.cjs');
 
 async function openPanel(page) {
@@ -37,34 +38,61 @@ async function transactions(page,userId) {
   },userId);
 }
 
-async function update(page,panel,userId,generation,expected,replay=false) {
-  const update=panel.locator('.fb-schedule .fb-primary:not(:disabled)');
-  await update.evaluate(button=>{
-    // Wait for the completion event, including no-op pulls on an unchanged generation.
+// Wait for a real renderer exchange. A settings change also emits this event,
+// but only a completed check reports checkedProfile, including a no-op replay.
+async function checked(page,userId,trigger) {
+  await page.evaluate(id=>{
     window.__hkMirrorChecked=false;
     const completed=event=>{
-      if(!event.detail?.checkedProfile)return;
+      if(event.detail?.checkedProfile!==id)return;
       window.removeEventListener('katanos:device-sync',completed);
       window.__hkMirrorChecked=true;
     };
     window.addEventListener('katanos:device-sync',completed);
-    button.click();
-  });
+  },userId);
+  await trigger();
   await page.waitForFunction(()=>window.__hkMirrorChecked);
-  await update.waitFor({state:'attached'});
   const status=await page.evaluate(id=>window.katanos.deviceSync(id,'status'),userId);
   assert(status.enabled&&status.loggedIn&&status.mirror&&status.role==='receiver'&&status.scope==='finance');
-  assert.equal(status.automatic,false);
+  assert(!status.hasPending);
+  return status;
+}
+
+async function received(page,userId,status,generation,expected,replay=false) {
   assert.equal(status.generation,generation);
   assert.equal(status.conflicts,0,'Untouched local defaults must never pause a subsequent update');
-  assert(!status.localReview&&!status.error);
-  assert.equal(await panel.locator('[role=alert]').count(),0);
+  assert(!status.localReview&&!status.error&&!status.waiting&&status.lastReceivedAt);
   if(replay)assert.equal(status.received,0,'Unchanged update must not rewrite the ledger');
   else assert(status.received>0);
   assert.deepEqual(await transactions(page,userId),expected);
 }
 
-module.exports=async function checkMirror(page,temp,data,userId) {
+async function update(page,panel,userId,generation,expected,replay=false) {
+  const update=panel.locator('.fb-schedule .fb-primary:not(:disabled)');
+  const status=await checked(page,userId,()=>update.evaluate(button=>button.click()));
+  await update.waitFor({state:'attached'});
+  assert.equal(status.automatic,false);
+  assert.equal(await panel.locator('[role=alert]').count(),0);
+  await received(page,userId,status,generation,expected,replay);
+}
+
+async function editLocal(temp,data,userId,{cli,env}) {
+  // Use the packaged assistant's preview + commit path, never edit storage directly.
+  assert.equal(env.KATANOS_DATA_DIR,data);
+  assert((await fs.realpath(cli)).toLowerCase().startsWith(temp.toLowerCase()+path.sep));
+  const file=path.join(temp,'local-edit.json');
+  await fs.writeFile(file,JSON.stringify({version:1,batchId:randomUUID(),operations:[
+    {module:'transactions',action:'update',id:'meal-1',data:{amount:9.81}}
+  ]}),{flag:'wx'});
+  const result=await exec(process.execPath,[cli,'apply','--user',userId,'--file',file,
+    '--root',path.join(data,'assistant-entry'),'--wait-seconds','25'],
+    {env,cwd:temp,windowsHide:true,timeout:60000,maxBuffer:8e6});
+  const saved=JSON.parse(result.stdout);
+  assert.equal(saved.status,'committed');
+  assert.equal(saved.applied,1);
+}
+
+module.exports=async function checkMirror(page,temp,data,userId,installed) {
   assert(/^(?:hk-mac-|housekeeper-win-)[\w-]+$/.test(path.basename(temp)));
   assert.equal(data,path.join(temp,'Test Profile'));
   assert.equal((await fs.realpath(data)).toLowerCase(),data.toLowerCase());
@@ -102,5 +130,63 @@ module.exports=async function checkMirror(page,temp,data,userId) {
     await update(restarted,panel,userId,2,expected);
     await update(restarted,panel,userId,2,expected,true);
     console.log('PASS installed one-way updates, restart and replay with zero conflicts');
+
+    // The only click here enables automatic reception. No manual Update now,
+    // mocked IPC, direct exchange or timer override on the receiver.
+    await publish('meal-3',819);
+    const toggle=panel.locator('.fb-schedule input[role=switch]:enabled');
+    const enabled=await checked(restarted,userId,()=>toggle.evaluate(input=>input.click()));
+    assert.equal(enabled.automatic,true);
+    await received(restarted,userId,enabled,3,expected);
+    const wake=event=>checked(restarted,userId,()=>restarted.evaluate(name=>window.dispatchEvent(new Event(name)),event));
+    const detached=path.join(temp,'QA detached');
+    await fs.rename(folder,detached);
+    try {
+      const offline=await wake('focus');
+      assert(offline.automatic&&/Sync folder unavailable/.test(offline.error));
+      assert.equal(offline.generation,3);
+      assert.equal(offline.lastSuccess,enabled.lastSuccess);
+      assert.deepEqual(await transactions(restarted,userId),expected);
+    } finally { await fs.rename(detached,folder); }
+    await publish('meal-4',136);
+    await publish('meal-5',567);
+    const caughtUp=await wake('online');
+    assert(caughtUp.automatic);
+    await received(restarted,userId,caughtUp,5,expected);
+    const replay=await wake('online');
+    assert(replay.automatic);
+    await received(restarted,userId,replay,5,expected,true);
+    assert.equal(replay.lastReceivedAt,caughtUp.lastReceivedAt);
+    console.log('PASS installed automatic updates, unavailable mount, reconnect and replay');
+
+    await editLocal(temp,data,userId,installed);
+    const edited=expected.map(row=>row[0]==='meal-1'?[...row.slice(0,3),981]:row);
+    assert.deepEqual(await transactions(restarted,userId),edited);
+    await publish('meal-6',347);
+    const verifyPause=async (page,status)=>{
+      assert(status.enabled&&status.loggedIn&&status.automatic&&status.mirror&&status.role==='receiver');
+      assert(!status.error&&!status.hasPending&&!status.waiting&&!status.noticePending);
+      assert.equal(status.received,0);
+      assert.equal(status.generation,5);
+      assert.equal(status.lastReceivedAt,caughtUp.lastReceivedAt);
+      assert(status.conflicts>0&&status.localReview?.count===status.conflicts);
+      assert.equal(status.localReview.generation,6);
+      assert.match(status.localReview.reviewId,/^[a-f0-9]{64}$/);
+      assert.deepEqual(await transactions(page,userId),edited);
+    };
+    const held=await wake('online');
+    await verifyPause(restarted,held);
+    return async relaunched=>{
+      // The persistent status alone cannot prove the relaunched app polled.
+      // Require a *new* unattended exchange and the very same review challenge.
+      await relaunched.waitForFunction(async ([id,before])=>{
+        const s=await window.katanos.deviceSync(id,'status');
+        return !!s.lastSuccess&&s.lastSuccess!==before;
+      },[userId,held.lastSuccess],{polling:250});
+      const again=await relaunched.evaluate(id=>window.katanos.deviceSync(id,'status'),userId);
+      await verifyPause(relaunched,again);
+      assert.equal(again.localReview.reviewId,held.localReview.reviewId);
+      console.log('PASS local edit blocks automatic replacement before and after app restart');
+    };
   };
 };

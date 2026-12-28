@@ -99,7 +99,7 @@ async function exercise(bundle, temp, restoreDir) {
       }
       if(second) {
         await checkLang(second);
-        await verifyRestart(page);
+        verifyRestart=await verifyRestart(page);
         console.log('PASS language preference after relaunch');
         return;
       }
@@ -137,7 +137,7 @@ async function exercise(bundle, temp, restoreDir) {
       const response=JSON.parse(result.stdout);
       assert(response.userId && response.queryModules.walletCards && response.queryModules.transactions);
       console.log('PASS read-only assistant API');
-      verifyRestart=await require('./test-mirror-restart.cjs')(page,temp,data,response.userId);
+      verifyRestart=await require('./test-mirror-restart.cjs')(page,temp,data,response.userId,{cli,env});
       assert.deepEqual(errors,[]);
       return changed;
     } finally {
@@ -147,6 +147,7 @@ async function exercise(bundle, temp, restoreDir) {
   const changed = await launch();
   if(!restoreDir) assert(['en','zh'].includes(changed));
   await launch(changed);
+  if(!restoreDir) await launch(changed); // Check the automatic local-change pause after another restart.
   assert.deepEqual(errors, []);
 }
 

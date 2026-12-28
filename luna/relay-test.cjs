@@ -39,7 +39,7 @@ async function setup(t){
   }
   const announce=(rows=sample,review)=>exchange(writer,'A',rows,review);
   const receive=(rows=[])=>exchange(reader,'B',rows);
-  const flags=(action,target=remote,folder=['push','review-pull'].includes(action)?cloud:pc)=>[
+  const flags=(action,target=remote,folder=['push','review-pull','receipt-pull'].includes(action)?cloud:pc)=>[
     action,'--scope',scope,'--folder',folder,'--remote',target,
   ];
   const relay=(action,target,folder)=>runRelay(flags(action,target,folder),auth);
@@ -57,7 +57,8 @@ async function setup(t){
     assert.equal(info.ledgerVerified,false);
     return info;
   };
-  return {root,cloud,remote,pc,auth,mirror,join,announce,receive,flags,relay,verify,cli};
+  const receipts=()=>writer.command('A','receipts');
+  return {root,cloud,remote,pc,auth,mirror,join,announce,receive,flags,relay,verify,cli,receipts};
 }
 
 test('Public CLI round trip, duplicate delivery, disconnected endpoint and missed generations',async t=>{
@@ -157,6 +158,53 @@ test('Interrupted staging, damaged objects, version conflicts, duplicate names a
   assert.equal(a.cli('pull',true).code,'busy');
 });
 
+test('A receipt needs a completed receive, travels separately, and cannot acknowledge a new generation',async t=>{
+  const a=await setup(t);
+  await a.announce();
+  await a.relay('push');
+  await a.relay('pull');
+  await a.join();
+  assert.equal((await a.relay('receipt-push')).markers,0);
+  assert.equal((await a.receive()).received,1);
+  const names=async folder=>(await fs.readdir(a.mirror(folder))).filter(n=>n.endsWith('.hkd'));
+  const [name]=await names(a.pc);
+  assert.match(name,/^[a-f0-9]{64}\.hkd$/);
+  const bytes=await fs.readFile(path.join(a.mirror(a.pc),name));
+  for(const value of [...Object.values(a.auth),sample[0][1].description])assert.ok(!bytes.includes(value));
+  const damaged=Buffer.from(bytes);
+  damaged[0]^=1;
+  await fs.writeFile(path.join(a.mirror(a.pc),name),damaged);
+  await assert.rejects(a.relay('receipt-push'));
+  await fs.writeFile(path.join(a.mirror(a.pc),name),bytes);
+  await a.relay('review-push');
+  assert.equal((await a.relay('receipt-pull')).markers,0);
+  const sent=a.cli('receipt-push');
+  assert.equal(sent.markers,1);
+  assert.equal(sent.sent+sent.received,0);
+  assert.equal((await a.relay('receipt-push')).markers,0);
+  await a.relay('review-pull');
+  assert.deepEqual(await names(a.cloud),[]);
+  assert.deepEqual((await a.receipts()).acknowledged,[]);
+  const received=a.cli('receipt-pull');
+  assert.equal(received.markers,1);
+  assert.equal(received.sent+received.received,0);
+  assert.deepEqual(await fs.readFile(path.join(a.mirror(a.cloud),name)),bytes);
+  assert.equal((await a.relay('receipt-pull')).markers,0);
+  const first=await a.receipts();
+  assert.equal(first.acknowledged.length,1);
+  await a.announce([...sample,['c/transactions/b',{id:'b',amount:3}]]);
+  await a.relay('push');
+  await a.relay('pull');
+  assert.equal((await a.relay('receipt-push')).markers,0);
+  assert.equal((await a.relay('receipt-pull')).markers,0);
+  assert.deepEqual((await a.receipts()).acknowledged,[]);
+  assert.equal((await a.receive(sample)).received,1);
+  assert.equal((await a.relay('receipt-push')).markers,1);
+  assert.equal((await a.relay('receipt-pull')).markers,1);
+  assert.notDeepEqual(await fs.readFile(path.join(a.mirror(a.cloud),name)),bytes);
+  assert.deepEqual((await a.receipts()).acknowledged,first.acknowledged);
+});
+
 test('One-way review round trip does not upload PC records or authorize replacement on its own',async t=>{
   const a=await setup(t);
   await a.announce();
@@ -166,6 +214,7 @@ test('One-way review round trip does not upload PC records or authorize replacem
   const ours=[['c/transactions/private',{id:'private',description:'Local only',amount:21.50}]];
   const first=await a.receive(ours);
   assert.ok(first.localReview);
+  assert.equal((await a.relay('receipt-push')).markers,0);
   assert.equal((await a.relay('review-push')).markers,1);
   assert.equal((await a.relay('review-push')).markers,0);
   assert.equal((await a.relay('review-pull')).markers,1);
@@ -242,4 +291,25 @@ test('Offline fake Drive adapter stages and reads back before promotion, rejects
   backend='local';
   await assert.rejects(call('push'));
   assert.equal(calls.at(-1)[0],'listremotes');
+});
+
+test('Synthetic large mirror, local folders only, verified bytes and zero replay',async t=>{
+  const a=await setup(t);
+  const rows=Array.from({length:352},(_,i)=>['c/transactions/r'+i,{id:'r'+i,amount:1,description:randomBytes(36000).toString('base64')}]);
+  await a.announce(rows);
+  const sent=await a.relay('push');
+  const names=await fs.readdir(a.remote);
+  assert.equal(names.length,1);
+  const bytes=await fs.readFile(path.join(a.remote,names[0]));
+  assert.equal(sha(bytes),sent.sha256);
+  const pulled=await a.relay('pull');
+  assert.equal(pulled.generation,sent.generation);
+  assert.equal(pulled.sha256,sent.sha256);
+  await a.join();
+  const first=await a.receive();
+  assert.equal(first.changes.length,rows.length);
+  assert.equal(sha(Buffer.from(JSON.stringify((await a.verify()).records))),sha(Buffer.from(JSON.stringify(rows))));
+  assert.equal((await a.relay('pull')).received,0);
+  assert.equal((await a.receive(rows)).received,0);
+  console.log(JSON.stringify({localOnly:true,bytes:bytes.length,generation:sent.generation,sha256:sent.sha256,push:sent.verifiedAt,pull:pulled.verifiedAt,received:first.changes.length,replay:0,nativeReadback:false}));
 });

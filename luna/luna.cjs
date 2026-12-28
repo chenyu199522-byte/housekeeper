@@ -46,6 +46,8 @@ const usage = [
   'cutover preview|apply|verify --user ID --folder DIR (one-time finance intake, see CUTOVER.md)',
   'sync create|join --mirror --user ID --folder DIR --scope finance|journal|all (Dot publishes, computer receives)',
   'sync accept --user ID --review-id ID --confirm (only after approval to overwrite local edits)',
+  'relay-cycle publisher --user ID | receiver --folder DIR (both require --remote DIR and private stdin, see DAILY.md)',
+  'sync daily|receipts --user ID (Pacific midnight, finance mirror publisher only, see DAILY.md)',
   'sync devices|review --user ID | sync priority --user ID --device self|<deviceId>|off --confirm | sync resolve --user ID --confirm < decisions.json',
   'sync scope [--scope finance|journal|all] | sync create|join --user <id> --folder <dir> --scope finance|journal|all',
   'sync status|create|join|run|auto|due|disable|export-key|resolve-local [options]',
@@ -174,6 +176,39 @@ async function main(action,args,installation) {
     const reply=await require('./cutover.cjs').cutover(args,input);
     if(reply.mode==='apply'&&!reply.replayed)await autoBackup(reply,{localOnly:true});
     return reply;
+  }
+  if(action==='relay-cycle'){
+    const role=args.shift(),publisher=role==='publisher';
+    const user=publisher?take(args,'--user'):undefined;
+    const local=publisher?undefined:take(args,'--folder');
+    const remote=take(args,'--remote'),rclone=take(args,'--rclone');
+    check(!args.length&&remote&&(publisher?user:role==='receiver'&&local),
+      'Use relay-cycle publisher --user ID or receiver --folder DIR with --remote DIR.');
+    const credentials=await input();
+    check(Object.keys(credentials).sort().join(',')==='account,key,password','Supply private pairing JSON on stdin.');
+    const {runRelay}=require('./relay.cjs');
+    const {sync}=require(syncFile);
+    const who=['--user',user];
+    let folder=local,daily;
+    if(publisher){
+      const status=await sync(['status',...who]);
+      const verifier=await require('./sync-files.cjs').mirrorVerifier({...credentials,scope:'finance'});
+      check(status.enabled&&status.loggedIn&&status.spaceId===verifier.spaceId&&status.mirror&&
+        status.role==='publisher'&&status.scope==='finance'&&!status.automatic,'Check publisher pairing and daily mode.');
+      folder=status.folder;
+      daily=await sync(['daily',...who]);
+    }
+    const relay=op=>runRelay([op,'--folder',folder,'--remote',remote,'--scope','finance',
+      ...(rclone?['--rclone',rclone]:[])],credentials);
+    const transfer=await relay(publisher?'push':'pull');
+    const reviews=await relay(publisher?'review-pull':'review-push');
+    const receipts=await relay(publisher?'receipt-pull':'receipt-push');
+    check([reviews,receipts].every(x=>x.generation===transfer.generation&&x.sha256===transfer.sha256),
+      'Mirror changed during delivery. Retry the cycle.');
+    const current=publisher?await sync(['receipts',...who]):null;
+    if(current)check(current.generation===transfer.generation,'Publisher changed. Retry the cycle.');
+    return {role,daily,transfer,reviewChanges:reviews.markers,receiptChanges:receipts.markers,
+      acknowledged:current?.acknowledged,pendingReviews:current?.reviews};
   }
   if (action==='sync') {
     check(fs.existsSync(syncFile),'Sync is not included in this build.');

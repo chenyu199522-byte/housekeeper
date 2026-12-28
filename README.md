@@ -1,6 +1,6 @@
 # 个人管家 · Housekeeper
 
-[**English guide**](README.en.md) · [下载 / Downloads](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.7) · [桌面版 / Desktop](desktop/) · [Luna](luna/) · [插件 / Extension](extension/)
+[**English guide**](README.en.md) · [下载 / Downloads](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.8) · [桌面版 / Desktop](desktop/) · [Luna](luna/) · [插件 / Extension](extension/)
 
 **把今天的事说一遍，交给 AI 助手分开记录。** 个人管家把收支、卡片福利、多份工作、日记和习惯放在一起。你可以直接用 Windows 或 Mac，也可以让有权限的 AI 助手在 Linux 上部署 Luna，通过对话记录，回到电脑看明细。
 
@@ -10,11 +10,15 @@
 >
 > I worked three hours at the warehouse at $20 an hour, then three at the corner store at $18 an hour. I drove for Uber for three hours, about 60 miles, and earned $90 with $15 in tips. Check off my eight-hour work goal and save a journal entry.
 
-## 下载 · Download 1.0.7
+## 下载 · Download 1.0.8
 
-**从 1.0.6 或更早版本升级**，先备份并手动安装一次 1.0.7。之后可在「设置 → 软件更新」查看新版、稍后安装、跳过版本或关闭自动更新。更新程序会验证 GitHub Releases 的 Ed25519 签名清单和下载文件的 SHA-256。Luna 请保留原 `LUNA_HOME`，按[命令行更新说明](luna/UPDATE.md)操作。
+**1.0.7 用户**可在「设置 → 软件更新」升级。新版增加[每日财务同步](luna/DAILY.md)和[逐笔银行审核](luna/BANK.md)。升级保留原配对和自动接收设置，不会自行启用同步、银行导入或定时任务。
 
-**Upgrading from 1.0.6 or earlier?** Back up and install 1.0.7 manually once. Then use **Settings → Software update** to check, defer installation, skip a version or disable automatic updates. The updater verifies the Ed25519 signature on the GitHub Releases manifest and the SHA-256 digest of each download. For Luna, keep the original `LUNA_HOME` and follow the [CLI guide](luna/UPDATE.md).
+**On 1.0.7?** Use **Settings → Software update**. This release adds [daily finance delivery](luna/DAILY.md) and [individual bank reviews](luna/BANK.md). Upgrading preserves pairing and automatic reception settings and leaves new automation off.
+
+**从 1.0.6 或更早版本升级**，先备份并手动安装一次 1.0.8。之后可在「设置 → 软件更新」查看新版、稍后安装、跳过版本或关闭自动更新。更新程序会验证 GitHub Releases 的 Ed25519 签名清单和下载文件的 SHA-256。Luna 请保留原 `LUNA_HOME`，按[命令行更新说明](luna/UPDATE.md)操作。
+
+**Upgrading from 1.0.6 or earlier?** Back up and install 1.0.8 manually once. Then use **Settings → Software update** to check, defer installation, skip a version or disable automatic updates. The updater verifies the Ed25519 signature on the GitHub Releases manifest and the SHA-256 digest of each download. For Luna, keep the original `LUNA_HOME` and follow the [CLI guide](luna/UPDATE.md).
 
 **电脑和 Luna 都有记录？** 先[只读对账](luna/CUTOVER.md)，确认保留哪些记录，再让电脑接收云端更新。没有共享文件夹时，可用已授权的私有通道[按次中转加密包](luna/RELAY.md)。只完成配对，文件还没有传过去。
 
@@ -22,13 +26,13 @@
 
 | 平台 / Platform | 下载 / Download | 使用说明 / Getting started |
 | --- | --- | --- |
-| Windows x64 | [安装包 / Installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/Housekeeper-1.0.7-Windows-x64.exe) | 预览模式提供模拟资料 · Try sample records in Demo mode |
-| Mac · Apple 芯片 / Apple silicon | [arm64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/Housekeeper-1.0.7-macOS-arm64.dmg) | 拖到「应用程序」 · Drag into Applications |
-| Mac · Intel | [x64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/Housekeeper-1.0.7-macOS-x64.dmg) | 在「关于本机」确认芯片 · Check About This Mac |
-| Linux x64 · AI 助手 / AI assistant | [Luna ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/Housekeeper-1.0.7-Luna-Linux-x64.zip) | Node.js 24 · [中文](luna/README.md) / [English](luna/README.md#english-quick-start) |
-| Chrome · 可选 / Optional | [Card Offers 2.1.0.7](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/Card-Offers-2.1.0.7.zip) | [加载解压后的插件 / Load unpacked](extension/README.md) |
+| Windows x64 | [安装包 / Installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/Housekeeper-1.0.8-Windows-x64.exe) | 预览模式提供模拟资料 · Try sample records in Demo mode |
+| Mac · Apple 芯片 / Apple silicon | [arm64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/Housekeeper-1.0.8-macOS-arm64.dmg) | 拖到「应用程序」 · Drag into Applications |
+| Mac · Intel | [x64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/Housekeeper-1.0.8-macOS-x64.dmg) | 在「关于本机」确认芯片 · Check About This Mac |
+| Linux x64 · AI 助手 / AI assistant | [Luna ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/Housekeeper-1.0.8-Luna-Linux-x64.zip) | Node.js 24 · [中文](luna/README.md) / [English](luna/README.md#english-quick-start) |
+| Chrome · 可选 / Optional | [Card Offers 2.1.0.8](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/Card-Offers-2.1.0.8.zip) | [加载解压后的插件 / Load unpacked](extension/README.md) |
 
-[完整源码 / Source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/Housekeeper-1.0.7-source.zip) · [插件源码 / Extension source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/Card-Offers-2.1.0.7-source.zip) · [SHA-256](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.7/SHA256SUMS.txt) · [更新说明 / Release notes](docs/releases/v1.0.7.md)
+[完整源码 / Source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/Housekeeper-1.0.8-source.zip) · [插件源码 / Extension source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/Card-Offers-2.1.0.8-source.zip) · [SHA-256](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.8/SHA256SUMS.txt) · [更新说明 / Release notes](docs/releases/v1.0.8.md)
 
 桌面版支持简体中文和英文。Windows 安装包未签名，Mac 使用临时签名，尚无 Developer ID 签名和 Apple 公证。升级前请先备份并核对下载文件，保留系统安全设置。
 
@@ -144,8 +148,8 @@ Track deposit requirements, deadlines and payouts. Confirm terms and eligibility
 
 Organize merchant offers in a Chrome side panel, export them and confirm the matching card in Housekeeper before importing. Supported U.S. pages include selected views from Chase, American Express, Bank of America, Citi, Wells Fargo and U.S. Bank. Actions vary by provider.
 
-**插件 2.1.0.7 的操作界面为中文，右侧是英文说明译图。**<br>
-**Card Offers 2.1.0.7 uses Chinese controls. The English panels are translations for reference.**
+**插件 2.1.0.8 的操作界面为中文，右侧是英文说明译图。**<br>
+**Card Offers 2.1.0.8 uses Chinese controls. The English panels are translations for reference.**
 
 | 中文 · 商家优惠 | English translation · Merchant offers |
 | --- | --- |
@@ -167,9 +171,9 @@ Organize merchant offers in a Chrome side panel, export them and confirm the mat
 
 Send either request to Dot, Moose or another assistant with command access. Dot was tested on Debian with sample data. Moose has not been independently tested. Scheduled reminders require platform support. Luna does not sign in to banks or initiate payments.
 
-> 请在你有权限操作的 Linux x64 电脑上部署个人管家 Luna。先检查 Node.js 24、命令执行权限和持久私有存储。从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.7 下载 Luna ZIP 和 SHA256SUMS.txt，核对后解压。运行 `node luna.cjs guide`，用独立模拟资料执行 `node guide-acceptance.cjs`。先问我要新建还是从桌面迁入。迁入时读 DESKTOP-IMPORT.md，在空目录先做离线预览，等我确认，不执行 init。新建时确认资料目录、时区和币种后再初始化并读回。先别开同步、外部备份或主动通知。
+> 请在你有权限操作的 Linux x64 电脑上部署个人管家 Luna。先检查 Node.js 24、命令执行权限和持久私有存储。从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.8 下载 Luna ZIP 和 SHA256SUMS.txt，核对后解压。运行 `node luna.cjs guide`，用独立模拟资料执行 `node guide-acceptance.cjs`。先问我要新建还是从桌面迁入。迁入时读 DESKTOP-IMPORT.md，在空目录先做离线预览，等我确认，不执行 init。新建时确认资料目录、时区和币种后再初始化并读回。先别开同步、外部备份或主动通知。
 
-> Set up Housekeeper Luna on a Linux x64 computer you have permission to use. Check for Node.js 24, command access and private persistent storage. Get the Luna ZIP and SHA256SUMS.txt from https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.7 and verify the checksum before extracting. Run `node luna.cjs guide`, then `node guide-acceptance.cjs` with isolated sample data. Ask whether to start fresh or migrate. For migration, read DESKTOP-IMPORT.md, preview offline with an empty destination, skip `init` and wait for my confirmation. For a new profile, confirm my data directory, time zone and currency before initialization. Read back the result. Leave sync, external uploads and notifications off.
+> Set up Housekeeper Luna on a Linux x64 computer you have permission to use. Check for Node.js 24, command access and private persistent storage. Get the Luna ZIP and SHA256SUMS.txt from https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.8 and verify the checksum before extracting. Run `node luna.cjs guide`, then `node guide-acceptance.cjs` with isolated sample data. Ask whether to start fresh or migrate. For migration, read DESKTOP-IMPORT.md, preview offline with an empty destination, skip `init` and wait for my confirmation. For a new profile, confirm my data directory, time zone and currency before initialization. Read back the result. Leave sync, external uploads and notifications off.
 
 **已经在桌面记过账？** 从「设置 → 自动备份与同步 → 文件夹备份」导出当前用户的完整 JSON。按[迁移指南](luna/DESKTOP-IMPORT.md)预览，确认后迁入全新私有目录。不要先执行 `init`。在记新账前核对原记录、金额和备份。只更新桌面版可以跳过迁移。
 
@@ -181,12 +185,17 @@ Send either request to Dot, Moose or another assistant with command access. Dot 
 | --- | --- |
 | **只存在本机**　默认关闭同步，无需配对。 | **Local only**　Sync is off by default. No pairing is required. |
 | **说了才同步**　在「设置 → 自动备份与同步 → 跨设备同步 → 从 Dot 接收」配对，只启用电脑端接收。每次要求助手发送，才会发一份所选范围的最新记录。 | **Send on request**　Pair under Settings → Auto Backup & Sync → Device sync → Receive from Dot. Enable automatic reception only. Ask the assistant to send the latest selected records when needed. |
+| **每天发送一次财务记录**　在已配对的 Luna 单向财务发布端关闭每次写入后发送。由外部调度器在加州午夜调用 [`sync daily`](luna/DAILY.md)。离线后重试只补发最新一份。 | **Daily finance delivery**　Turn off per-entry sending on the paired one-way finance publisher. Schedule [`sync daily`](luna/DAILY.md) externally at California midnight. A retry after an outage sends only the latest snapshot. |
 | **每次记录后发送**　另开 Luna 自动发送。电脑打开并解锁时检查更新。有本地修改先保留，等你核对。 | **Send after each entry**　Enable automatic sending on Luna too. An open, unlocked desktop checks for updates. Local changes pause replacement for review. |
 | **多端编辑**　可选[每 24 小时双向同步](luna/SYNC.md)。 | **Edit on multiple devices**　Opt in to [two-way sync every 24 hours](luna/SYNC.md). |
 
 [单向接收](luna/MIRROR.md)需要相同同步账号、配对密钥、范围和可用的私有传输通道。可选财务、日记或全部。请勿将运行中的数据库放到共享盘。使用同一个 AI 账号不会自动配对。使用[加密中转](luna/RELAY.md)时，需先在发送端执行 `push`、接收端执行 `pull`，再核对桌面账本。自动接收只检查本机文件夹，不会代为执行中转。
 
 [One-way delivery](luna/MIRROR.md) requires a matching sync account, pairing key, scope and private transfer channel. Choose finance, journal or all supported data. Keep live databases out of the shared folder. Signing in to the same AI account does not pair devices. When using the [encrypted relay](luna/RELAY.md), send with `push` and fetch with `pull` before checking the desktop ledger. The automatic reception switch only checks the local folder. It does not run the relay.
+
+切换前先用隔离资料验证无人值守传输、桌面读回和加密回执。保留现有备份和导入方式，验证通过后再切换。相同来源同时只运行一个银行导入任务。
+
+Before switching, test unattended transfer, desktop readback and encrypted receipts with isolated data. Keep existing backups and the current importer in place until verified. Run only one importer per bank source.
 
 Windows 和 Mac 可以互相恢复[桌面备份](docs/desktop.md)。整库恢复会替换目标资料，请先在空白环境核对。文件夹备份可选当前用户或全部资料，间隔 1–168 小时，保留 1–100 份。写入同步目录后请在云盘客户端确认送达。
 

@@ -34,6 +34,11 @@ async function readCredentials(join){
   }
   throw Error('Provide account and password on stdin, plus key when joining.');
 }
+const pacific=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
+function pacificDay(instant){
+  const parts=Object.fromEntries(pacific.formatToParts(instant).map(x=>[x.type,x.value]));
+  return parts.year+'-'+parts.month+'-'+parts.day;
+}
 async function sync(argv){
   const args=[...argv];
   const action=args.shift()||'status';
@@ -53,16 +58,16 @@ async function sync(argv){
   const key=action==='review'?option(args,'--key'):undefined;
   const mode=action==='auto'?args.shift():undefined;
   check(action!=='auto'||mode==='on'||mode==='off','Use sync auto on|off --user <id>');
-  check(!args.length&&['status','scope','create','join','disable','export-key','auto','run','due',
+  check(!args.length&&['status','scope','create','join','disable','export-key','auto','run','due','daily','receipts',
     'devices','priority','review','resolve','resolve-local','accept'].includes(action),
-    'Use sync status|scope|create|join|auto|run|due|accept|devices|priority|review|resolve|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
+    'Use sync status|scope|create|join|auto|run|due|daily|receipts|accept|devices|priority|review|resolve|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
   const credentials=pair?await readCredentials(action==='join'):undefined;
   const resolution=action==='resolve'?await privateInput(1024*1024):undefined;
   if(action==='resolve')check(resolution&&typeof resolution.reviewId==='string'&&Array.isArray(resolution.choices)&&
     Object.keys(resolution).every(k=>['reviewId','choices'].includes(k))&&resolution.choices.every(choice=>
       choice&&typeof choice.key==='string'&&typeof choice.versionId==='string'&&
       Object.keys(choice).every(k=>['key','versionId'].includes(k))),'Supply reviewId and choices [{key,versionId}].');
-  let pending,uid;
+  let pending,uid,day;
   // Use the same SQLite writer lock for cursor updates as for data changes.
   // A second CLI process cannot overwrite a cursor during finalization.
   const finish=payload=>withRuntime({write:true},async rt=>{
@@ -70,15 +75,26 @@ async function sync(argv){
     return store.command(uid,'finish',payload);
   });
   try{
-    const reply=await withRuntime({write:!['status','scope','export-key','review','devices'].includes(action)},async rt=>{
+    const reply=await withRuntime({write:!['status','scope','export-key','review','devices','receipts'].includes(action)},async rt=>{
       uid=rt.userId;
       check((!expected&&['status','scope','due'].includes(action))||expected===uid,'Profile mismatch. Check status and supply --user <id>.');
       const invoke=(type,payload)=>{
         // Finalize the delivery cursor only after the SQLite transaction commits.
         if(type==='finish'&&!payload.error){pending=payload;return Promise.resolve({})}
+        if(type==='exchange'&&day)payload={...payload,daily:day};
         if(type==='exchange'&&resolution)payload={...payload,resolution:{...resolution,confirm:true}};
         return store.command(uid,type,payload);
       };
+      if(action==='daily'){
+        // Keep check and exchange under the same writer lock. A crashed finish can
+        // be retried against the signed snapshot without advancing it twice.
+        const s=await invoke('status');
+        check(s.enabled&&s.loggedIn&&s.mirror&&s.role==='publisher'&&s.scope==='finance'&&!s.automatic,
+          '需要已配对的财务发布端，关闭每次写入后发送 / Pair a finance publisher with per-write sync off.');
+        day=pacificDay(Date.now());
+        if(s.lastDaily && s.lastDaily>=day)return {...s,skipped:true,sent:0};
+        return rt.bridge.runSync(uid,invoke,true);
+      }
       if(action==='scope'){
         const current=await invoke('status');
         const options=(scope?[scope]:['finance','journal','all']).map(name=>({scope:name,...describeScope(name)}));
@@ -98,7 +114,13 @@ async function sync(argv){
         return rt.bridge.runSync(uid,invoke,action!=='due',action==='resolve-local',reviewId);
       return invoke(action);
     });
-    return {userId:uid,...(pending?await finish(pending):reply)};
+    const result=pending?await finish(pending):reply;
+    if(action==='daily'){
+      check(!result.waiting&&result.generation>0&&result.lastDaily>=day,'尚无有效镜像，稍后重试 / No usable snapshot. Retry later.');
+      return {day,lastDaily:result.lastDaily,generation:result.generation,skipped:!!result.skipped,
+        sent:result.sent||0,reviews:result.localReviews?.length||0};
+    }
+    return {userId:uid,...result};
   }catch(error){
     if(pending)await finish({...pending,error:'SQLite or delivery commit failed. Sync again.'}).catch(()=>{});
     throw error;
@@ -112,5 +134,5 @@ async function opportunistic(){
   if(Date.parse(status.nextDue)>Date.now())return;
   return sync(['due','--user',status.userId]);
 }
-module.exports={sync,opportunistic,store};
+module.exports={sync,opportunistic,store,pacificDay};
 

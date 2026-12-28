@@ -663,6 +663,44 @@ function verifySnapshot(state,key,previous,raw){
 // A review is a random one-time challenge. Its binding to local content never
 // leaves the receiver. A shared notice contains no rows, row IDs or local hashes.
 const noticeName=(state,id)=>sha(state.spaceId+'/review/'+id)
+// An acknowledgement describes a completed receive, never permission to
+// replace local edits. Its authenticated payload is scoped to one snapshot.
+const receiptName=(state,id)=>sha(state.spaceId+'/receipt/'+id)+'.hkd'
+function readReceipt(state,key,file,raw){
+  requireThat(/^[a-f0-9]{64}\.hkd$/.test(file)&&Buffer.isBuffer(raw)&&raw.length<=4096,errorText)
+  const row=unseal(key,state.spaceId+'/receipt/'+file,raw)
+  requireThat(Object.keys(row).sort().join(',')==='deviceId,digest,generation'&&idOk(row.deviceId)&&
+    row.deviceId!==state.publisherId&&file===receiptName(state,row.deviceId)&&digestOk(row.digest)&&
+    Number.isSafeInteger(row.generation)&&row.generation>0,errorText)
+  return row
+}
+async function acknowledge(state,dir,key,cursor){
+  await checkFolder(state.folder)
+  await checkFolder(dir)
+  const deviceId=state.deviceId,file=receiptName(state,deviceId),target=path.join(dir,file)
+  const row={deviceId,generation:state.generation,digest:cursor.digest}
+  requireThat(cursor.floor===row.generation&&digestOk(row.digest),errorText)
+  try{
+    const old=readReceipt(state,key,file,await bytes(target))
+    if(old.generation===row.generation&&old.digest===row.digest)return
+    requireThat(old.generation<row.generation,staleMirror)
+  }catch(e){if(e.code!=='ENOENT')throw e}
+  await write(target,seal(key,state.spaceId+'/receipt/'+file,row))
+}
+async function receipts(state,dir,key,previous){
+  const remote=await readMirror(state,dir,key,previous)
+  requireThat(remote&&remote.generation===state.generation&&remote.digest===previous.digest,staleMirror)
+  const {generation,digest}=remote
+  const reviews=await pendingNotices(state,dir,key,generation)
+  const acknowledged=[]
+  for(const file of await fs.readdir(dir)){
+    if(!/^[a-f0-9]{64}\.hkd$/.test(file))continue
+    const row=readReceipt(state,key,file,await bytes(path.join(dir,file)))
+    requireThat(row.generation<=generation&&(row.generation!==generation||row.digest===digest),staleMirror)
+    if(row.generation===generation&&!reviews.some(r=>r.deviceId===row.deviceId))acknowledged.push(row.deviceId)
+  }
+  return {generation,digest,acknowledged:acknowledged.sort(),reviews:reviews.length}
+}
 // Offline verification for the relay and the first cutover. No profile,
 // pairing state, signing key or writable sync session is created here.
 async function mirrorVerifier({account,password,key,scope}){
@@ -682,6 +720,10 @@ async function mirrorVerifier({account,password,key,scope}){
     return {spaceId,accountId,scope,publisherId,generation,digest,empty,records:[...records]}
   }
   const marker=(file,raw)=>{
+    if(file.endsWith('.hkd')){
+      const row=readReceipt(state,secret,file,raw)
+      return {generation:row.generation,identity:hash(row)}
+    }
     requireThat(/^[a-f0-9]{64}\.hk[ra]$/.test(file)&&Buffer.isBuffer(raw)&&raw.length<=4096,errorText)
     const name=file.slice(0,-4),grant=file.endsWith('.hka')
     const row=unseal(secret,spaceId+(grant?'/approval/':'/review/')+name,raw)
@@ -755,6 +797,7 @@ async function mirrorExchange(state,p,dir,key,profile,previous){
   }
   for(const [k,v] of records)if(k.startsWith('p/')&&Array.isArray(v)&&!v.length)defaults.add(k)
   const empty=records.size===defaults.size
+  if(p.daily)requireThat(!empty,'空白资料暂停定时发布 / Cannot publish an empty daily snapshot')
   const remote=await readMirror(state,dir,key,previous)
   const publisher=state.role==='publisher'
   const common={conflicts:0,changes:[],details:[],sent:0,received:0,waiting:false}
@@ -952,7 +995,7 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     requireThat(!needsScope() && Object.hasOwn(scopes,state.scope) &&
       (state.mirror===true?state.protocol===3:state.protocol===2||state.protocol===1&&state.scope==='all'),scopeError)
     requireThat(!Object.hasOwn(p,'mirror')&&!Object.hasOwn(p,'role')&&!Object.hasOwn(p,'publisherId')&&
-      (!state.mirror||['configure','finish','exchange'].includes(action))&&
+      (!state.mirror||['configure','finish','exchange','receipts'].includes(action))&&
       (state.mirror||p.mirrorReviewId===undefined),mirrorError)
     if(action==='configure'){
       requireThat(!Object.hasOwn(p,'scope'),scopeError)
@@ -975,11 +1018,19 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
           const dismiss=!x.localReview&&(state.localReview||state.noticePending)
           if(state.role==='receiver'&&!x.waiting&&!x.localReview&&(x.generation>state.generation||x.received>0))
             state.lastReceivedAt=state.lastSuccess
+          if(x.daily&&!x.waiting&&x.generation>0)state.lastDaily=x.daily
           state.generation=x.generation
           state.waiting=x.waiting
           state.localReviews=x.localReviews
           state.localReview=x.localReview
           state.noticePending=!!x.noticePending
+          if(state.role==='receiver'&&!x.waiting&&!x.localReview&&x.generation>0){
+            try{
+              const key=getKey()
+              await acknowledge(state,remotePath(state.folder,state.spaceId,true),key,decodeLog(x.log,key))
+              state.receiptPending=false
+            }catch{state.receiptPending=true}
+          }
           if(dismiss){
             try{
               const dir=remotePath(state.folder,state.spaceId,true)
@@ -994,7 +1045,8 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       await save()
       return status()
     }
-    requireThat(['exchange','devices','priority','review','luna-coordination'].includes(action),'Unknown sync request')
+    if(action==='receipts')requireThat(state.mirror&&state.role==='publisher',mirrorError)
+    requireThat(['receipts','exchange','devices','priority','review','luna-coordination'].includes(action),'Unknown sync request')
     if(action==='exchange')requireThat(p.scope===state.scope,scopeError)
     try{
       const dir=remotePath(state.folder,state.spaceId,state.mirror)
@@ -1009,12 +1061,16 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       if(state.mirror){
         requireThat(manifest.pub===state.pub&&manifest.publisherId===state.publisherId,loginError)
         let previous=decodeLog(state.log,key)
+        if(action==='receipts')return await receipts(state,dir,key,previous)
         if(state.pending&&!state.pending.localReview&&state.role==='receiver'){
           const pending=decodeLog(state.pending.log,key)
           // SQLite committed, but the process stopped before the local ack.
           if(pending.base&&pending.digest===mirrorIndex(cleanRecords(p.records,state.scope)).digest)previous=pending
         }
+        if(p.daily!==undefined)requireThat(state.role==='publisher'&&state.scope==='finance'&&!state.automatic&&
+          typeof p.daily==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p.daily)&&(!state.lastDaily||p.daily>state.lastDaily),errorText)
         const result=await mirrorExchange(state,p,dir,key,profile,previous)
+        if(p.daily)result.daily=p.daily
         const {changes,prepared,final,...counts}=result
         const id=token()
         state.log=encodeLog(prepared,key)

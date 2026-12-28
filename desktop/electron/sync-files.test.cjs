@@ -131,7 +131,10 @@ test('mirror applies exactly one version, including deletion, across unchanged a
   const empty=await syncMirror(c,first)
   assert.equal(empty.status.waiting,true)
   assert.deepEqual(empty.changes,[])
-  assert.deepEqual((await fs.readdir(dir)).sort(),['latest.hkm','pair'])
+  const entries=await fs.readdir(dir)
+  assert.deepEqual(entries.filter(n=>!n.endsWith('.hkd')).sort(),['latest.hkm','pair'])
+  assert.equal(entries.filter(n=>/^[0-9a-f]{64}\.hkd$/.test(n)).length,1)
+  assert.deepEqual((await a('receipts')).acknowledged,[(await b('status')).deviceId])
 })
 
 test('an untouched catalog rebuilt on Windows restart does not pause an existing mirror',async t=>{

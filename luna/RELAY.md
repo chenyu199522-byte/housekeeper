@@ -30,6 +30,18 @@ node luna.cjs sync join --mirror --user "$pcId" --folder "$pcFolder" --scope fin
 node luna.cjs sync run --user "$pcId"
 ```
 
+## 将接收回执送回发布端
+
+两端均升级到 1.0.8 后即可使用。仅拉取镜像还没有完成接收。接收端的应用成功处理当前版本且没有待核对的本地差异后，才会在本机镜像目录写入加密的 `.hkd` 回执。第一条命令在接收端运行，后两条在发布端运行。另有本地差异时，也需按下方步骤传递核对状态。
+
+```bash
+node relay.cjs receipt-push --folder "$pcFolder" --remote "$privateHandoff" --scope finance < pairing.json
+node relay.cjs receipt-pull --folder "$cloudFolder" --remote "$privateHandoff" --scope finance < pairing.json
+node luna.cjs sync receipts --user "$cloudId"
+```
+
+核对 `generation` 与发布版本是否相同，并在 `acknowledged` 中查找目标设备编号。回执只包含设备编号、版本及镜像内容摘要，和核对请求分开传输。回执命令不会上传电脑账目、授予覆盖权限或更新快照。发现 `receiptPending` 时，先检查接收端本机目录的可写性，恢复后重试接收。仅有旧版回执或仍有待核对项时，不应将该设备记为已收到新版。
+
 ## 可选的已授权 Google Drive
 
 无需把网盘挂成盘符。使用受信任的 rclone 正式可执行文件和已单独配置好的 `drive` 类型 remote。双方都要能访问同一专用私有文件夹，并事先检查其访问权限。此工具不登录、不授权、不创建共享链接，不检查他人的访问权限。把上述 `--remote` 参数在各端替换为如下形式，`privateDrive` 是本机配置的别名，不能填链接、盘根目录、快捷方式或临时连接字符串。
@@ -43,7 +55,7 @@ node luna.cjs sync run --user "$pcId"
 
 ## 异常、重试与隐私
 
-- `sent` / `received` 只统计本次传输的签名快照，`markers` 统计核对文件。重试相同版本为 0，`ledgerVerified:false` 表示仍须从目标应用核对笔数、金额、来源编号和版本。测时请分别记录云端发布完成、中转核验、电脑拉取成功、桌面同步检查和实际读回时间，并确认设备时钟一致。`elapsedMs` 仅指本次工具耗时。
+- `sent` / `received` 只统计本次传输的签名快照，`markers` 统计本次传递的核对、批准或回执文件。重试相同版本为 0，`ledgerVerified:false` 表示仍须从目标应用核对笔数、金额、来源编号和版本。测时请分别记录云端发布完成、中转核验、电脑拉取成功、桌面同步检查和实际读回时间，并确认设备时钟一致。`elapsedMs` 仅指本次工具耗时。
 - 发现本机独有变更，先保留并询问。需传核对请求时在电脑运行 `review-push`、云端运行 `review-pull`（参数与上方相同），传递加密的核对编号、设备编号、差异项数和版本。电脑上的记录内容不会随核对上传。
 - **只查本机已有状态用 `sync status`。** 它不会刷新刚收到的核对请求。发布端 `sync run` 会刷新请求，有新内容时也会把新版本写入镜像目录。先确认用户允许本次发送，才能运行这一步。若版本变化，停止使用旧核对编号。经授权投递新版，电脑重新接收并发起核对。
 - 只有用户明确同意替换对应设备的当前版本，才能按 [MIRROR.md](MIRROR.md) 批准，再依序 `push`、`pull`、桌面接收。电脑复核后再传一次核对状态供云端清除已完成的提示。
@@ -58,5 +70,7 @@ Set `LUNA_HOME` to the local data directory on each endpoint. Use the local prof
 Run on demand with Node 24. Use **one private local mirror directory on each endpoint** and a separate, dedicated, user-authorized transport directory. For a preconfigured Google Drive remote, supply `--remote name:private/path --rclone /absolute/path/to/rclone` instead of a local transport path. Keep the JSON credentials (`account`, `password`, `key`) on each endpoint and pass them via private stdin. Never put pairing secrets in the relay. Select the same approved scope on both sides.
 
 With permission to send the selected scope, run `sync run` on the publisher. Check that `waiting` is false and `generation` is positive before running `push`. At the receiver, `pull` and compare the generation and SHA-256, then join the local mirror once and run the app’s sync. Verify ledger entries inside the app. Repeat the original command after an outage. Local differences trigger a pause. To send the encrypted review only, run `review-push` on the computer and `review-pull` on the publisher.
+
+Upgrade both ends to 1.0.8 before transferring receipts. After the receiver completes sync without pending local differences, run `receipt-push` there and `receipt-pull` on the publisher with the same relay options. Run `node luna.cjs sync receipts --user "$cloudId"` on the publisher. Check the current generation and the expected device ID in `acknowledged`. Each encrypted receipt contains the device ID, generation and snapshot digest. Receipt commands transfer no ledger entries and grant no replacement approval. If `receiptPending` appears, check that the receiver can write to its mirror folder and retry sync.
 
 Use `sync status` for a read-only check of cached state. To refresh incoming reviews, obtain permission to publish first. Running `sync run` on the publisher may also write a new snapshot to the mirror folder. If the generation changes, discard the old review ID and have the receiver review the new generation after authorized delivery. Obtain explicit approval for the specific device and generation before replacing local entries. No schedule is created. Names disclose opaque space identifiers, object revisions and ciphertext hashes. Retained versions use storage. The included tests exercise synthetic profiles and a mock Drive transport only.

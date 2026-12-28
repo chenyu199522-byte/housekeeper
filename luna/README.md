@@ -1,4 +1,4 @@
-# Housekeeper Luna · 1.0.7 正式版
+# Housekeeper Luna · 1.0.8 正式版
 
 [通过 AI 或 CLI 更新 Luna / Update Luna with AI or CLI](UPDATE.md)
 
@@ -16,7 +16,7 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 
 如果你使用 Dot、Moose 或其他助手，先确认它能在你授权的 Linux 环境中下载文件、执行命令并保存私有数据。把下面这段话复制给它即可。
 
-> 请从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.7 下载 Luna ZIP 和 SHA256SUMS.txt，核对校验值后在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
+> 请从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.8 下载 Luna ZIP 和 SHA256SUMS.txt，核对校验值后在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
 
 助手的权限和存储条件决定可以自动完成哪些步骤。无法确认数据会保留时，只做模拟体验。
 
@@ -143,7 +143,7 @@ node mirror-acceptance.cjs
 
 ## English quick start
 
-Download [Luna 1.0.7 and SHA256SUMS.txt](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.7). For [desktop migration](DESKTOP-IMPORT.md#english), skip `init`. Check the ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
+Download [Luna 1.0.8 and SHA256SUMS.txt](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.8). For [desktop migration](DESKTOP-IMPORT.md#english), skip `init`. Check the ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
 
 If you only record on Dot, use [Receive from Dot](MIRROR.md). Your computer follows the latest selected cloud data. Local-only edits pause replacement until you approve that specific change. Two-way sync is a separate option.
 

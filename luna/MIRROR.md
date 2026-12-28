@@ -10,7 +10,9 @@
 
 发送的是所选范围的最新版本，含之前已存的记录。关闭开关不会撤回已经发出的版本。电脑不会把本地账目传回 Dot。
 
-**只有电脑另外改过才停下来问。** 电脑保留当前记录，在所选范围内有本地差异时发一条加密的核对请求，不带本地账目内容。Dot 下次检查共享目录时能看到。想先留着就不批准。明确选择用云端覆盖后，电脑在下一次接收时保存操作前备份并更新。如果此间任一边又发生变化，旧同意无效。若需把某笔本地记录也留到云端，先告诉 Dot 具体内容，核对是否已经记过，再确认当前版本。
+**本地有改动时先保留。** 电脑保留当前记录，在所选范围内有本地差异时发一条加密的核对请求，不带本地账目内容。Dot 下次检查共享目录时能看到。想先留着就不批准。明确选择用云端覆盖后，电脑在下一次接收时保存操作前备份并更新。如果此间任一边又发生变化，旧同意无效。若需把某笔本地记录也留到云端，先告诉 Dot 具体内容，核对是否已经记过，再确认当前版本。
+
+**银行设置另行保护。** 选择 `finance` 时，日记和习惯留在各自设备。电脑沿用本机银行导入和自动发现开关，还没有银行设置的设备首次接收时两个开关都关闭。若已配置的绑定（含明确清空的列表）、商家或奖励规则、上一版规则不一致，或绑定账户将被删除、停用或改变类型，接收会暂停。即使已同意覆盖账目，也需先分别核对两端的银行设置，再重试接收。不要靠删除本机设置、重复录入或同时启动两端导入来解决差异。
 
 ## 只在第一次设置
 
@@ -44,6 +46,8 @@ node luna.cjs sync accept --user "$profile" --review-id "$reviewId" --confirm
 ```
 
 ## English
+
+The `finance` scope keeps journals and habits on their own devices. Bank import and automatic discovery switches stay local. Both start off on a receiver with no bank settings. A mismatch in existing account bindings (including an explicitly empty list), merchant or reward rules, or previous rules blocks receipt even after ledger replacement is approved. Removing, disabling or changing the type of a bound account also pauses receipt. Compare the bank settings on both devices before retrying. Keep just one bank importer active.
 
 New pairings default to manual on both ends. For “send only when I ask”, leave automatic publishing off on Dot and switch **Receive automatically** on at the computer. A one-time `sync run` sends the latest selected scope without changing that preference. Only use `sync status` for a status check. Explicit `--automatic` at pairing requests an initial exchange as well as automatic updates.
 

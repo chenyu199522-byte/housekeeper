@@ -130,6 +130,27 @@ function bindingKeys(bank?:Row|null) {
     [b.sourceAccountId,b.canonicalSourceAccountId,b.accountId,b.startDate]
   )).sort());
 }
+function protectReceiverBank(user:Row,pending:Map<string,any>){
+  const local=user.bankImport;
+  if(!local)return; // A new receiver may bootstrap with both bank switches off.
+  const conflict='本机银行绑定或规则不一致，已暂停接收。请核对两端设置。 / Review bank bindings and rules before receiving.';
+  if(pending.has('p/bankImport')){
+    const source=pending.get('p/bankImport');
+    const rules=(bank:Row)=>canonical([bank.rules??[],bank.classification??null,bank.classificationPrevious??null]);
+    // An explicitly empty binding list is still a local routing decision.
+    const keys=bindingKeys(local);
+    check(source&&keys!==undefined&&keys===bindingKeys(source)&&rules(local)===rules(source),conflict);
+  }
+  // A bound account can change independently of the bankImport aggregate.
+  for(const {accountId} of local.bindings??[]){
+    const key='u/financeAccounts/'+encodeURIComponent(accountId);
+    if(!pending.has(key))continue;
+    const before=user.financeAccounts?.find((a:Row)=>a.id===accountId);
+    const after=pending.get(key);
+    check(before&&after&&!!before.deleted===!!after.deleted&&(before.active!==false)===(after.active!==false)&&
+      (before.accountType??'debit')===(after.accountType??'debit'),conflict);
+  }
+}
 function remap(value:any,from:string,to:string,ids?:Map<string,string>):any {
   if (Array.isArray(value)) return value.map(v=>remap(v,from,to,ids));
   if (value===null || typeof value!=='object') return value;
@@ -154,7 +175,7 @@ function recordKey(name:string,r:Row,ids?:Map<string,string>) {
   check(typeof id==='string'&&id.trim().length>0);
   return encodeURIComponent(id);
 }
-type Permission = {scope:'finance'|'journal'|'all'; scopeKeys:{
+type Permission = {mirror?:boolean; role?:string; scope:'finance'|'journal'|'all'; scopeKeys:{
   collections:string[]; profileRows:string[]; fields:string[]; receiptModules:string[];
 }};
 function portable(name:string,row:Row,permission:Permission) {
@@ -295,6 +316,9 @@ function load(userId:string,permission:Permission) {
     const pending=new Map(changes);
     check(pending.size===changes.length);
     const source=pending.has('p/bankImport')?pending.get('p/bankImport'):user.bankImport;
+    // A mirror approval concerns ledger replacement. It cannot authorize
+    // replacing the receiver's bank routing or merchant/reward rules.
+    if(permission.mirror&&permission.role==='receiver')protectReceiverBank(user,pending);
     if(pending.has('p/bankImport')&&user.bankImport?.enabled){
       const local=bindingKeys(user.bankImport);
       check(local!==undefined && local===bindingKeys(source),

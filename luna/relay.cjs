@@ -12,10 +12,10 @@ const CAP=128*1024*1024+4100;
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const token=()=>randomBytes(16).toString('hex');
 const temporary=/^\.hk-stage-[a-f0-9]{32}$/;
-const object=/^hk1-([a-f0-9]{32})-(s|[ra][a-f0-9]{64})-([1-9]\d{0,15})-([a-f0-9]{64})\.hko$/;
-const commands=['push','pull','review-push','review-pull'];
+const object=/^hk1-([a-f0-9]{32})-(s|[rad][a-f0-9]{64})-([1-9]\d{0,15})-([a-f0-9]{64})\.hko$/;
+const commands=['push','pull','review-push','review-pull','receipt-push','receipt-pull'];
 const problems={
-  usage:'Usage: node relay.cjs push|pull|review-push|review-pull --folder <absolute> --remote <absolute|name:folder> --scope finance|journal|all [--rclone <absolute>] < pairing.json',
+  usage:'Usage: node relay.cjs '+commands.join('|')+' --folder <absolute> --remote <absolute|name:folder> --scope finance|journal|all [--rclone <absolute>] < pairing.json',
   denied:'配对或加密内容校验失败 / Check credentials, scope and the encrypted object.',
   path:'请选相互独立、专用且已存在的目录 / Select separate, dedicated existing directories without links.',
   busy:'本端中转被锁定 / Another transfer or an abandoned .hk-relay.lock. See RELAY.md.',
@@ -231,13 +231,14 @@ async function transferSnapshot(store,ref,dir,v,action){
   return {generation,sent,received,sha256:action==='push'?sha(local.bytes):ref.digest};
 }
 
-// Requests and approvals have their own immutable revision per device. A
+// Requests, approvals and receipts have separate revisions per device. A
 // request contains only a random challenge, count and version. The existing
 // store's signed, one-use approval is still required for local replacement.
 async function markers(action,store,index,dir,v,generation){
-  const out=action.endsWith('push'),type=action.startsWith('review-')?'r':'a';
+  const out=action.endsWith('push');
+  const type=action.startsWith('review-')?'r':action.startsWith('receipt-')?'d':'a';
   let transferred=0;
-  const kinds=out?(await fs.readdir(dir)).filter(x=>/^[a-f0-9]{64}\.hk[ra]$/.test(x)&&x.endsWith(type)).map(x=>type+x.slice(0,-4))
+  const kinds=out?(await fs.readdir(dir)).filter(x=>/^[a-f0-9]{64}\.hk[rad]$/.test(x)&&x.endsWith(type)).map(x=>type+x.slice(0,-4))
     :[...index.keys()].filter(x=>x.startsWith(type));
   for(const kind of kinds){
     const name=kind.slice(1)+'.hk'+type,ref=index.get(kind),file=path.join(dir,name);

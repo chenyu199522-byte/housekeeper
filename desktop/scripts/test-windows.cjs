@@ -206,12 +206,15 @@ async function smoke({launch,close,dir,data,env,cli,work,version}) {
   const response=JSON.parse(result.stdout);
   assert(response.userId && response.queryModules.walletCards && response.queryModules.transactions);
   console.log('PASS Windows navigation, bilingual license and assistant API',routes.length,'routes');
-  const verifyRestart=await require('./test-mirror-restart.cjs')(page,work,data,response.userId);
+  const verifyRestart=await require('./test-mirror-restart.cjs')(page,work,data,response.userId,{cli,env});
   await close();
   const restarted=await launch();
   await restarted.page.locator(selected('zh')).waitFor({state:'attached'});
-  await verifyRestart(restarted.page);
+  const verifyPause=await verifyRestart(restarted.page);
   console.log('PASS Windows language preference after relaunch');
+  await close();
+  const relaunched=await launch();
+  await verifyPause(relaunched.page);
 }
 
 async function main() {
