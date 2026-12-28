@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {makePatch}=require('../desktop/electron/updates/delta.cjs');
 const {newer,verifyEnvelope}=require('../desktop/electron/updates/client.cjs');
 const describe=(name,b)=>({name,size:b.length,sha256:crypto.createHash('sha256').update(b).digest('hex')});
-function feed(input,out,previous,version,key,notes){
+function buildPayload(input,out,previous,version,notes){
   if(!notes.zh?.trim()||!notes.en?.trim())throw Error('Missing bilingual release notes');
   fs.mkdirSync(out,{recursive:true});
   const assets={};
@@ -26,7 +26,10 @@ function feed(input,out,previous,version,key,notes){
     }
   }
   if(!Object.keys(assets).length)throw Error('Missing archives');
-  const payload=Buffer.from(JSON.stringify({format:1,app:'app.yu.housekeeper',version,schema:{min:1,max:1},notes,assets}));
+  return Buffer.from(JSON.stringify({format:1,app:'app.yu.housekeeper',version,schema:{min:1,max:1},notes,assets}));
+}
+function feed(input,out,previous,version,key,notes){
+  const payload=buildPayload(input,out,previous,version,notes);
   const envelope={payload:payload.toString('base64'),signature:crypto.sign(null,payload,key).toString('base64')};
   return envelope;
 }
@@ -37,4 +40,4 @@ if(require.main===module){
   for(const t of ['win32-x64','darwin-x64','darwin-arm64','linux-x64'])verifyEnvelope(envelope,t);
   fs.writeFileSync(path.join(out,'housekeeper-updates.json'),JSON.stringify(envelope));
 }
-module.exports={feed};
+module.exports={feed,buildPayload};

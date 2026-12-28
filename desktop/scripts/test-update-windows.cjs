@@ -19,7 +19,7 @@ const {createSyncStore}=require('../electron/sync-files.cjs');
 const desktop=path.resolve(__dirname,'..');
 const {publicKey,privateKey}=crypto.generateKeyPairSync('ed25519');
 const pub=publicKey.export({format:'pem',type:'spki'});
-const tar=path.join(process.env.SystemRoot,'System32','tar.exe');
+const {zipWindows}=require('./zip-update.cjs');
 const release='https://github.com/chenyu199522-byte/housekeeper/releases';
 const smoke=async({launch,close,work,dir,data,env,exe})=>{
   const temp=name=>path.join(work,name),assets=temp('assets'),source=temp('src'),packageDir=temp('bundle');
@@ -50,7 +50,7 @@ const smoke=async({launch,close,work,dir,data,env,exe})=>{
     await sleep(500);
     if(version===bootstrap)return;
     const zip=path.join(assets,'Housekeeper-'+version+'-win32-x64.zip');
-    execFileSync(tar,['-a','-cf',zip,'-C',packageDir,'.'],{windowsHide:true});
+    zipWindows(packageDir,zip);
     envelope=feed(assets,assets,assets,version,privateKey,{zh:'隔离升级 '+version,en:'Upgrade '+version});
     console.log('fixture',version,fs.statSync(zip).size,JSON.parse(Buffer.from(envelope.payload,'base64')).assets['win32-x64'].patch?.size);
   }

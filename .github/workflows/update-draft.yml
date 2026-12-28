@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: housekeeper-release-${{ github.ref }}
+  group: housekeeper-release-${{ github.ref == 'refs/heads/main' && github.ref || github.sha }}
   cancel-in-progress: false
 
 env:
@@ -27,7 +27,31 @@ defaults:
     shell: bash
 
 jobs:
+  native-targets:
+    if: github.ref == 'refs/heads/feature/isolated-updates-106' && github.repository == 'chenyu199522-byte/housekeeper'
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          node <<'NODE'
+          const targets={
+            'win32-x64':{os:'windows-2022',platform:'win32',arch:'x64'},
+            'darwin-arm64':{os:'macos-15',platform:'darwin',arch:'arm64'},
+            'darwin-x64':{os:'macos-15-intel',platform:'darwin',arch:'x64'},
+            'linux-x64':{os:'ubuntu-24.04',platform:'linux',arch:'x64'}
+          };
+          const requested=process.env.MESSAGE.match(/^Native-Targets: ([a-z0-9,\-]+)$/m);
+          const names=requested?requested[1].split(','):Object.keys(targets);
+          if(names.some(n=>!Object.hasOwn(targets,n))||new Set(names).size!==names.length)throw Error('Unknown or duplicate native target');
+          require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'matrix='+JSON.stringify({include:names.map(n=>targets[n])})+'\n');
+          NODE
+
   native-community:
+    needs: native-targets
     if: github.ref == 'refs/heads/feature/isolated-updates-106' && github.repository == 'chenyu199522-byte/housekeeper'
     permissions:
       contents: read
@@ -35,12 +59,7 @@ jobs:
     timeout-minutes: 65
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {os: windows-2022, platform: win32, arch: x64}
-          - {os: macos-26, platform: darwin, arch: arm64}
-          - {os: macos-15-intel, platform: darwin, arch: x64}
-          - {os: ubuntu-24.04, platform: linux, arch: x64}
+      matrix: ${{ fromJSON(needs.native-targets.outputs.matrix) }}
     env:
       HK_UPDATE_MODE: community
       HK_UPDATE_PUBLIC_KEY: ''
@@ -97,7 +116,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item -LiteralPath "desktop/release-windows/Housekeeper-$env:VERSION-Windows-x64.exe" -Destination assets
-          tar.exe -a -cf "assets/Housekeeper-$env:VERSION-win32-x64.zip" -C desktop/release-windows/win-unpacked .
+          node desktop/scripts/zip-update.cjs desktop/release-windows/win-unpacked "assets/Housekeeper-$env:VERSION-win32-x64.zip"
           if ($LASTEXITCODE) { throw 'ZIP failed' }
       - name: Exercise native Mac update and rollback on the current architecture
         if: runner.os == 'macOS'
@@ -187,7 +206,7 @@ jobs:
       matrix:
         include:
           - {os: windows-2022, platform: win32, arch: x64}
-          - {os: macos-26, platform: darwin, arch: arm64}
+          - {os: macos-15, platform: darwin, arch: arm64}
           - {os: macos-15-intel, platform: darwin, arch: x64}
           - {os: ubuntu-24.04, platform: linux, arch: x64}
     env:
@@ -259,7 +278,7 @@ jobs:
           node desktop/scripts/test-update-windows.cjs release-windows $fixture
           if ($LASTEXITCODE) { throw 'Upgrade acceptance failed' }
           Copy-Item -LiteralPath "desktop/release-windows/Housekeeper-$env:VERSION-Windows-x64.exe" -Destination assets
-          tar.exe -a -cf "assets/Housekeeper-$env:VERSION-win32-x64.zip" -C desktop/release-windows/win-unpacked .
+          node desktop/scripts/zip-update.cjs desktop/release-windows/win-unpacked "assets/Housekeeper-$env:VERSION-win32-x64.zip"
           if ($LASTEXITCODE) { throw 'ZIP failed' }
       - name: Build an ad hoc signed Mac app for the community channel
         if: runner.os == 'macOS' && env.HK_UPDATE_MODE == 'community'
@@ -319,6 +338,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       PREVIOUS: ${{ needs.version.outputs.previous }}
+      HK_HAS_SIGNING_KEY: ${{ secrets.HK_UPDATE_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -352,7 +372,27 @@ jobs:
           test -s "assets/Card-Offers-2.$VERSION.zip"
           git archive --format=zip --prefix="Housekeeper-$VERSION/" -o "assets/Housekeeper-$VERSION-source.zip" "$GITHUB_SHA"
           git archive --format=zip --prefix="Card-Offers-2.$VERSION/" -o "assets/Card-Offers-2.$VERSION-source.zip" "$GITHUB_SHA:extension"
+      - name: Prepare a community handoff for offline signing
+        if: env.HK_HAS_SIGNING_KEY == 'false'
+        env:
+          HK_UPDATE_NOTES_ZH: ${{ vars.HK_UPDATE_NOTES_ZH }}
+          HK_UPDATE_NOTES_EN: ${{ vars.HK_UPDATE_NOTES_EN }}
+        run: |
+          test "$HK_UPDATE_MODE" = community
+          node --test release/offline.test.cjs
+          node release/offline.cjs prepare assets previous
+          (cd assets && sha256sum -c SHA256SUMS.pending.txt)
+          echo "Offline signature required. No release or draft was created." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload unsigned handoff only
+        if: env.HK_HAS_SIGNING_KEY == 'false' && env.HK_UPDATE_MODE == 'community'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: offline-signing-v${{ env.VERSION }}-${{ github.sha }}
+          path: assets/*
+          compression-level: 0
+          if-no-files-found: error
       - name: Sign the update manifest with the release key
+        if: env.HK_HAS_SIGNING_KEY == 'true'
         env:
           HK_UPDATE_PRIVATE_KEY: ${{ secrets.HK_UPDATE_PRIVATE_KEY }}
           HK_UPDATE_NOTES_ZH: ${{ vars.HK_UPDATE_NOTES_ZH }}
@@ -367,6 +407,7 @@ jobs:
           mv SHA256SUMS.txt assets/
           node release/checksums.cjs assets
       - name: Check final bytes and open an unpublished draft
+        if: env.HK_HAS_SIGNING_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
