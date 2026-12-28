@@ -40,7 +40,7 @@ jobs:
           node <<'NODE'
           const targets={
             'win32-x64':{os:'windows-2022',platform:'win32',arch:'x64'},
-            'darwin-arm64':{os:'macos-15',platform:'darwin',arch:'arm64'},
+            'darwin-arm64':{os:'macos-26',platform:'darwin',arch:'arm64'},
             'darwin-x64':{os:'macos-15-intel',platform:'darwin',arch:'x64'},
             'linux-x64':{os:'ubuntu-24.04',platform:'linux',arch:'x64'}
           };
@@ -209,7 +209,7 @@ jobs:
       matrix:
         include:
           - {os: windows-2022, platform: win32, arch: x64}
-          - {os: macos-15, platform: darwin, arch: arm64}
+          - {os: macos-26, platform: darwin, arch: arm64}
           - {os: macos-15-intel, platform: darwin, arch: x64}
           - {os: ubuntu-24.04, platform: linux, arch: x64}
     env:
