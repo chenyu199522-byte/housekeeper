@@ -44,6 +44,15 @@ description: 使用 Housekeeper Luna 无界面版按用户授权管理卡片、�
 3. 外卖用 `expense --description 外卖 --category food --account 金卡账户ID --amount 18.20`。只计实扣。单说用过权益不产生支出，未说用掉多少就不按上限填满。
 4. 按日期查 `walletCards`，核对金卡、`uber-cash` 和当月已用额。另用 `flowNodes/setBenefit`，id 取卡夹 ID，data 带 date、product、benefitId、period、expectedRevision（卡片 revision），本人明确口述时加 ownerConfirmed=true 和据实填写的 reason。口述的 amountCents 是本周期累计已用额，本例 1000。已有记录先核对增量或更正，不覆盖来源凭据。读回同月金额。月度权益不走 `offers use`，不另记返现。
 
+## Uber 小费
+
+`workIncome/create` 的 `totalIncome` 填平台合计，含平台小费，不含现金。按原话确认金额是否已含小费、通过平台还是现金收取，只问缺失的一项。以下两例均假定未结算。
+
+- “车费 90，另有 15 平台小费”传 `{"totalIncome":105,"tipIncome":15}`。平台待结算 105。
+- “车费 90，另收 15 现金小费”传 `{"totalIncome":90,"cashTipIncome":15}`。平台待结算 90，现金已收 15。
+
+两例查 `workIncome` 均应读到 `totalIncome` 105、`baseIncome` 90、`tipIncome` 15。核对 `cashTipIncome` 和 `remainingSettlementUsd`。读回的合计已经含现金，不能照抄为写入参数。重试用原编号和原参数，不再另记一笔收入。
+
 ## 按请求完成并读回
 
 | 请求 | 默认处理 | 何时追问或停止 | 回执与边界 |

@@ -165,7 +165,7 @@ it('keeps a failed draft, retries, and resets a narrow layer without removing pa
     journal:{...emptyAppearance(),density:'compact',studio:{base,narrow:{page:{gap:9}}}},
   }};
   seed(initial);
-  const {container}=render(<PageAppearanceEditor user={load()} page="journal"><div>日记</div></PageAppearanceEditor>);
+  const {container}=render(<PageAppearanceEditor user={load()} page="journal"><div>日记<span className="studio-edit-slot"/></div></PageAppearanceEditor>);
   const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}));
   click('编辑布局');
   click('恢复窄窗设置');
@@ -174,9 +174,16 @@ it('keeps a failed draft, retries, and resets a narrow layer without removing pa
   save.mockRejectedValueOnce(new Error('本地写入失败'));
   click('保存布局');
   await screen.findByText('本地写入失败');
+  expect(screen.queryByText('已保存')).toBeNull();
   expect(load()).toEqual(initial);
   expect(container.querySelector<HTMLElement>('.ve-surface')?.dataset.pageDensity).toBe('custom');
   click('保存布局');
   await waitFor(()=>expect(screen.queryByLabelText('本页疏密')).toBeNull());
   expect(load().pageAppearance?.journal).toEqual({...emptyAppearance(),density:'custom',studio:{base}});
+  // Inline entry pages must not grow a second toolbar just to show success.
+  expect(container.querySelector('.ve-toolbar[data-inline-edit] .ve-message:empty')).toBeTruthy();
+  expect(container.querySelector('.studio-edit-slot .studio-entry')?.textContent).toContain('已保存');
+  expect(screen.getByRole('status').textContent).toBe('已保存此页面的布局');
+  click('编辑布局');
+  expect(screen.queryByText('已保存此页面的布局')).toBeNull();
 });

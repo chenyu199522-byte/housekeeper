@@ -17,7 +17,7 @@ reset next time. The regular app stores data on this computer. Moving the app
 does not transfer your records. Keep a separate backup.
 
 Folder backups
-Go to Settings > Auto Backup > Folder backups. Choose a local folder, a synced
+Go to Settings > Auto Backup & Sync > Folder backups. Choose a local folder, a synced
 Google Drive or OneDrive folder, or a folder on a removable drive. Select all
 profiles or the current user, set a 1–168 hour interval and keep 1–100 copies.
 Select Save Changes. Pause the schedule, back up now or restore from history.
@@ -27,7 +27,7 @@ the newest pending file manually. Housekeeper writes to the folder you choose.
 Set up sync in your cloud client and check there that files have uploaded.
 
 Receive from Dot
-If you keep your records in Luna, open Settings > Auto Backup > Device sync.
+If you keep your records in Luna, open Settings > Auto Backup & Sync > Device sync.
 Select Receive from Dot and pair using the same sync account, scope, key and private
 shared folder. New pairings start in manual mode. Local edits pause replacement for review.
 
@@ -54,12 +54,12 @@ import your own artwork under Settings. Keep the included notices and licenses.
 侧栏「赞助开发」提供 YU 的 Ko-fi 链接与二维码。新用户在前台累计使用两小时后只自动提醒一次。赞助完全自愿。
 
 从 Dot 接收
-平时交给 Dot 记账时，在「设置 → 自动备份 → 跨设备同步」选择「从 Dot 接收」。
+平时交给 Dot 记账时，在「设置 → 自动备份与同步 → 跨设备同步」选择「从 Dot 接收」。
 使用同一同步账户、范围、配对密钥和私有共享文件夹。本机有独立修改时会暂停，等你核对。
 仅在本机使用时无需开启同步。新配对默认手动，开启自动接收后才会定期检查。
 
 文件夹备份
-在「设置 → 自动备份 → 文件夹备份」选择本地文件夹、Google Drive 或 OneDrive 的同步文件夹，或可移动盘上的文件夹。
+在「设置 → 自动备份与同步 → 文件夹备份」选择本地文件夹、Google Drive 或 OneDrive 的同步文件夹，或可移动盘上的文件夹。
 可备份全部资料或当前用户的资料，间隔为 1–168 小时，保留 1–100 份。设置后点「保存更改」。可暂停定时备份、立即备份或从历史记录恢复。
 升级保留原有本地定时设置。旧版云端自动交付已停用，不自动补传。若有待交付文件，点「另存最新备份」可手动保存最新一份。
 管家将文件写入所选文件夹。请自行配置云同步，并在网盘客户端确认上传结果。

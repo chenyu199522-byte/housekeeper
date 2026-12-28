@@ -167,16 +167,16 @@ Send either request to Dot, Moose or another assistant with command access. Dot 
 
 > Set up Housekeeper Luna on a Linux x64 computer you have permission to use. Check for Node.js 24, command access and private persistent storage. Get the Luna ZIP and SHA256SUMS.txt from https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.6 and verify the checksum before extracting. Run `node luna.cjs guide`, then `node guide-acceptance.cjs` with isolated sample data. Ask whether to start fresh or migrate. For migration, read DESKTOP-IMPORT.md, preview offline with an empty destination, skip `init` and wait for my confirmation. For a new profile, confirm my data directory, time zone and currency before initialization. Read back the result. Leave sync, external uploads and notifications off.
 
-**已经在桌面记过账？** 从「设置 → 自动备份 → 文件夹备份」导出当前用户的完整 JSON。按[迁移指南](luna/DESKTOP-IMPORT.md)预览，确认后迁入全新私有目录。不要先执行 `init`。在记新账前核对原记录、金额和备份。只更新桌面版可以跳过迁移。
+**已经在桌面记过账？** 从「设置 → 自动备份与同步 → 文件夹备份」导出当前用户的完整 JSON。按[迁移指南](luna/DESKTOP-IMPORT.md)预览，确认后迁入全新私有目录。不要先执行 `init`。在记新账前核对原记录、金额和备份。只更新桌面版可以跳过迁移。
 
-**Already keeping records on desktop?** Export a full JSON backup for the current profile from Settings → Auto Backup → Folder backups. [Preview it offline](luna/DESKTOP-IMPORT.md#english) and confirm before importing into an empty private directory. Skip `init`. Check records, amounts and backups before adding entries. Desktop-only upgrades need no migration.
+**Already keeping records on desktop?** Export a full JSON backup for the current profile from Settings → Auto Backup & Sync → Folder backups. [Preview it offline](luna/DESKTOP-IMPORT.md#english) and confirm before importing into an empty private directory. Skip `init`. Check records, amounts and backups before adding entries. Desktop-only upgrades need no migration.
 
 ## 同步与备份 · Sync and backups
 
 | 你想怎么用 | How it works |
 | --- | --- |
 | **只存在本机**　默认关闭同步，无需配对。 | **Local only**　Sync is off by default. No pairing is required. |
-| **说了才同步**　在「设置 → 自动备份 → 跨设备同步 → 从 Dot 接收」配对，只启用电脑端接收。每次要求助手发送，才会发一份所选范围的最新记录。 | **Send on request**　Pair under Settings → Auto Backup → Device sync → Receive from Dot. Enable automatic reception only. Ask the assistant to send the latest selected records when needed. |
+| **说了才同步**　在「设置 → 自动备份与同步 → 跨设备同步 → 从 Dot 接收」配对，只启用电脑端接收。每次要求助手发送，才会发一份所选范围的最新记录。 | **Send on request**　Pair under Settings → Auto Backup & Sync → Device sync → Receive from Dot. Enable automatic reception only. Ask the assistant to send the latest selected records when needed. |
 | **每次记录后发送**　另开 Luna 自动发送。电脑打开并解锁时检查更新。有本地修改先保留，等你核对。 | **Send after each entry**　Enable automatic sending on Luna too. An open, unlocked desktop checks for updates. Local changes pause replacement for review. |
 | **多端编辑**　可选[每 24 小时双向同步](luna/SYNC.md)。 | **Edit on multiple devices**　Opt in to [two-way sync every 24 hours](luna/SYNC.md). |
 

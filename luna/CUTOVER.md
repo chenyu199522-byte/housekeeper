@@ -8,7 +8,7 @@
 
 ## 第一步，保留两份独立备份
 
-暂停两端录入，在各自私有目录留一份可恢复的备份，分别核对原始交易和日报。电脑用「设置 → 自动备份 → 文件夹备份」导出当前资料的完整 JSON。按 [DESKTOP-IMPORT.md](DESKTOP-IMPORT.md) 在电脑上的**全新 Luna 临时目录**完成 preview、apply 和 verify，保留原件。不要把 Windows 的正式账本或这份完整导出放到共享目录。
+暂停两端录入，在各自私有目录留一份可恢复的备份，分别核对原始交易和日报。电脑用「设置 → 自动备份与同步 → 文件夹备份」导出当前资料的完整 JSON。按 [DESKTOP-IMPORT.md](DESKTOP-IMPORT.md) 在电脑上的**全新 Luna 临时目录**完成 preview、apply 和 verify，保留原件。不要把 Windows 的正式账本或这份完整导出放到共享目录。
 
 ## 第二步，从电脑发出一次财务快照
 

@@ -19,7 +19,9 @@ function options(args) {
   return {source,type,request};
 }
 const kind=value=>/^(?:信用卡|credit(?:[ -]?card)?)$/i.test(value)?'credit':'debit';
-function identify(bridge,request,type) {
+// CLI input only. Never infer a product from an existing wallet nickname.
+const mixedGold=name=>/^(?:amex\s*金卡|(?:美国)?运通\s*gold(?:\s*卡)?)$/i.test(name);
+function identify(bridge,request,type,priorName) {
   const raw=request.replace(/[®℠™]/g,'').normalize('NFKC').trim();
   check(!/[\r\n?;，,、。]|不要|别加|不加|取消|删除|转账|还款|付款|额度|账单|余额|计划|然后|同时|或者|两张|多张|以及|和|与|或|开卡日|\b(?:and|or|not|never|don['’]t|remove|delete|cancel|balance|limit|payment|transfer|instead|two|opened)\b/i.test(raw.replace(/[.!。！]$/,'')),hint);
   check((raw.match(/\p{Nd}/gu)||[]).length<4 && !/卡号|尾号|密码|验证码|安全码|有效期|账号|\b(?:pin|cvv|cvc|password|ending|expiration|expires)\b/i.test(raw),
@@ -52,6 +54,8 @@ function identify(bridge,request,type) {
   const allow=(product)=>{if(product)matches.add(product)};
   if(!brandOnly) {
     allow(alias.get(key));
+    // A legacy --type request may have created this exact name without a product.
+    if(bare!==priorName&&mixedGold(bare))allow('amex');
     for(const text of new Set([name,bare])){
       // Some internal keys ("amex", "sapphire") are ambiguous in conversation.
       if(!bridge.walletProducts.some(p=>p.key===text&&norm(p.name)!==norm(text)))allow(bridge.walletProductKey(text));
@@ -89,12 +93,19 @@ function summary(bridge,product,day,account,wallet) {
 
 async function addCard(rt,args,apply) {
   const {source,type,request}=options(args);
-  const intent=identify(rt.bridge,request,type);
   const batchId='luna-'+createHash('sha256').update(source).digest('hex');
   const id='assistant:'+batchId+':1';
   const {localDate}=await rt.send('status');
   // On retries reconstruct the original ledger start even if today has changed.
   const prior=await rt.query('accounts',{id});
+  const intent=identify(rt.bridge,request,type,prior[0]?.name);
+  if(!prior.length&&intent.product?.key==='amex'){
+    for(const module of ['flowNodes','archivedFlowNodes']){
+      const cards=await rt.query(module);
+      check(!cards.some(c=>c.cardType==='信用卡'&&mixedGold(c.name)),
+        '已有相似名称的卡片，请核对原卡和归档 / Check the existing or archived Gold card.');
+    }
+  }
   const data={name:intent.name,accountType:intent.type,openingDate:prior[0]?.openingDate||localDate,
     openingBalanceKnown:false,openingBalanceCents:0,...(intent.product&&{walletProduct:intent.product.key})};
   const operations=[{module:'accounts',action:'create',data}];

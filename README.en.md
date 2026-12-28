@@ -12,7 +12,7 @@ Once you’ve set up your jobs and habits, your assistant can log both shifts, r
 
 **If both your computer and Luna have entries**, start with a [read-only comparison](luna/CUTOVER.md#english). Confirm what to retain before switching to one-way delivery. If you lack a shared folder, [transfer encrypted snapshots](luna/RELAY.md#english) on demand through an authorized private channel. Pairing alone does not deliver files.
 
-**Already using the desktop app?** Export a full JSON backup for your current profile from Settings → Auto Backup → Folder backups. Follow the [migration guide](luna/DESKTOP-IMPORT.md#english) to preview it offline, import into an empty directory and verify counts and totals before adding records. Skip this if you only want to update the desktop app.
+**Already using the desktop app?** Export a full JSON backup for your current profile from Settings → Auto Backup & Sync → Folder backups. Follow the [migration guide](luna/DESKTOP-IMPORT.md#english) to preview it offline, import into an empty directory and verify counts and totals before adding records. Skip this if you only want to update the desktop app.
 
 | Platform | Download | Getting started |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ An assistant with the right permissions can handle setup and record entries. Sch
 ## Choose when to sync
 
 - **Keep it local.** Sync is off by default. No pairing is required.
-- **Send only when asked.** In Settings → Auto Backup → Device sync → Receive from Dot, pair your computer and enable automatic reception only. Ask the assistant to send the latest records in your selected scope once. Later entries stay on Luna until your next request.
+- **Send only when asked.** In Settings → Auto Backup & Sync → Device sync → Receive from Dot, pair your computer and enable automatic reception only. Ask the assistant to send the latest records in your selected scope once. Later entries stay on Luna until your next request.
 - **Update after each entry.** Also enable automatic sending on Luna. The desktop app checks for changes while open and unlocked. Local edits pause replacement for review. If you edit on multiple devices, consider [optional two-way sync every 24 hours](luna/SYNC.md).
 
 [One-way delivery](luna/MIRROR.md) requires the same sync account, pairing key, scope and a private transfer channel. Choose finance, journal or all supported data. Your file sync tool handles delivery between computers. Signing in to the same AI account does not connect them. Keep the working database outside the shared directory.
@@ -54,7 +54,7 @@ An assistant with the right permissions can handle setup and record entries. Sch
 
 Back up before upgrading. Windows and Mac can [restore each other’s desktop backups](docs/desktop.md). A full restore replaces the destination records. Verify a copy in a clean environment first. Version 1.0.5 introduced [offline desktop migration](luna/DESKTOP-IMPORT.md) for one selected profile in a fresh directory. See [Luna backup and recovery](luna/BACKUP.md).
 
-Under Settings → Auto Backup → Folder backups, choose a local folder, a synced folder or removable storage. Back up one profile or all profiles every 1–168 hours and keep 1–100 copies. Check upload completion in your cloud client.
+Under Settings → Auto Backup & Sync → Folder backups, choose a local folder, a synced folder or removable storage. Back up one profile or all profiles every 1–168 hours and keep 1–100 copies. Check upload completion in your cloud client.
 
 The desktop views below use sample records with some localized names and labels. Select an image to view it at full size.
 

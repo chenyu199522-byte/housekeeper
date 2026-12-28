@@ -22,7 +22,7 @@ Get-Content -LiteralPath $PairingFile -Raw -Encoding UTF8 |
   node relay.cjs pull --folder $LocalFolder --remote $PrivateHandoff --scope finance
 ```
 
-6. Windows / Mac 桌面在**设置 → 自动备份 → 跨设备同步 → 从 Dot 接收**选择 `$LocalFolder`（本机镜像目录），使用相同范围及凭据。首次加入后点立即更新；后续只需拉取、更新、读回。若是另一台 Luna，在完全隔离的资料先执行一次加入，然后使用 `sync run`。
+6. Windows / Mac 桌面在**设置 → 自动备份与同步 → 跨设备同步 → 从 Dot 接收**选择 `$LocalFolder`（本机镜像目录），使用相同范围及凭据。首次加入后点立即更新；后续只需拉取、更新、读回。若是另一台 Luna，在完全隔离的资料先执行一次加入，然后使用 `sync run`。
 
 ```bash
 node relay.cjs pull --folder "$pcFolder" --remote "$privateHandoff" --scope finance < pairing.json

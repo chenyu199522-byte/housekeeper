@@ -1361,13 +1361,13 @@ const Layout: React.FC<LayoutProps> = ({
                                         <div>
                                             <h2 className="text-2xl font-bold text-white mb-1">{t('autoBackupTitle', lang)}</h2>
                                             <p className="text-slate-300 text-sm">{lang==='en'
-                                                ? 'Manage local storage, scheduled backups and recovery.'
-                                                : '管理本机存储、定时备份与资料恢复。'}</p>
+                                                ? 'Receive updates from Dot, manage your backups or restore a copy.'
+                                                : '从 Dot 接收更新，管理本机存储、定时备份与资料恢复。'}</p>
                                         </div>
 
-                                        <StorageUsagePanel />
                                         <DeviceSyncPanel key={'sync-'+user.id} lang={lang} userId={user.id}
                                             locked={!!(protection?.locked || protection?.migrating || protection?.damaged)} />
+                                        <StorageUsagePanel />
                                         <FolderBackupPanel key={user.id} lang={lang} userId={user.id}
                                             saved={user.backupSettings} draft={draftUser.backupSettings}
                                             saving={saveStatus === 'saving'}

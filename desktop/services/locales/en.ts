@@ -899,8 +899,8 @@ export const enTranslations = {
   moduleDescGames: "Mini-games for relaxing breaks.",
 
   // Auto Backup
-  tabBackup: "Auto Backup",
-  autoBackupTitle: "Automatic Backup",
+  tabBackup: "Auto Backup & Sync",
+  autoBackupTitle: "Backup & Sync",
   autoBackupDesc: "Configure automatic backups of your data to a local folder.",
   autoBackupEnable: "Enable Auto Backup",
   autoBackupEnableDesc: "Automatically export data at regular intervals.",

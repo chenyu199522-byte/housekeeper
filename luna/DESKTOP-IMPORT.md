@@ -8,7 +8,7 @@
 
 ## 第一步　准备一份私有备份
 
-在原桌面点「设置 → 自动备份 → 文件夹备份」。选择本机私有目录，按需选「当前用户」或「所有资料」。如有修改先保存，点「立即备份」。用备份历史中的新 JSON。无需打开自动备份。不要使用 `users.json`、`meta.json`、`ai-reading.json`、内部资料目录或正在使用的数据库。保存前提交编辑，迁移期间暂停两边新增记录。
+旧版的「自动备份与同步」叫「自动备份」。在原桌面点「设置 → 自动备份与同步 → 文件夹备份」。选择本机私有目录，按需选「当前用户」或「所有资料」。如有修改先保存，点「立即备份」。用备份历史中的新 JSON。无需打开自动备份。不要使用 `users.json`、`meta.json`、`ai-reading.json`、内部资料目录或正在使用的数据库。保存前提交编辑，迁移期间暂停两边新增记录。
 
 支持带校验的格式 1、schema 2.0、档案 2、最大 256 MiB。文件必须是单独的本机普通文件。可使用桌面备份密码保护。不要在聊天、命令行参数、公开仓库或共享文件夹中放入明文备份、口令或密钥。向另一台机器传资料前先取得本人对目的地与范围的许可，使用可信的私有传输，确认对方可持久保存。含多份资料的备份在传输前应另行导出为「当前用户」。
 
@@ -43,6 +43,6 @@ node luna.cjs secure-backup status --user "$profile"
 
 ## English
 
-Use Node.js 24 and a private, sealed Windows or macOS backup. This command first appears in Luna 1.0.5. Use **Settings → Auto Backup → Folder backups → Back up now**. Prefer **Current profile**. Keep the original. A live database or a folder of internal files is unsuitable. The file limit is 256 MiB. Use a new absolute `LUNA_HOME` without running init. The Bash commands above preview in memory, import one selected profile with explicit consent and verify it against the same file. Use the original user ID and file SHA-256. For protected files pass a JSON object containing only the password field via private stdin.
+Use Node.js 24 and a private, sealed Windows or macOS backup. This command first appears in Luna 1.0.5. On older versions look for **Auto Backup**. Use **Settings → Auto Backup & Sync → Folder backups → Back up now**. Prefer **Current profile**. Keep the original. A live database or a folder of internal files is unsuitable. The file limit is 256 MiB. Use a new absolute `LUNA_HOME` without running init. The Bash commands above preview in memory, import one selected profile with explicit consent and verify it against the same file. Use the original user ID and file SHA-256. For protected files pass a JSON object containing only the password field via private stdin.
 
 Compare counts, cents, per-collection digests and readbacks. Activation preserves ledger IDs and skips device credentials, local backup settings and platform extras. External file links remain links. Protect the plaintext local database. An exact retry writes zero and cannot roll back later changes. Check the encrypted backup separately and test recovery before retiring the old copy. Sync, bank jobs, cloud uploads and alerts remain off. Authorize private transfers separately. Local checks cannot confirm delivery to another device.

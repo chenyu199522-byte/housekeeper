@@ -288,7 +288,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
             'Received the version below. If Dot has newer records, check that the files reached this device.')}
       </div>}
       {review&&<div className="fb-confirm-info sync-warning" role="alert">
-        <strong>{en?`Review ${review.count} local differences`:`请核对本机的 ${review.count} 条不同记录`}</strong>
+        <strong>{en?`Review ${review.count} local difference${review.count===1?'':'s'}`:`请核对本机的 ${review.count} 条不同记录`}</strong>
         <p>{en?`Cloud version ${review.generation} will replace local records in the selected scope after a local backup.`:
           `确认后将先在本机备份，再用云端第 ${review.generation} 版覆盖所选范围内的本机记录。`}</p>
         {state.noticePending&&<p>{t('差异通知尚未写入共享文件夹，可在此核对或稍后更新。',

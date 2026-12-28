@@ -82,10 +82,21 @@ try {
   assert.equal(business.card.verified,'2026-12-20');
   assert.ok(business.card.benefits.length&&business.card.rewards.length);
   assert.equal(add('sample-b','Chase Sapphire Reserve for Business').applied,0);
-  const gold=add('sample-c','Add my American Express Gold Card');
+  for(const name of ['Amex','运通','金卡','Gold','Amex 白金卡','Amex 商业金卡','运通 Business Gold','运通 Gold 或运通金卡'])
+    add('sample-c',name,true,undefined,true);
+  for(const name of ['Amex 商业金卡','运通 Business Gold'])
+    assert.equal(add('sample-c',name,false,'credit').card.product,null);
+  add('sample-c','Amex 金卡',true,'debit',true);
+  assert.equal(q('accounts').length,2);
+  const gold=add('sample-c','加一张 Amex 金卡');
   assert.equal(gold.card.product,'amex');
   assert.ok(gold.card.rewards.some(r=>r.rate==='4×'&&r.category.includes('餐厅')));
-  assert.equal(add('sample-c','美国运通金卡').applied,0);
+  for(const name of ['运通 Gold','美国运通金卡','Add my American Express Gold Card']){
+    const retry=add('sample-c',name);
+    assert.equal(retry.applied,0);
+    assert.equal(retry.card.id,gold.card.id);
+  }
+  add('sample-other','运通 Gold',true,undefined,true);
   const uber=add('sample-d','Add an Uber Pro debit card');
   assert.equal(uber.card.product,'uber');
   assert.equal(uber.card.type,'debit');
@@ -120,6 +131,23 @@ try {
     assert.equal(wallet.offers.length,0);
   }
   assert.equal(q('transactions').length,0);
+  // Reproduce the old --type credit operation without a catalog binding.
+  env.LUNA_HOME=path.join(root,'legacy');
+  u[1]=run(['init']).userId;
+  const old=run(['action','account',...u,'--source','old','--type','credit','--name','Amex 金卡',
+    '--date','2025-01-01','--balance','unknown','--apply']);
+  const prior=q('walletCards')[0];
+  const retry=add('old','Amex 金卡',true,'credit');
+  assert.equal(retry.applied,0);
+  assert.equal(retry.card.product,null);
+  assert.equal(retry.card.accountId,old.targets[0].id);
+  add('other','运通 Gold',true,undefined,true);
+  assert.deepEqual(q('walletCards'),[prior]);
+  run(['action','json',...u,'--source','archive','--operations',JSON.stringify([{
+    module:'flowNodes',action:'setLibraryArchived',id:prior.id,data:{archived:true}}]),'--apply']);
+  assert.equal(q('walletCards').length,0);
+  add('other','Amex 金卡',true,undefined,true);
+  assert.equal(q('accounts').length,1);
   console.log(JSON.stringify({ok:true,calls,cards:cards.length,accounts:accounts.length}));
 }finally{
   if(path.dirname(root)===path.resolve(os.tmpdir())&&path.basename(root).startsWith('hk-luna-cards-'))

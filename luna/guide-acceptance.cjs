@@ -20,6 +20,7 @@ try{
   const rules=run(['guide']);
   assert.equal(rules.rulesVersion,6);
   assert.ok(rules.rules.includes('默认操作规范 v'+rules.rulesVersion));
+  assert.ok(rules.rules.includes('cashTipIncome')&&rules.rules.includes('tipIncome'));
   assert.equal(rules.rules,fs.readFileSync(path.resolve(__dirname,entry.skill),'utf8'));
   assert(!fs.existsSync(env.LUNA_HOME));
   const home=run(['init']);
@@ -129,7 +130,7 @@ try{
   act('no-default',lunch,true);
   assert.equal(query('transactions').length,4);
   mixedDay();
-  console.log(JSON.stringify({ok:true,calls,checks:['discovery','timezone','journal','append retry','note','habit correction','one meeting','expense and repayment','restore','opt-in only','editable preferences','per-user isolation','override','conflict','reset','mixed day and partial retry','Uber miles and time','business Sapphire','expense separate from monthly Uber Cash']}));
+  console.log(JSON.stringify({ok:true,calls,checks:['discovery','timezone','journal','append retry','note','habit correction','one meeting','expense and repayment','restore','opt-in only','editable preferences','per-user isolation','override','conflict','reset','mixed day and partial retry','Uber miles and time','platform and cash tips','business Sapphire','expense separate from monthly Uber Cash']}));
 }finally{fs.rmSync(base,{recursive:true,force:true});}
 
 function mixedDay(){
@@ -186,4 +187,19 @@ function mixedDay(){
   assert.equal(tx.length,2);
   assert.equal(tx.filter(t=>t.sourceType==='uber_daily').length,1);
   assert.deepEqual(tx.filter(t=>t.type==='expense').map(t=>[t.assetAccountId,t.amount]),[[gold.accountId,18.2]]);
+  // $90 in fares plus $15 paid either via the app or in cash.
+  for(const [day,amounts,pending] of [
+    ['2025-01-01',{totalIncome:105,tipIncome:15},105],
+    ['2025-01-02',{totalIncome:90,cashTipIncome:15},90],
+  ]){
+    const report=op({module:'workIncome',action:'create',data:{date:day,platform:'uber',...amounts}});
+    assert.equal(apply('tip-'+day,report).applied,1);
+    assert.equal(apply('tip-'+day,report).applied,0);
+    const cash=amounts.cashTipIncome||0;
+    assert.deepEqual(read('workIncome',{date:day}).map(r=>[r.baseIncome,r.totalIncome,r.tipIncome,
+      r.cashTipIncome||0,r.remainingSettlementUsd]),[[90,105,15,cash,pending]]);
+    const total=read('workDaySummary',{date:day})[0];
+    assert.deepEqual([total.combinedCents,total.cashTipsCents,total.platformOutstandingCents],[10500,cash*100,pending*100]);
+    assert.deepEqual(read('transactions',{date:day}).map(t=>t.amount).sort((a,b)=>a-b),cash?[15,90]:[105]);
+  }
 }

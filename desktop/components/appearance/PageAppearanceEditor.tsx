@@ -215,6 +215,15 @@ function Editor({ user, page, children }: Props) {
   const [editing, setEditing] = useState(false),
     [saving, setSaving] = useState(false),
     [message, setMessage] = useState("");
+  const [savedUntil, setSavedUntil] = useState(0);
+  // A cached page can resume after the confirmation has already expired.
+  useLayoutEffect(() => {
+    if (!savedUntil) return;
+    const remaining = savedUntil - Date.now();
+    if (remaining <= 0) return setSavedUntil(0);
+    const timer = window.setTimeout(() => setSavedUntil(0), remaining);
+    return () => window.clearTimeout(timer);
+  }, [savedUntil]);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const freePlacement = draft.layoutMode === "free";
   const [selected, setSelected] = useState<{
@@ -281,6 +290,7 @@ function Editor({ user, page, children }: Props) {
     setBounds(null);
     setDropTarget(null);
     setMessage("");
+    setSavedUntil(0);
     fitPasses.current = 0;
     freeLayouts.current = {};
     suppressClick.current = false;
@@ -686,7 +696,7 @@ function Editor({ user, page, children }: Props) {
       setSaved(clone(committed ?? incomingProfile.current ?? value));
       setEditing(false);
       setSelected(null);
-      setMessage("已保存此页面的布局");
+      setSavedUntil(Date.now() + 2400);
       requestAnimationFrame(()=>entry.current?.focus({preventScroll:true}));
     } catch (error) {
       if (saveEpoch.current !== epoch) return;
@@ -832,13 +842,18 @@ function Editor({ user, page, children }: Props) {
   // The preview consumes no clicks; this is the same inline control, made inert.
   const previewEntry = page.startsWith('work.') || page === 'assistantActivity';
   const editButton = (
-    <button type="button" ref={entry} className="studio-entry" disabled={editing} aria-hidden={editing || undefined} onClick={()=>{
+    <button type="button" ref={entry} className="studio-entry" aria-label="编辑布局" disabled={editing} aria-hidden={editing || undefined} onClick={()=>{
+      setSavedUntil(0);
       incomingProfile.current = undefined;
       freeLayouts.current=saved.layoutMode==='free'?clone(saved).layouts:{};
       init(clone(saved));setMessage('');setFine(false);setPosition(false);select(undefined);toggle(false);choose('actual');setOverview(true);
       setSeparate(!!saved.studio?.narrow);setEditing(true);
     }}>
-      <Settings2 size={16}/>编辑布局
+      {savedUntil ? <Check size={16}/> : <Settings2 size={16}/>}
+      <span className="inline-grid place-items-center">
+        <span className="col-start-1 row-start-1" style={{visibility:savedUntil?'hidden':undefined}}>编辑布局</span>
+        {!!savedUntil && <span className="col-start-1 row-start-1">已保存</span>}
+      </span>
     </button>
   );
   return (
@@ -853,6 +868,7 @@ function Editor({ user, page, children }: Props) {
       data-page={page}
       data-finance-card-palette={page === "finance.overview" ? current.cardPalette || "classic" : undefined}
     >
+      <span className="sr-only" role="status">{savedUntil ? '已保存此页面的布局' : ''}</span>
       <div ref={toolbar} className="ve-toolbar" role="region" aria-label="页面布局编辑" data-inline-edit={(!editing && editSlot) ? true : undefined}>
         <span className="ve-message" role={editing||message?"status":undefined} aria-live="polite">
           {message}

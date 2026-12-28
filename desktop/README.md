@@ -18,7 +18,7 @@ For Windows x64, use Node.js 24, npm and .NET Framework 4.x. Run the commands be
 
 ### Folder backups
 
-Open **Settings → Auto Backup → Folder backups** and select **Choose folder**. Use a local folder, a folder synced by Google Drive or OneDrive, or a folder on a removable drive. Choose all profiles or the current user, set the interval to 1–168 hours and keep 1–100 copies. Select **Save Changes**. Pause the schedule when needed, use **Back up now**, or restore a previous copy from history or a file.
+Open **Settings → Auto Backup & Sync → Folder backups** and select **Choose folder**. Use a local folder, a folder synced by Google Drive or OneDrive, or a folder on a removable drive. Choose all profiles or the current user, set the interval to 1–168 hours and keep 1–100 copies. Select **Save Changes**. Pause the schedule when needed, use **Back up now**, or restore a previous copy from history or a file.
 
 Upgrading preserves your local schedule. The old cloud delivery service is disabled and pending backups will not upload automatically. **Save latest copy** lets you save the newest pending file manually. Housekeeper writes files locally. Configure sync and verify uploads in your cloud client.
 
@@ -30,7 +30,7 @@ Both systems use the same desktop sources, version, database and backup format. 
 
 迁移前请单独备份目标电脑上的资料。在原电脑导出完整 JSON，在另一端「设置 → 自动备份」从文件恢复。完整恢复会替换目标资料。不要直接复制运行中的数据库文件夹。设备上的密钥和备份目录需要重新配置。不要公开分享个人备份。
 
-Back up the destination first. Export a complete JSON backup, then use Settings → Auto Backup to restore the file on the other system. A full restore replaces destination profiles. Keep the file private and set up local credentials and backup folders again.
+Back up the destination first. Export a complete JSON backup, then use Settings → Auto Backup & Sync to restore the file on the other system. A full restore replaces destination profiles. Keep the file private and set up local credentials and backup folders again.
 
 ## Windows 用户
 
@@ -38,7 +38,7 @@ Back up the destination first. Export a complete JSON backup, then use Settings 
 
 ### 文件夹备份
 
-1. 打开「设置 → 自动备份 → 文件夹备份」，点「选择文件夹」。可以用本地文件夹、Google Drive 或 OneDrive 的同步文件夹，也可以用可移动盘上的文件夹。
+1. 打开「设置 → 自动备份与同步 → 文件夹备份」，点「选择文件夹」。可以用本地文件夹、Google Drive 或 OneDrive 的同步文件夹，也可以用可移动盘上的文件夹。
 2. 选择全部资料或当前用户，设置备份间隔（1–168 小时）和保留份数（1–100 份），点「保存更改」。
 3. 需要时可以暂停定时备份，或点「立即备份」。要找回旧记录，可从备份历史中选一份恢复，也可以点「从文件恢复」。
 
