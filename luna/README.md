@@ -1,5 +1,7 @@
 # Housekeeper Luna · 1.0.6 正式版
 
+[通过 AI 或 CLI 更新 Luna / Update Luna with AI or CLI](UPDATE.md)
+
 **两边都记过账？** 先做[首次财务对账](CUTOVER.md)。没有共享文件夹时，可手动[中转已加密的镜像](RELAY.md)。默认不传送。
 
 **Already have records on both devices?** Review the [one-time finance intake](CUTOVER.md#english) before switching. [Transfer encrypted snapshots](RELAY.md#english) on demand if there is no shared folder.

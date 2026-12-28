@@ -50,13 +50,16 @@ jobs:
           package-manager-cache: false
       - name: Install locked build dependencies without installing Electron
         working-directory: desktop
-        run: npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=2
+        run: |
+          node ../release/version.cjs --sync
+          npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=2
       - name: Build isolated CLI from desktop sources
         run: node luna/build.cjs "$RUNNER_TEMP/luna-package"
       - name: Stage the Linux package before creating test data
         if: runner.os == 'Linux'
         run: |
           python3 luna/package.py "$RUNNER_TEMP/luna-package" "$RUNNER_TEMP/luna-release"
+          node luna/update-acceptance.cjs "$RUNNER_TEMP/luna-package"
       - name: Verify actions against disposable profiles
         run: node "$RUNNER_TEMP/luna-package/acceptance.cjs"
       - name: Verify sealed desktop backups, offline migration and retries

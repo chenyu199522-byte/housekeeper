@@ -14,6 +14,17 @@ interface BackupFileInfo {
 }
 
 declare global {
+  type SoftwareUpdateAction = 'status'|'check'|'enable'|'disable'|'download'|'later'|'skip'|'install';
+  interface SoftwareUpdateStatus {
+    current: string;
+    latest?: string;
+    notes?: { zh: string; en: string };
+    automatic: boolean;
+    phase: 'idle'|'checking'|'available'|'downloading'|'ready'|'installing'|'error'|'current'|'skipped'|'deferred';
+    progress: number;
+    error?: string;
+    history: Array<{ at: string; version: string; result: 'installed'|'rollback'|'failed'|'skipped'|'downloaded' }>;
+  }
   interface ProtectionState {
     level: 'free'|'standard'|'advanced'
     mode: 'off'|'startup'|'idle'
@@ -35,6 +46,7 @@ declare global {
       setAppIdentity?: (identity: {name: string; icon: string}) => Promise<boolean>;
       reloadDemoPreview?: () => Promise<boolean>;
       artwork?: import("../services/artwork").ArtworkBridge;
+      softwareUpdate?: (action: SoftwareUpdateAction) => Promise<SoftwareUpdateStatus>;
       openDemo?: () => Promise<void>;
       chooseSyncFolder?: (userId:string) => Promise<string|null>;
       deviceSync?: (userId:string,action:string,payload?:unknown) => Promise<any>;

@@ -2,12 +2,28 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+// The original launcher is stable. An activated release has its own modules,
+// while the default home must always stay anchored to the original location.
+if (require.main===module && fs.existsSync(path.join(__dirname,'.luna-updates','catalog.sqlite'))) {
+  try {
+    const active=require('./update-slots.cjs').selected(__dirname);
+    if(active!==__dirname){
+      if(process.env.LUNA_HOME===undefined)process.env.LUNA_HOME=path.join(__dirname,'data');
+      return require(path.join(active,'luna.cjs')).entry(__dirname);
+    }
+  } catch {
+    console.error(JSON.stringify({ok:false,error:'Luna activation unavailable. Check UPDATE.md. No command retried.'}));
+    process.exitCode=1;
+    return;
+  }
+}
 const {withRuntime,version,snapshot} = require('./runtime.cjs');
 const commands = {
   status:[], capabilities:[], read:[], query:['query'], result:['batchId'], preview:['raw'],
   commit:['raw','baseRevision','planDigest'], 'undo-preview':['undo'], 'undo-commit':['undo','baseRevision','planDigest'],
 };
 const usage = [
+  'update check|download | update install --version X.Y.Z --confirm | update rollback --confirm (see UPDATE.md)',
   'desktop-import preview --file <absolute JSON path> [--user <source ID>] (see DESKTOP-IMPORT.md)',
   'desktop-import apply|verify --file <absolute JSON path> --user <source ID> --sha256 <preview digest> [--confirm for apply]',
   'guide [--user <id>] | init | status | capabilities | profile set-zone --user <id> --zone <IANA zone>',
@@ -116,7 +132,8 @@ function profileInfo(rt){
     preferencesRevision:require('./preferences.cjs').load(rt).revision,
     personalGuide:'node luna.cjs guide --user '+rt.userId,...onboarding};
 }
-async function main(action,args) {
+async function main(action,args,installation) {
+  if(action==='update')return require('./update.cjs').command(installation,args);
   if (action==='desktop-import') return require('./desktop-import.cjs').desktopImport(args,take,input);
   if (!action || action==='help' || action==='--help') return {usage,skill,guide:onboarding.guide};
   if (action==='guide') {
@@ -291,13 +308,15 @@ async function afterWrite(result) {
   return result;
 }
 
-if (require.main===module) {
+function entry(installation) {
   if (process.platform!=='win32') process.umask(0o077);
   const [action,...args]=process.argv.slice(2);
-  main(action,args).then(result=>{
+  main(action,args,installation).then(result=>{
     console.log(JSON.stringify({ok:true,version,action,...result}));
   }).catch(error=>{
     console.error(JSON.stringify({ok:false,version,action,error:error.message,...error.clarification}));
     process.exitCode=1;
   });
 }
+module.exports={entry};
+if(require.main===module)entry(__dirname);

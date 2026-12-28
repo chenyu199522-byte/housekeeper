@@ -14,7 +14,7 @@ import { DisplayDensityContext, normalizeDensity } from '../services/displayDens
 import SettingsSelect from "./SettingsSelect";
 import { bankRewardsName, defaultBankRewardsName, financeButtons, buttonPalette, financeButtonStyle } from '../services/financeButtonAppearance';
 import {ProtectionSettings,useProtection,useTimersAllowed} from './Protection';
-import { Heart, Info, ShieldCheck, PlayCircle as DemoIcon } from 'lucide-react';
+import { Heart, Info, ShieldCheck, CloudDownload, PlayCircle as DemoIcon } from 'lucide-react';
 import React, { Suspense, lazy, startTransition, useState, useRef, useEffect, useMemo } from 'react';
 import { Calendar, CheckSquare, Wallet, Users, Settings, X, Coins, Languages, Camera, Upload, Save, Bell, Menu, Search, Database, Sparkles, ChevronRight, Timer, Plus, Trash2, Tag, Palette, Puzzle, HardDrive, BookOpen } from 'lucide-react';
 import defaultLogo from '../assets/yu/home.svg';
@@ -49,6 +49,7 @@ import { normalizeCategoryName } from './layout/index';
 import './layout/shell.css';
 import {AssistantContext, useAssistantHost} from '../services/aiContext';
 const AboutHousekeeper = lazy(() => import('./AboutHousekeeper'));
+const SoftwareUpdate = lazy(() => import('./SoftwareUpdate'));
 const AIWorkspace = lazy(() => import('./AIWorkspace'));
 const AssistantHome = lazy(() => import('./AssistantHome'));
 const AppearancePicker = lazy(() => import('./AppearancePicker'));
@@ -68,7 +69,7 @@ const settingsSections = [
     ['preferences', 'tabPreferences', Settings], ['categories', 'tabCategories', Tag],
     ['modules', 'tabModules', Puzzle], ['backup', 'tabBackup', HardDrive],
     ['ubLedger', 'ubLedger', Wallet], ['system', 'tabSystem', Database],
-    ['security','tabSystem',ShieldCheck], ['about','tabSystem',Info],
+    ['security','tabSystem',ShieldCheck], ['updates','tabSystem',CloudDownload], ['about','tabSystem',Info],
 ] as const;
 
 interface LayoutProps {
@@ -595,11 +596,12 @@ const Layout: React.FC<LayoutProps> = ({
     const failedSave = saveStatus === 'error' && hasSettingsChanges;
     const settingsNavigation = (compact: boolean) => (
         <nav aria-label={t('settings', lang)} className={compact ? 'hk-settings-compact-nav md:hidden' : 'flex flex-col gap-2'}>
-            {settingsSections.map(([id, key, Icon]) => (
+            {settingsSections.map(([id, key, Icon]) => id==='updates'&&!window.katanos?.softwareUpdate ? null : (
                 <button key={id} type="button" onClick={() => selectSettingsTab(id)}
+                    data-update-action={id==='updates'?'open':undefined}
                     aria-current={settingsTab === id ? 'page' : undefined}
                     className={compact ? 'hk-settings-section-button' : `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${settingsTab === id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-300 hover:text-white hover:bg-white/5'}`}>
-                    <Icon size={compact ? 16 : 18} aria-hidden="true"/><span>{id==='about'?'关于与赞助':id==='security'?'安全与接入':t(key, lang)}</span>
+                    <Icon size={compact ? 16 : 18} aria-hidden="true"/><span>{id==='updates'?(lang==='en'?'Software update':'软件更新'):id==='about'?'关于与赞助':id==='security'?'安全与接入':t(key, lang)}</span>
                 </button>
             ))}
         </nav>
@@ -922,6 +924,7 @@ const Layout: React.FC<LayoutProps> = ({
                                 <Suspense fallback={<p role="status" className="text-sm text-slate-300">{t('loading', lang)}</p>}>
 
                                 {settingsTab === 'about' && <AboutHousekeeper/>}
+                                {settingsTab === 'updates' && <SoftwareUpdate lang={lang} dirty={hasSettingsChanges||saveStatus==='saving'}/>}
                                 {settingsTab === 'security' && <ProtectionSettings/>}
                                 {settingsTab === 'profile' && (
                                     <div className="space-y-8">

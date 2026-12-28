@@ -25,6 +25,7 @@ async function sample(source) {
     id:userId, username:'跨平台 Migration', language:'zh',currency:'USD',theme:'graphite',avatar,apiKey:secret,
     backupSettings:{enabled:true,interval:'24h',scope:'all',retentionMode:'count',retentionValue:3,
       folderPath:source==='win32' ? 'C:\\HK Test\\模拟备份' : '/Users/fixture/HK Test/模拟备份'},
+    dashboardLayout:{version:'1',widgets:[{id:'clock',enabled:false,order:1},{id:'financeOverview',enabled:true,order:0}]},
     financeAccounts:[debit,card],
     bankImport:{enabled:false,bindings:[{sourceAccountId:'source-card',accountId:card.id,startDate:date}],
       accounts:[{id:'source-card',name:card.name,institution:'Sample Bank',type:'credit',raw:{}}],
@@ -186,6 +187,7 @@ async function verifyPage(page) {
     assert.equal(user.username,currentUser.username);
     assert.equal(user.avatar,currentUser.avatar,'Embedded image changed');
     assert(!user.apiKey && !user.backupSettings?.folderPath && !user.backupSettings?.enabled);
+    assert.deepEqual(user.dashboardLayout,currentUser.dashboardLayout);
     assert.deepEqual(user.financeAccounts,currentUser.financeAccounts);
     assert.deepEqual(user.bankImport.bindings,currentUser.bankImport.bindings);
     assert.deepEqual(user.cardFlow.walletProfiles,currentUser.cardFlow.walletProfiles);

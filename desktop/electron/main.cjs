@@ -194,6 +194,11 @@ const roots={data:dataRoot,bank:path.join(serviceRoot,'bank-import'),assistant:p
 const {createMaintenance,restoreClassicFiles}=require('./storage-maintenance.cjs');
 const profileFiles=require('./profile-files.cjs');
 const maintenance=createMaintenance(roots,()=>!mainWindow?.isVisible()||require('electron').powerMonitor.getSystemIdleTime()>=30);
+const updateHealth=restoreClassic?null:require('./updates/desktop.cjs').register({
+  app,ipcMain,serviceRoot,dataRoot,getWindow:()=>mainWindow,background:bankBackground,
+  canInstall:()=>!lock.check()&&!lock.state().migrating&&!lock.state().damaged&&!isQuitting,
+  flush:async()=>{await autosaveQueue.flush();await assistantLauncher?.flush();},
+});
 ipcMain.handle('katanos:storageStats',()=>maintenance.stats());
 if (!restoreClassic) ipcMain.handle('katanos:openDemo', () => require('./demo-launch.cjs').openDemo(app,displayLanguage));
 require('./login-start.cjs').installLoginStart({
@@ -478,7 +483,7 @@ const createWindow = () => {
     else win.setFullScreen(!win.isFullScreen());
   });
   watchWindowStartup({
-    win, ipcMain, wantsWindow: () => wantsWindow, createSplash: createStartupSplash,
+    win, ipcMain, onCommit:()=>void updateHealth?.().catch(()=>{}), wantsWindow: () => wantsWindow, createSplash: createStartupSplash,
     showStartupError: () => {
       void win.loadFile(path.join(__dirname, 'startup-error.html')).catch(error => {
         logError({source: 'main', type: 'startup-error-page', error: error});

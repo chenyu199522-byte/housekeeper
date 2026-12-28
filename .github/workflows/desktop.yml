@@ -92,12 +92,15 @@ jobs:
           test "$(node -p process.arch)" = "${{ matrix.arch }}"
           node scripts/test-migration.cjs import migration-in
       - name: Install pinned dependencies
-        run: npm ci --no-audit --no-fund --fetch-retries=2
+        run: |
+          node ../release/version.cjs --sync
+          npm ci --no-audit --no-fund --fetch-retries=2
       - name: Type, version and license checks
         run: |
           npm run typecheck
           npm run check:licenses
           node scripts/check-desktop.cjs
+          node --test electron/updates/*.test.cjs
       - name: Verify Windows prerequisites
         if: runner.os == 'Windows'
         run: node scripts/test-windows.cjs --prepare
@@ -106,6 +109,7 @@ jobs:
         run: |
           npm run build:installer -- release-windows
           node scripts/test-windows.cjs release-windows
+          node scripts/test-update-windows.cjs release-windows
       - name: Install silently in a disposable Windows runner and check installed files
         if: runner.os == 'Windows' && runner.environment == 'github-hosted'
         shell: pwsh

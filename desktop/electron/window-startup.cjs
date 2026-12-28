@@ -67,7 +67,7 @@ function createWindowReveal(win, prepareFirstFrame) {
 
 // A first paint can be the loading placeholder. A committed React page can
 // also arrive before Electron has a drawable window. Wait for both.
-function watchWindowStartup({ win, ipcMain, wantsWindow, createSplash, showStartupError, finish }) {
+function watchWindowStartup({ win, ipcMain, onCommit, wantsWindow, createSplash, showStartupError, finish }) {
   let painted = false;
   let committed = false;
   let done = false;
@@ -97,6 +97,7 @@ function watchWindowStartup({ win, ipcMain, wantsWindow, createSplash, showStart
   });
   ipcMain.handle('katanos:signalReady', event => {
     if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) return;
+    if (!committed) onCommit?.();
     committed = true;
     win.webContents.removeListener('did-fail-load', onFirstLoadError);
     if (painted) reveal();

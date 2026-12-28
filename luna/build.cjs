@@ -44,7 +44,12 @@ function build(target) {
     fs.cpSync(from,path.join(out,name),{recursive:true,force:false,errorOnExist:true});
   }
   // Only named source files and attribution texts may enter the package.
-  for (const file of ['luna.cjs','runtime.cjs']) copy(path.join(__dirname,file));
+  for (const file of ['luna.cjs','runtime.cjs','update.cjs','update-slots.cjs','UPDATE.md']) copy(path.join(__dirname,file));
+  const updates=path.join(desktop,'electron','updates');
+  for(const file of ['client.cjs','delta.cjs','public.pem']){
+    if(file==='public.pem'&&!fs.existsSync(path.join(updates,file)))continue;
+    copy(path.join(updates,file),'updates/'+file);
+  }
   for (const file of ['cutover.cjs','cutover-plan.cjs','cutover-bank.cjs','cutover-bank-test.cjs',
     'cutover-acceptance.cjs','CUTOVER.md','relay.cjs','relay-test.cjs','RELAY.md'])
     copy(path.join(__dirname,file));

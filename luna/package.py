@@ -23,18 +23,19 @@ def package(root, out):
         if entry.is_symlink() or entry.name.startswith("."):
             raise ValueError("Unexpected package entry " + name)
         if entry.is_dir():
-            if name not in {"skills", "skills/housekeeper-luna", "distribution-licenses",
+            if name not in {"updates", "skills", "skills/housekeeper-luna", "distribution-licenses",
                             "distribution-licenses/npm", "distribution-licenses/fonts", "distribution-licenses/other"}:
                 raise ValueError("Unexpected folder " + name)
             continue
         if not entry.is_file() or (entry.suffix not in {".md", ".txt", ".cjs", ".mjs", ".sha256"} and
-            name not in {"release.json", "NOTICE", "LICENSE", "LICENSE-KatanOS", "AUTHORS",
+            name not in {"updates/public.pem", "release.json", "NOTICE", "LICENSE", "LICENSE-KatanOS", "AUTHORS",
                          "card-offers-LICENSE", "Bank-Bonus-Tracker-LICENSE"}):
             raise ValueError("Unexpected file " + name)
         paths[name] = entry
     for required in ("LICENSE", "NOTICE", "LICENSE-KatanOS", "AUTHORS", "THIRD_PARTY_NOTICES.md",
                      "Bank-Bonus-Tracker-LICENSE", "card-offers-LICENSE", "distribution-licenses/INDEX.md",
-                     "luna.cjs", "runtime.cjs", "skills/housekeeper-luna/SKILL.md", "README.md"):
+                     "luna.cjs", "runtime.cjs", "skills/housekeeper-luna/SKILL.md", "README.md",
+                     "update.cjs", "update-slots.cjs", "updates/client.cjs", "updates/delta.cjs", "UPDATE.md"):
         if required not in paths:
             raise ValueError("Missing " + required)
     out.mkdir(parents=True, exist_ok=True)

@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('katanos', {
   } : {}),
   storageStats: () => ipcRenderer.invoke('katanos:storageStats'),
   ...(['win32','darwin'].includes(process.platform) && !process.argv.includes('--hk-classic-maintenance') ? {
+    softwareUpdate: action => ipcRenderer.invoke('software-update',action),
     chooseSyncFolder: userId => ipcRenderer.invoke('katanos:chooseSyncFolder',userId),
     deviceSync: (userId,action,payload) => ipcRenderer.invoke('katanos:deviceSync',userId,action,payload),
     onOpenAssistant: (id, callback) => {

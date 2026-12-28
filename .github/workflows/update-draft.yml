@@ -1,0 +1,244 @@
+name: Housekeeper signed update draft
+
+on:
+  push:
+    branches: [main]
+    paths: [desktop/package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: housekeeper-release
+  cancel-in-progress: false
+
+env:
+  GIT_CONFIG_COUNT: '2'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+  GIT_CONFIG_KEY_1: url.https://github.com/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com/
+  HK_UPDATE_PUBLIC_KEY: ${{ vars.HK_UPDATE_PUBLIC_KEY }}
+  HK_APPLE_TEAM_ID: ${{ vars.HK_APPLE_TEAM_ID }}
+  HK_WINDOWS_THUMBPRINT: ${{ vars.HK_WINDOWS_THUMBPRINT }}
+  TZ: America/Los_Angeles
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main' && github.repository == 'chenyu199522-byte/housekeeper'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      previous: ${{ steps.read.outputs.previous }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(node release/version.cjs)
+          previous=$(gh api 'repos/{owner}/{repo}/releases/latest' --jq .tag_name)
+          [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          if [[ "v$current" == "$previous" ]]; then
+            echo "Version already published, skipping"
+            exit 0
+          fi
+          node release/version.cjs --newer "${previous#v}"
+          node release/version.cjs --pin
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "version=$current" >> "$GITHUB_OUTPUT"
+
+  build:
+    if: needs.version.outputs.version != ''
+    needs: version
+    runs-on: ${{ matrix.os }}
+    environment: release-build
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, platform: win32, arch: x64}
+          - {os: macos-26, platform: darwin, arch: arm64}
+          - {os: macos-15-intel, platform: darwin, arch: x64}
+          - {os: ubuntu-24.04, platform: linux, arch: x64}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare a clean release tree
+        run: |
+          test "$(node -p process.arch)" = "$ARCH"
+          test "$(node -p process.platform)" = '${{ matrix.platform }}'
+          node release/version.cjs --sync
+          node release/version.cjs --pin
+          mkdir assets
+          cd desktop
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npm ci --ignore-scripts --no-fund --no-audit
+          else
+            npm ci --no-fund --no-audit
+          fi
+          node scripts/check-desktop.cjs
+      - name: Verify desktop before signing
+        if: runner.os != 'Linux'
+        working-directory: desktop
+        run: |
+          npm run typecheck
+          npm run check:licenses
+          node --test electron/updates/*.test.cjs
+          npm test
+      - name: Build Windows application
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: node scripts/test-windows.cjs --prepare
+      - if: runner.os == 'Windows'
+        working-directory: desktop
+        run: node scripts/build-portable.cjs release-windows
+      - name: Sign Windows app, helper, NSIS uninstaller and installer
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+        working-directory: desktop
+        shell: pwsh
+        env:
+          HK_SIGNED_BUILD: '1'
+          HK_WINDOWS_PFX: ${{ secrets.HK_WINDOWS_PFX }}
+          HK_WINDOWS_PFX_PASSWORD: ${{ secrets.HK_WINDOWS_PFX_PASSWORD }}
+          HK_RUNNER_KIND: ${{ runner.environment }}
+        run: ../release/windows.ps1
+      - name: Verify the packaged Windows files and create update archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          node release/payload.cjs desktop/release-windows/win-unpacked/resources/app.asar
+          if ($LASTEXITCODE) { throw 'Unexpected trust anchor' }
+          node desktop/scripts/test-windows.cjs release-windows
+          if ($LASTEXITCODE) { throw 'Installer acceptance failed' }
+          node desktop/scripts/test-update-windows.cjs release-windows --signed-fixture
+          if ($LASTEXITCODE) { throw 'Upgrade acceptance failed' }
+          Copy-Item -LiteralPath "desktop/release-windows/Housekeeper-$env:VERSION-Windows-x64.exe" -Destination assets
+          tar.exe -a -cf "assets/Housekeeper-$env:VERSION-win32-x64.zip" -C desktop/release-windows/win-unpacked .
+          if ($LASTEXITCODE) { throw 'ZIP failed' }
+      - name: Build Developer ID app, notarize, staple and assess
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        env:
+          HK_SIGNED_BUILD: '1'
+          CSC_LINK: ${{ secrets.HK_MAC_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.HK_MAC_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.HK_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.HK_APPLE_PASSWORD }}
+        run: npm run build:mac
+      - name: Verify signed DMG payload and archive signed app
+        if: runner.os == 'macOS'
+        run: |
+          cd desktop
+          npm run test:mac
+          app=release-mac/mac/Housekeeper.app
+          if [[ "$ARCH" == arm64 ]]; then app=release-mac/mac-arm64/Housekeeper.app; fi
+          node ../release/payload.cjs "$app/Contents/Resources/app.asar"
+          cp "release-mac/Housekeeper-$VERSION-macOS-$ARCH.dmg" ../assets/
+          ditto -c -k --keepParent "$app" "../assets/Housekeeper-$VERSION-darwin-$ARCH.zip"
+      - name: Build and exercise Linux Luna and package Card Offers separately
+        if: runner.os == 'Linux'
+        run: |
+          staging="$RUNNER_TEMP/luna-package"
+          node --test release/draft.test.cjs
+          node luna/build.cjs "$staging"
+          cmp desktop/electron/updates/public.pem "$staging/updates/public.pem"
+          python3 luna/package.py "$staging" "$RUNNER_TEMP/luna-release"
+          cp "$RUNNER_TEMP"/luna-release/*.zip assets/
+          (cd "$staging" && tar -czf "$GITHUB_WORKSPACE/assets/Housekeeper-$VERSION-linux-x64.tar.gz" *)
+          node "$staging/acceptance.cjs"
+          node "$staging/backup-acceptance.cjs"
+          node luna/update-acceptance.cjs "$staging"
+          node --test extension/tests/*.test.mjs
+          node release/extension.cjs "$RUNNER_TEMP/extension"
+          (cd "$RUNNER_TEMP/extension" && zip -r "$GITHUB_WORKSPACE/assets/Card-Offers-2.$VERSION.zip" .)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          path: assets/*
+          compression-level: 0
+          if-no-files-found: error
+
+  draft:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    environment: release-sign
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PREVIOUS: ${{ needs.version.outputs.previous }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: release-*
+          path: assets
+          merge-multiple: true
+      - name: Resolve previous public archive set for differential updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node release/version.cjs --pin
+          mkdir previous generated
+          for target in win32-x64.zip darwin-x64.zip darwin-arm64.zip linux-x64.tar.gz; do
+            test -s "assets/Housekeeper-$VERSION-$target"
+            old="Housekeeper-${PREVIOUS#v}-$target"
+            if ! gh release download "$PREVIOUS" -p "$old" --dir previous; then
+              echo "::warning::Full update only for $target"
+              test ! -e "previous/$old"
+            fi
+          done
+          test -s "assets/Housekeeper-$VERSION-Windows-x64.exe"
+          test -s "assets/Housekeeper-$VERSION-macOS-arm64.dmg"
+          test -s "assets/Housekeeper-$VERSION-macOS-x64.dmg"
+          test -s "assets/Card-Offers-2.$VERSION.zip"
+          git archive --format=zip --prefix="Housekeeper-$VERSION/" -o "assets/Housekeeper-$VERSION-source.zip" "$GITHUB_SHA"
+          git archive --format=zip --prefix="Card-Offers-2.$VERSION/" -o "assets/Card-Offers-2.$VERSION-source.zip" "$GITHUB_SHA:extension"
+      - name: Sign the update manifest with the release key
+        env:
+          HK_UPDATE_PRIVATE_KEY: ${{ secrets.HK_UPDATE_PRIVATE_KEY }}
+          HK_UPDATE_NOTES_ZH: ${{ vars.HK_UPDATE_NOTES_ZH }}
+          HK_UPDATE_NOTES_EN: ${{ vars.HK_UPDATE_NOTES_EN }}
+        run: |
+          export HK_UPDATE_NOTES_ZH="${HK_UPDATE_NOTES_ZH:-个人管家 $VERSION 更新。请在 GitHub 发布页查看完整变更。}"
+          export HK_UPDATE_NOTES_EN="${HK_UPDATE_NOTES_EN:-Housekeeper $VERSION update. See the GitHub release for details.}"
+          node release/feed.cjs assets generated previous
+          test -s generated/housekeeper-updates.json
+          cp generated/* assets/
+          (cd assets && sha256sum * > ../SHA256SUMS.txt)
+          mv SHA256SUMS.txt assets/
+          node release/checksums.cjs assets
+      - name: Check final bytes and open an unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api 'repos/{owner}/{repo}/releases/latest' --jq .tag_name)" = "$PREVIOUS"
+          if gh api "repos/{owner}/{repo}/git/ref/tags/v$VERSION" --silent 2>/dev/null; then
+            test "$(gh api "repos/{owner}/{repo}/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
+          fi
+          (cd assets && sha256sum -c SHA256SUMS.txt)
+          gh release create "v$VERSION" assets/* --draft --target "$GITHUB_SHA" \
+            --title "Housekeeper $VERSION" --generate-notes
