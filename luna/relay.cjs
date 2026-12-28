@@ -59,14 +59,20 @@ async function localRead(file,limit,optional=false){
   return bytes;
 }
 // Keep the staged file on the destination volume. An fsync precedes publication.
-// Never replace an immutable remote name. No rename fallback on non-linkable media.
-async function publish(file,bytes,replace){
+// Local mirror files need atomic publication. An immutable, hash-addressed
+// transport object can also use an exclusive copy on a non-linkable mount.
+// Readers check the complete digest before exposing any bytes to the mirror.
+async function publish(file,bytes,replace,transport=false){
   const tmp=path.join(path.dirname(file),'.hk-stage-'+token());
   const handle=await fs.open(tmp,'wx',0o600);
   try{
     try{await handle.writeFile(bytes);await handle.sync();}finally{await handle.close();}
     if(replace)await fs.rename(tmp,file);
-    else await fs.link(tmp,file);
+    else try{await fs.link(tmp,file);}
+    catch(e){
+      if(!transport||!['EISDIR','ENOTSUP','EOPNOTSUPP','ENOSYS'].includes(e.code))throw e;
+      await fs.copyFile(tmp,file,fs.constants.COPYFILE_EXCL);
+    }
   }finally{await fs.unlink(tmp).catch(()=>{});}
 }
 async function localStore(remote,folder){
@@ -75,7 +81,7 @@ async function localStore(remote,folder){
   return {
     list:async()=>fs.readdir(dir),
     get:(name,max)=>localRead(path.join(dir,name),max),
-    put:(name,data)=>publish(path.join(dir,name),data,false),
+    put:(name,data)=>publish(path.join(dir,name),data,false,true),
   };
 }
 

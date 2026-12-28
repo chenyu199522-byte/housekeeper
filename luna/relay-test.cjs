@@ -61,6 +61,31 @@ async function setup(t){
   return {root,cloud,remote,pc,auth,mirror,join,announce,receive,flags,relay,verify,cli,receipts};
 }
 
+test('A non-linkable transport uses exclusive copies and never replaces an existing object',async t=>{
+  const a=await setup(t);
+  await a.announce();
+  const link=fs.link;
+  let collision=false,existing;
+  const fake=t.mock.method(fs,'link',async (src,dest)=>{
+    if(path.dirname(dest)!==a.remote)return link(src,dest);
+    if(collision){existing=dest;await fs.writeFile(dest,'other',{flag:'wx'});}
+    throw Object.assign(Error('Drive mount'),{code:'EISDIR'});
+  });
+  assert.equal((await a.relay('push')).sent,1);
+  assert.equal((await a.relay('pull')).received,1);
+  await a.join();
+  await a.receive();
+  assert.equal((await a.relay('receipt-push')).markers,1);
+  assert.equal((await a.relay('receipt-push')).markers,0);
+  await a.announce([...sample,['c/transactions/b',{id:'b',amount:5}]]);
+  collision=true;
+  await assert.rejects(a.relay('push'),{code:'EEXIST'});
+  fake.mock.restore();
+  assert.equal(await fs.readFile(existing,'utf8'),'other');
+  await assert.rejects(a.relay('pull'));
+  assert.deepEqual((await a.verify()).records,sample);
+});
+
 test('Public CLI round trip, duplicate delivery, disconnected endpoint and missed generations',async t=>{
   const a=await setup(t);
   assert.equal(a.cli('push',true).code,'missing');

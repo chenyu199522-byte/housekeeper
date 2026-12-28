@@ -51,7 +51,7 @@ node luna.cjs sync receipts --user "$cloudId"
 --remote "privateDrive:Housekeeper/PrivateRelay" --rclone "C:\Tools\rclone.exe"
 ```
 
-工具会查看 [remote 类型](https://rclone.org/commands/rclone_listremotes/)及[目录元数据](https://rclone.org/commands/rclone_lsjson/)，通过 [rcat](https://rclone.org/commands/rclone_rcat/) 上传随机临时名，读回核对后[提升为正式对象](https://rclone.org/commands/rclone_moveto/)并再次读回。只使用本机默认配置，不继承 `RCLONE_*` 覆盖，不提示登录。请注意网盘读回也消耗流量。专用物理文件夹需要支持同目录硬链接和原子重命名。无法满足时会暂停，不会转为直接写入。**随包测试只运行离线替身，不能据此承诺真实 Drive 或跨机送达。**
+工具会查看 [remote 类型](https://rclone.org/commands/rclone_listremotes/)及[目录元数据](https://rclone.org/commands/rclone_lsjson/)，通过 [rcat](https://rclone.org/commands/rclone_rcat/) 上传随机临时名，读回核对后[提升为正式对象](https://rclone.org/commands/rclone_moveto/)并再次读回。只使用本机默认配置，不继承 `RCLONE_*` 覆盖，不提示登录。请注意网盘读回也消耗流量。本机镜像目录需要支持同目录硬链接和原子重命名。挂载的中转目录不支持硬链接时，仅对带摘要的不可变 `.hko` 文件使用独占复制，禁止覆盖。写完读回并校验，接收端也须完整验证后才可落地。中断后若出现摘要不符，先隔离损坏对象，核对原件后重新投递。**随包测试只运行离线替身，不能据此承诺真实 Drive 或跨机送达。**
 
 ## 异常、重试与隐私
 
