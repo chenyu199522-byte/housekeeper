@@ -48,7 +48,7 @@ An assistant with the right permissions can handle setup and record entries. Sch
 - **Send only when asked.** In Settings → Auto Backup & Sync → Device sync → Receive from Dot, pair your computer and enable automatic reception only. Ask the assistant to send the latest records in your selected scope once. Later entries stay on Luna until your next request.
 - **Update after each entry.** Also enable automatic sending on Luna. The desktop app checks for changes while open and unlocked. Local edits pause replacement for review. If you edit on multiple devices, consider [optional two-way sync every 24 hours](luna/SYNC.md).
 
-[One-way delivery](luna/MIRROR.md) requires the same sync account, pairing key, scope and a private transfer channel. Choose finance, journal or all supported data. Your file sync tool handles delivery between computers. Signing in to the same AI account does not connect them. Keep the working database outside the shared directory.
+[One-way delivery](luna/MIRROR.md) requires the same sync account, pairing key, scope and a private transfer channel. Choose finance, journal or all supported data. Your file sync tool handles delivery between computers. Signing in to the same AI account does not connect them. Keep the working database outside the shared directory. When using the [encrypted relay](luna/RELAY.md), send with `push` and fetch with `pull` before checking the desktop ledger. The automatic reception switch only checks the local folder. It does not run the relay.
 
 ## Upgrades and backups
 

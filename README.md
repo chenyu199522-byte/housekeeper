@@ -180,9 +180,9 @@ Send either request to Dot, Moose or another assistant with command access. Dot 
 | **每次记录后发送**　另开 Luna 自动发送。电脑打开并解锁时检查更新。有本地修改先保留，等你核对。 | **Send after each entry**　Enable automatic sending on Luna too. An open, unlocked desktop checks for updates. Local changes pause replacement for review. |
 | **多端编辑**　可选[每 24 小时双向同步](luna/SYNC.md)。 | **Edit on multiple devices**　Opt in to [two-way sync every 24 hours](luna/SYNC.md). |
 
-[单向接收](luna/MIRROR.md)需要相同同步账号、配对密钥、范围和可用的私有传输通道。可选财务、日记或全部。请勿将运行中的数据库放到共享盘。使用同一个 AI 账号不会自动配对。
+[单向接收](luna/MIRROR.md)需要相同同步账号、配对密钥、范围和可用的私有传输通道。可选财务、日记或全部。请勿将运行中的数据库放到共享盘。使用同一个 AI 账号不会自动配对。使用[加密中转](luna/RELAY.md)时，需先在发送端执行 `push`、接收端执行 `pull`，再核对桌面账本。自动接收只检查本机文件夹，不会代为执行中转。
 
-[One-way delivery](luna/MIRROR.md) requires a matching sync account, pairing key, scope and private transfer channel. Choose finance, journal or all supported data. Keep live databases out of the shared folder. Signing in to the same AI account does not pair devices.
+[One-way delivery](luna/MIRROR.md) requires a matching sync account, pairing key, scope and private transfer channel. Choose finance, journal or all supported data. Keep live databases out of the shared folder. Signing in to the same AI account does not pair devices. When using the [encrypted relay](luna/RELAY.md), send with `push` and fetch with `pull` before checking the desktop ledger. The automatic reception switch only checks the local folder. It does not run the relay.
 
 Windows 和 Mac 可以互相恢复[桌面备份](docs/desktop.md)。整库恢复会替换目标资料，请先在空白环境核对。文件夹备份可选当前用户或全部资料，间隔 1–168 小时，保留 1–100 份。写入同步目录后请在云盘客户端确认送达。
 

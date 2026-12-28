@@ -7,7 +7,7 @@
 1. 在云端和电脑各准备一个已存在、空白、私有的本机镜像目录，两边可以不同。另选一个双方都能访问的**独立空白**私人中转目录，每个空间专用一个。三个目录都不要选正式账本目录、完整备份目录、密钥所在目录或其他目录的上级。使用规范绝对路径，不使用符号链接。中转目录也可由用户手动搬运其中的 `.hko` 文件到另一端，不要搬运登录文件。
 2. 先按 MIRROR.md 建立云端单向空间并核对范围。以下以已确认的 `finance` 为例，只传财务范围。更换范围须重新确认。首次有电脑独有数据时先预览差异、补齐并读回，在确认前保留两端的独立备份。
 3. 通过可信的本机方式将同一个同步账号、口令和配对密钥交给各端。私有标准输入为单个 JSON 对象，字段为 `account`、`password`、`key`。推荐由密钥管理器通过管道传入。命令中的 `pairing.json` 仅代表受限权限的本机输入，必须远离所有共享目录和源码。不要把密钥发到聊天、环境变量、命令参数或日志。
-4. 发布一次后用 `push` 投递。下方示例假设两端能访问同一私有中转目录，也可用后面的 rclone 方案。每台机器分别设置自己的 `LUNA_HOME`。下文的 `$cloudId` 和 `$pcId` 都是本端资料编号，不能填目录路径。
+4. 确认本次发送范围后，在发布端运行第一条命令。确认 `waiting` 为 false 且 `generation` 大于 0 后，再用第二条命令投递。首次发布时如果资料为空，请先停止。下方示例假设两端能访问同一私有中转目录，也可用后面的 rclone 方案。每台机器分别设置自己的 `LUNA_HOME`。下文的 `$cloudId` 和 `$pcId` 都是本端资料编号，不能填目录路径。
 
 ```bash
 node luna.cjs sync run --user "$cloudId"
@@ -44,7 +44,9 @@ node luna.cjs sync run --user "$pcId"
 ## 异常、重试与隐私
 
 - `sent` / `received` 只统计本次传输的签名快照，`markers` 统计核对文件。重试相同版本为 0，`ledgerVerified:false` 表示仍须从目标应用核对笔数、金额、来源编号和版本。测时请分别记录云端发布完成、中转核验、电脑拉取成功、桌面同步检查和实际读回时间，并确认设备时钟一致。`elapsedMs` 仅指本次工具耗时。
-- 发现本机独有变更，先保留并询问。需传核对请求时在电脑运行 `review-push`、云端运行 `review-pull`（参数与上方相同），再由云端 `sync run` 检查。传的是加密核对编号、设备编号、差异项数和版本，本机记录不随核对上传。只在用户明确同意本次替换后按 MIRROR.md 批准，再依序 `push`、`pull`、桌面接收。电脑复核后再传一次核对状态供云端清除已完成的提示。
+- 发现本机独有变更，先保留并询问。需传核对请求时在电脑运行 `review-push`、云端运行 `review-pull`（参数与上方相同），传递加密的核对编号、设备编号、差异项数和版本。电脑上的记录内容不会随核对上传。
+- **只查本机已有状态用 `sync status`。** 它不会刷新刚收到的核对请求。发布端 `sync run` 会刷新请求，有新内容时也会把新版本写入镜像目录。先确认用户允许本次发送，才能运行这一步。若版本变化，停止使用旧核对编号。经授权投递新版，电脑重新接收并发起核对。
+- 只有用户明确同意替换对应设备的当前版本，才能按 [MIRROR.md](MIRROR.md) 批准，再依序 `push`、`pull`、桌面接收。电脑复核后再传一次核对状态供云端清除已完成的提示。
 - 目录中只有密文帧和必要元数据。文件名暴露随机空间标识、版本、密文摘要、核对对象的匿名标识。镜像帧由四字节大端清单长度、加密配对清单和已签名加密快照组成，密钥单独提供。文件名中 SHA-256 覆盖整帧。版本追加，旧版本不会自动清理。需要用户单独规划中转容量和备份。相同版本出现不同内容、错账号、签名错误、版本倒退或目录混用都应暂停检查。
 - 断网后对原目录重试原命令，不要重记。未完成的 `.hk-stage-*` 不参与接收。硬中断遗留 `.hk-relay.lock` 时先确认本机没有中转在运行，再仅移除该空锁目录。每个空间只有一个发布端，每个本地目录一次只运行一项中转。不要并发操作同一 Drive 目录。缺少云端最新版本时，首次接收者需要与发布者通过单独可信渠道核对回执。
 - 隔离测试命令为 `node --test relay-test.cjs`。不访问现有配置、真实银行或云盘。
@@ -55,4 +57,6 @@ Set `LUNA_HOME` to the local data directory on each endpoint. Use the local prof
 
 Run on demand with Node 24. Use **one private local mirror directory on each endpoint** and a separate, dedicated, user-authorized transport directory. For a preconfigured Google Drive remote, supply `--remote name:private/path --rclone /absolute/path/to/rclone` instead of a local transport path. Keep the JSON credentials (`account`, `password`, `key`) on each endpoint and pass them via private stdin. Never put pairing secrets in the relay. Select the same approved scope on both sides.
 
-Run the cloud publisher’s `sync run`, then `push`. At the receiver, `pull` and compare the generation and SHA-256, then join the local mirror once and run the app’s sync. Verify ledger entries inside the app. Repeat the original command after an outage. Local differences trigger a pause. To send the encrypted review only, run `review-push` on the computer and `review-pull` on the publisher. Check in Luna and get explicit authorization before accepting a replacement. No schedule is created. Names disclose opaque space identifiers, object revisions and ciphertext hashes. Retained versions use storage. The included tests exercise synthetic profiles and a mock Drive transport only.
+With permission to send the selected scope, run `sync run` on the publisher. Check that `waiting` is false and `generation` is positive before running `push`. At the receiver, `pull` and compare the generation and SHA-256, then join the local mirror once and run the app’s sync. Verify ledger entries inside the app. Repeat the original command after an outage. Local differences trigger a pause. To send the encrypted review only, run `review-push` on the computer and `review-pull` on the publisher.
+
+Use `sync status` for a read-only check of cached state. To refresh incoming reviews, obtain permission to publish first. Running `sync run` on the publisher may also write a new snapshot to the mirror folder. If the generation changes, discard the old review ID and have the receiver review the new generation after authorized delivery. Obtain explicit approval for the specific device and generation before replacing local entries. No schedule is created. Names disclose opaque space identifiers, object revisions and ciphertext hashes. Retained versions use storage. The included tests exercise synthetic profiles and a mock Drive transport only.

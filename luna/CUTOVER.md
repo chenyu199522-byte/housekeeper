@@ -33,14 +33,14 @@ node luna.cjs account status
 node luna.cjs cutover preview --user "$cloudId" --folder "$received" < intake.json
 ```
 
-核对 before（云端）、windows（电脑）、after（预计合并后）的流水笔数、支出和收入分值、日报数，以及 counts、byModule。流水总额是原始收支分类合计，不是账户余额。written 是修改的资料项数，不等于消费笔数。若 canApply 为 false，保留两端并逐项查清。必要时在副本中更正，重新发送并重新预览。确认没有需要保留的删除或修改后，使用该次预览的 sha256。
+核对 before（云端）、windows（电脑）、after（预计合并后）的流水笔数、支出和收入分值、日报数，以及 counts、byModule。流水总额是原始收支分类合计，不是账户余额。预览时 `written` 始终为 0。可合并时看 `wouldWrite` 预计修改多少项，提交后看 `written` 实际写入多少项。这两项都包含关联资料，不能当作消费笔数。若 canApply 为 false，保留两端并逐项查清。必要时在副本中更正，重新发送并重新预览。确认没有需要保留的删除或修改后，使用该次预览的 sha256。
 
 ```bash
 node luna.cjs cutover apply --user "$cloudId" --folder "$received" --sha256 "$previewHash" --confirm < intake.json
 node luna.cjs cutover verify --user "$cloudId" --folder "$received" < intake.json
 ```
 
-预览变化需重新核对。成功后对同一份重复提交写入 0，后续新增记录不会被旧包回滚。还要独立查询 transactions、transfers 和 workIncome，核对来源、平台、金额、日期和关联记录，确认日记未变。两端数字编号碰巧相同或日报重新编号时，相关流水可能获得以 `cutover:` 开头的新编号。查看 `remapped` 数量，按上述信息逐笔核对。已写新账时 verify 不会再声称与切换时完全一致。
+预览变化需重新核对。成功后对同一份重复提交写入 0，后续新增记录不会被旧包回滚。还要独立查询 transactions、transfers 和 workIncome，核对来源、平台、金额、日期和关联记录，确认日记未变。两端数字编号碰巧相同或日报重新编号时，相关流水可能获得以 `cutover:` 开头的新编号。查看 `counts.remapped` 数量，按上述信息逐笔核对。已写新账时 verify 不会再声称与切换时完全一致。
 
 ## 第四步，改为云端发、电脑收
 
@@ -56,6 +56,6 @@ Use this **once for finance only** if both devices have entries. Back up and ver
 
 Sign in on the existing cloud profile with the same account. Run the preview above with the received mirror. Compare transaction counts, income and expense in cents, work days, bank changes and transfers. Stop on conflict. Different reports for one platform and day, uncertain duplicate payments, incompatible payroll settings and unverified account matches need human review. Confirm only the exact preview hash. Apply once, verify and query the results. A replay writes nothing. Later edits invalidate the original equality check.
 
-Check the `remapped` count. Numeric ID collisions and reassigned work reports can give transactions a new `cutover:` ID. Verify their source, platform, amount, date and links to the original events. Verify that the journal is unchanged.
+A preview always reports `written: 0`. Compare the proposed `wouldWrite` with `written` after applying. Both include related records. Check `counts.remapped` for reassigned IDs. Numeric ID collisions and reassigned work reports can give transactions a new `cutover:` ID. Verify their source, platform, amount, date and links to the original events. Verify that the journal is unchanged.
 
 For ongoing use create a different [one-way mirror](MIRROR.md), this time published by Luna. Test delivery to an isolated desktop first. Check entries after restart and on a second pull. Ask before replacing any local differences. No external provider, transfer schedule, bank automation or journal sharing is enabled by these commands.
