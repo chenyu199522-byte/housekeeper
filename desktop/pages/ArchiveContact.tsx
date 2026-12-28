@@ -53,30 +53,30 @@ export function ArchiveCard({record, category, group, onOpen}: ContactProps & {o
   const {identity, kind, Icon, caption} = contactPresentation(record, category);
   return <button type="button" className="ar-card" data-kind={kind} aria-label={`打开档案：${record.name}`} aria-description={identity || category} onClick={onOpen}>
     <span className="ar-card-top"><span className="ar-emblem"><Icon size={22}/></span><span>{category}</span></span>
-    <strong className="ar-title">{identity || record.name}</strong>
-    {identity && <span className="ar-name">{record.name}</span>}
+    <strong translate="no" className="ar-title">{identity || record.name}</strong>
+    {identity && <span translate="no" className="ar-name">{record.name}</span>}
     {record.cover && <img className="ar-cover" src={record.cover} alt="" loading="lazy"/>}
-    <span className="ar-card-foot"><span>{group || (caption !== identity && caption) || record.phone || record.email}</span><ChevronRight size={17}/></span>
+    <span className="ar-card-foot"><span translate="no">{group || (caption !== identity && caption) || record.phone || record.email}</span><ChevronRight size={17}/></span>
   </button>;
 }
 
 function Fields({title, rows}: {title: string; rows: Line[]}) {
   if (!rows.length) return null;
   return <section className="ar-section"><h4>{title}</h4><dl>{rows.map((row, index) =>
-    <div className="ar-line" key={index}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl></section>;
+    <div className="ar-line" key={index}><dt>{row.label}</dt><dd translate="no">{row.value}</dd></div>)}</dl></section>;
 }
 
 export function ArchiveDetails({record, category, group}: ContactProps) {
   const {identity, kind, Icon, contacts, details, notes, sources} = contactPresentation(record, category);
   return <article className="ar-details" data-kind={kind}>
     <header className="ar-hero"><span className="ar-emblem"><Icon size={28}/></span><div>
-      {identity && <strong className="ar-title">{identity}</strong>}
-      <h3 className={identity ? 'ar-name' : 'ar-title'}>{record.name}</h3>
+      {identity && <strong translate="no" className="ar-title">{identity}</strong>}
+      <h3 translate="no" className={identity ? 'ar-name' : 'ar-title'}>{record.name}</h3>
       <p className="ar-meta">类别：{category}{group && <span>分组：{group}</span>}</p>
     </div></header>
     <Fields title="联系方式" rows={contacts}/>
     <Fields title="机构与档案资料" rows={details}/>
-    {notes.length > 0 && <section className="ar-section"><h4>简介</h4><p>{notes.join('\n')}</p></section>}
+    {notes.length > 0 && <section className="ar-section"><h4>简介</h4><p translate="no">{notes.join('\n')}</p></section>}
     {record.cover && <details className="ar-section ar-original"><summary>查看名片或资料原图</summary><img src={record.cover} alt={record.name + "的档案封面"}/></details>}
     <Fields title="资料来源" rows={sources}/>
   </article>;

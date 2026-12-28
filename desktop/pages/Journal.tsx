@@ -867,7 +867,7 @@ const JournalView: React.FC<JournalProps & Pick<ReturnType<typeof useTranslation
           </time>
           {entry.mood && <EmojiGlyph emoji={resolveMoodEmoji(entry.mood)} size={17} />}
         </span>
-        <span className="journal-entry-preview line-clamp-2">
+        <span className="journal-entry-preview line-clamp-2" translate="no">
           {preview || t('journalPlaceholder', lang)}
         </span>
       </button>

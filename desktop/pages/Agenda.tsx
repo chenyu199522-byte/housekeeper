@@ -62,6 +62,16 @@ const isSameDay = (d1: Date, d2: Date) => {
     d1.getFullYear() === d2.getFullYear();
 };
 
+// Each day column has 24 wall-clock hours, even when the UTC offset changes.
+// The caller has already limited the events to those overlapping this date.
+const eventGridPosition = (day: Date, start: Date, end: Date) => {
+  const top = isSameDay(start, day) ? start.getHours() * 60 + start.getMinutes() : 0;
+  const bottom = isSameDay(end, day) ? end.getHours() * 60 + end.getMinutes() : 1440;
+  const height = Math.min(1440 - top, Math.max(30, bottom - top));
+  // Padding alone can exceed the remaining space just before midnight.
+  return {top, height, ...(height < 30 ? {paddingBlock: 0, minHeight: 0} : {})};
+};
+
 const formatTime = (dateStr: string) => {
   return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
@@ -474,7 +484,9 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
     const last=addDays(first,miniMonthSlots-1);
     const from=view==='day'?currentDate:view==='week'?getWeekStart(currentDate):monthStart;
     const to=view==='day'?currentDate:view==='week'?addDays(from,6):addDays(monthStart,miniMonthDays-1);
-    const startKey=localDateKey(from),endKey=localDateKey(to);
+    // Both ranges exclude their end. Local midnights can be 23 or 25 hours apart.
+    const viewStart=new Date(from.getFullYear(),from.getMonth(),from.getDate());
+    const viewEnd=new Date(to.getFullYear(),to.getMonth(),to.getDate()+1);
     const needle=searchText(query);
     const categoryCounts=new Map<string,number>();
     const byDay=new Map<string,CalendarEvent[]>();
@@ -482,7 +494,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
     let scopeCount=0,matchingCount=0;
     for(const {event,start,end,categoryId:id,searchFields} of orderedEvents){
       if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))continue;
-      const inView=view==='list'||(localDateKey(start)<=endKey && localDateKey(end)>=startKey);
+      const inView=view==='list'||(start<viewEnd && end>viewStart);
       if(inView)scopeCount++;
       if(needle && !searchFields.some(value=>value.includes(needle)))continue;
       if(inView)categoryCounts.set(id,(categoryCounts.get(id)||0)+1);
@@ -491,7 +503,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
       if(inView)matchingCount++;
       const day=new Date(start.getFullYear(),start.getMonth(),start.getDate());
       if(day<first)day.setTime(first.getTime());
-      for(;day<=last&&day<=end;day.setDate(day.getDate()+1)){
+      for(;day<=last&&day<end;day.setDate(day.getDate()+1)){
         const key=localDateKey(day);
         if(!byDay.has(key))byDay.set(key,[]);
         byDay.get(key)!.push(event);
@@ -681,7 +693,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                     return (
                       <button type="button"
                         key={ev.id}
-                        title={formatTime(ev.start)+' · '+ev.title}
+                        translate="no" title={formatTime(ev.start)+' · '+ev.title}
                         draggable
                         onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
                         onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }}
@@ -780,15 +792,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                     const evEnd = new Date(ev.end);
                     const categoryColor = getEventCategoryColor(ev);
 
-                    // Calculate start/end for this specific day column
-                    const dayStart = new Date(day); dayStart.setHours(0, 0, 0, 0);
-                    const dayEnd = new Date(day); dayEnd.setHours(23, 59, 59, 999);
-
-                    const effectiveStart = evStart < dayStart ? dayStart : evStart;
-                    const effectiveEnd = evEnd > dayEnd ? dayEnd : evEnd;
-
-                    const startMinutes = effectiveStart.getHours() * 60 + effectiveStart.getMinutes();
-                    const duration = (effectiveEnd.getTime() - effectiveStart.getTime()) / (1000 * 60);
+                    const position = eventGridPosition(day, evStart, evEnd);
 
                     return (
                       <button type="button"
@@ -796,16 +800,15 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                         draggable
                         onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
                         onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }}
-                        title={formatTime(ev.start)+' – '+formatTime(ev.end)+' · '+ev.title}
-                        data-agenda-block={duration < 48 ? 'title' : 'time'}
+                        translate="no" title={formatTime(ev.start)+' – '+formatTime(ev.end)+' · '+ev.title}
+                        data-agenda-block={position.height < 48 ? 'title' : 'time'}
                         className="text-left absolute left-1 right-1 rounded-lg p-2 text-xs border-l-4 shadow-lg cursor-pointer hover:brightness-110 hover:z-10 transition-all overflow-hidden active:cursor-grabbing"
                         style={{
-                          top: `${startMinutes}px`,
-                          height: `${Math.max(duration, 30)}px`, // Min height 30px
+                          ...position,
                           ...eventCardStyle(categoryColor)
                         }}
                       >
-                        <div className="font-bold truncate flex items-center gap-1">
+                        <div translate="no" className="font-bold truncate flex items-center gap-1">
                           {ev.title}
                         </div>
                         <div className="text-xs text-[color:var(--hk-muted)] truncate">
@@ -891,14 +894,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                 const evEnd = new Date(ev.end);
                 const categoryColor = getEventCategoryColor(ev);
 
-                const dayStart = new Date(day); dayStart.setHours(0, 0, 0, 0);
-                const dayEnd = new Date(day); dayEnd.setHours(23, 59, 59, 999);
-
-                const effectiveStart = evStart < dayStart ? dayStart : evStart;
-                const effectiveEnd = evEnd > dayEnd ? dayEnd : evEnd;
-
-                const startMinutes = effectiveStart.getHours() * 60 + effectiveStart.getMinutes();
-                const duration = (effectiveEnd.getTime() - effectiveStart.getTime()) / (1000 * 60);
+                const position = eventGridPosition(day, evStart, evEnd);
 
                 return (
                   <button type="button"
@@ -906,24 +902,23 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData("text/plain", ev.id)}
                     onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }}
-                    title={formatTime(ev.start)+' – '+formatTime(ev.end)+' · '+ev.title}
-                    data-agenda-block={duration < 50 ? 'title' : duration < 74 ? 'time' : duration < 98 ? 'description' : 'full'}
+                    translate="no" title={formatTime(ev.start)+' – '+formatTime(ev.end)+' · '+ev.title}
+                    data-agenda-block={position.height < 50 ? 'title' : position.height < 74 ? 'time' : position.height < 98 ? 'description' : 'full'}
                     className="text-left absolute left-2 right-2 rounded-lg p-3 text-sm border-l-4 shadow-lg cursor-pointer hover:brightness-110 hover:z-10 transition-all overflow-hidden active:cursor-grabbing"
                     style={{
-                      top: `${startMinutes}px`,
-                      height: `${Math.max(duration, 30)}px`,
+                      ...position,
                       ...eventCardStyle(categoryColor)
                     }}
                   >
-                    <div className="font-bold truncate flex items-center gap-2">
+                    <div translate="no" className="font-bold truncate flex items-center gap-2">
                       <GripVertical size={14} className="opacity-50" />
                       {ev.title}
                     </div>
                     <div className="text-xs text-[color:var(--hk-muted)] truncate pl-5">
                       {evStart.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {evEnd.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
-                    {ev.description && <div className="text-xs text-[color:var(--hk-muted)] mt-1 line-clamp-1 pl-5">{ev.description}</div>}
-                    {ev.location && <div className="text-xs text-[color:var(--hk-muted)] mt-1 flex items-center gap-1 pl-5"><MapPin size={10} /> {ev.location}</div>}
+                    {ev.description && <div translate="no" className="text-xs text-[color:var(--hk-muted)] mt-1 line-clamp-1 pl-5">{ev.description}</div>}
+                    {ev.location && <div translate="no" className="text-xs text-[color:var(--hk-muted)] mt-1 flex items-center gap-1 pl-5"><MapPin size={10} /> {ev.location}</div>}
                   </button>
                 );
               })}
@@ -979,10 +974,10 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                     <div className="w-1 h-12 rounded-full" style={{ backgroundColor: categoryColor }}></div>
 
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-bold text-lg text-white truncate group-hover:text-primary transition-colors">{ev.title}</h4>
+                      <h4 translate="no" className="font-bold text-lg text-white truncate group-hover:text-primary transition-colors">{ev.title}</h4>
                       <div className="flex items-center gap-3 text-sm text-slate-300">
                         <span className="flex items-center gap-1"><Clock size={14} /> {formatTime(ev.start)} - {formatTime(ev.end)}</span>
-                        {ev.location && <span className="flex items-center gap-1 truncate"><MapPin size={14} /> {ev.location}</span>}
+                        {ev.location && <span translate="no" className="flex items-center gap-1 truncate"><MapPin size={14} /> {ev.location}</span>}
                       </div>
                     </div>
 
@@ -1227,7 +1222,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
       {/* --- DETAIL MODAL --- */}
       <ModalPortal onEscape={() => setSelectedEvent(null)}>{selectedEvent && <>
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-4 animate-fade-in">
-            <div role="dialog" aria-modal="true" aria-label={selectedEvent.title} data-hk-modal-focus tabIndex={-1} className="glass-panel fl-organize-dialog rounded-3xl w-full max-w-2xl shadow-2xl relative overflow-hidden flex flex-col md:flex-row max-h-[90vh] animate-scale-in">
+            <div role="dialog" aria-modal="true" translate="no" aria-label={selectedEvent.title} data-hk-modal-focus tabIndex={-1} className="glass-panel fl-organize-dialog rounded-3xl w-full max-w-2xl shadow-2xl relative overflow-hidden flex flex-col md:flex-row max-h-[90vh] animate-scale-in">
               <button aria-label={t('vaultInfoClose', lang)} onClick={() => setSelectedEvent(null)} className="absolute top-4 right-4 z-20 bg-black/20 p-2 rounded-full text-white hover:bg-white/20 backdrop-blur-sm transition-colors"><X size={20} /></button>
 
               <div className="p-8 flex-1 overflow-y-auto custom-scrollbar">
@@ -1245,7 +1240,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                   </div>
                 </div>
 
-                <h2 className="text-4xl font-display font-bold mb-8 leading-tight">{selectedEvent.title}</h2>
+                <h2 translate="no" className="text-4xl font-display font-bold mb-8 leading-tight">{selectedEvent.title}</h2>
 
                 <div className="space-y-6">
                   <div className="flex items-start gap-4 group">
@@ -1276,7 +1271,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                       <div className="bg-white/5 p-3 rounded-xl text-emerald-400 group-hover:bg-emerald-500/20 transition-colors"><MapPin size={20} /></div>
                       <div>
                         <p className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">{t('location', lang)}</p>
-                        <p className="text-white font-medium break-words">{selectedEvent.location}</p>
+                        <p translate="no" className="text-white font-medium break-words">{selectedEvent.location}</p>
                         {mapLink}
                       </div>
                     </div>
@@ -1287,7 +1282,7 @@ const Agenda: React.FC<AgendaProps> = ({ user, initialEventId, onInitialEventHan
                       <div className="bg-white/5 p-3 rounded-xl text-pink-400 group-hover:bg-pink-500/20 transition-colors"><AlignLeft size={20} /></div>
                       <div>
                         <p className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">{t('description', lang)}</p>
-                        <p className="text-slate-300 leading-relaxed whitespace-pre-wrap">{selectedEvent.description}</p>
+                        <p translate="no" className="text-slate-300 leading-relaxed whitespace-pre-wrap">{selectedEvent.description}</p>
                       </div>
                     </div>
                   )}

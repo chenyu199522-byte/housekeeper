@@ -42,7 +42,7 @@ const HabitCalendar: React.FC<Props> = ({ habit, today, streak, consistency, bus
   return (
     <article className="habit-calendar" data-habit-id={habit.id} style={{ "--habit-color": habit.color, "--habit-date-ink": ink } as React.CSSProperties}>
       <header>
-        <h3 title={habit.title}>{habit.title}</h3>
+        <h3 translate="no" title={habit.title}>{habit.title}</h3>
         <button className="habit-delete" aria-label={`删除习惯：${habit.title}`} disabled={busy} onClick={onDelete}><Trash2 size={14} /></button>
       </header>
       <div className="habit-calendar-meta"><span>连续 {streak} 天 · 完成率 {consistency}%</span>

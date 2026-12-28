@@ -7,10 +7,10 @@
 1. 在云端和电脑各准备一个已存在、空白、私有的本机镜像目录，两边可以不同。另选一个双方都能访问的**独立空白**私人中转目录，每个空间专用一个。三个目录都不要选正式账本目录、完整备份目录、密钥所在目录或其他目录的上级。使用规范绝对路径，不使用符号链接。中转目录也可由用户手动搬运其中的 `.hko` 文件到另一端，不要搬运登录文件。
 2. 先按 MIRROR.md 建立云端单向空间并核对范围。以下以已确认的 `finance` 为例，只传财务范围。更换范围须重新确认。首次有电脑独有数据时先预览差异、补齐并读回，在确认前保留两端的独立备份。
 3. 通过可信的本机方式将同一个同步账号、口令和配对密钥交给各端。私有标准输入为单个 JSON 对象，字段为 `account`、`password`、`key`。推荐由密钥管理器通过管道传入。命令中的 `pairing.json` 仅代表受限权限的本机输入，必须远离所有共享目录和源码。不要把密钥发到聊天、环境变量、命令参数或日志。
-4. 发布一次后用 `push` 投递。下方示例假设对两端而言中转目录是可见的私有文件夹。可用后面的 rclone 方案替换。
+4. 发布一次后用 `push` 投递。下方示例假设两端能访问同一私有中转目录，也可用后面的 rclone 方案。每台机器分别设置自己的 `LUNA_HOME`。下文的 `$cloudId` 和 `$pcId` 都是本端资料编号，不能填目录路径。
 
 ```bash
-node luna.cjs sync run --user "$cloudProfile"
+node luna.cjs sync run --user "$cloudId"
 node relay.cjs push --folder "$cloudFolder" --remote "$privateHandoff" --scope finance < pairing.json
 ```
 
@@ -26,8 +26,8 @@ Get-Content -LiteralPath $PairingFile -Raw -Encoding UTF8 |
 
 ```bash
 node relay.cjs pull --folder "$pcFolder" --remote "$privateHandoff" --scope finance < pairing.json
-node luna.cjs sync join --mirror --user "$pcProfile" --folder "$pcFolder" --scope finance < pairing.json
-node luna.cjs sync run --user "$pcProfile"
+node luna.cjs sync join --mirror --user "$pcId" --folder "$pcFolder" --scope finance < pairing.json
+node luna.cjs sync run --user "$pcId"
 ```
 
 ## 可选的已授权 Google Drive
@@ -50,6 +50,8 @@ node luna.cjs sync run --user "$pcProfile"
 - 隔离测试命令为 `node --test relay-test.cjs`。不访问现有配置、真实银行或云盘。
 
 ## English
+
+Set `LUNA_HOME` to the local data directory on each endpoint. Use the local profile ID for `$cloudId` on the publisher and `$pcId` on a Luna receiver.
 
 Run on demand with Node 24. Use **one private local mirror directory on each endpoint** and a separate, dedicated, user-authorized transport directory. For a preconfigured Google Drive remote, supply `--remote name:private/path --rclone /absolute/path/to/rclone` instead of a local transport path. Keep the JSON credentials (`account`, `password`, `key`) on each endpoint and pass them via private stdin. Never put pairing secrets in the relay. Select the same approved scope on both sides.
 

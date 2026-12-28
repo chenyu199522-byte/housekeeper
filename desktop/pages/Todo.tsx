@@ -556,7 +556,7 @@ const Todo: React.FC<TodoProps> = ({ user }) => {
                         return (
                             <div key={`line-${index}`} className="flex gap-2">
                                 <span className="font-semibold">{orderedMatch[1]}.</span>
-                                <span className="flex-1 break-words">{orderedMatch[2]}</span>
+                                <span translate="no" className="flex-1 break-words">{orderedMatch[2]}</span>
                             </div>
                         );
                     }
@@ -565,12 +565,12 @@ const Todo: React.FC<TodoProps> = ({ user }) => {
                         return (
                             <div key={`line-${index}`} className="flex gap-2">
                                 <span className="font-semibold">-</span>
-                                <span className="flex-1 break-words">{bulletMatch[1]}</span>
+                                <span translate="no" className="flex-1 break-words">{bulletMatch[1]}</span>
                             </div>
                         );
                     }
                     return (
-                        <div key={`line-${index}`} className="break-words">
+                        <div key={`line-${index}`} translate="no" className="break-words">
                             {line}
                         </div>
                     );
@@ -1036,7 +1036,7 @@ const Todo: React.FC<TodoProps> = ({ user }) => {
                                         <div className="flex items-center justify-between gap-2 mb-3">
                                             {checklistEdit?.checklistId === checklist.id && !checklistEdit.itemId ? renderChecklistEditor('清单标题') : (
                                                 <button onClick={() => beginChecklistEdit(checklist)} title="编辑清单标题" className="group min-w-0 flex-1 flex items-center gap-2 text-left font-bold text-lg">
-                                                    <span className="break-words min-w-0">{checklist.title}</span><Edit2 size={14} className="shrink-0 opacity-70 group-hover:opacity-100 group-focus-within:opacity-100"/>
+                                                    <span translate="no" className="break-words min-w-0">{checklist.title}</span><Edit2 size={14} className="shrink-0 opacity-70 group-hover:opacity-100 group-focus-within:opacity-100"/>
                                                 </button>
                                             )}
                                             <div className="flex items-center gap-2 shrink-0">
@@ -1077,7 +1077,7 @@ const Todo: React.FC<TodoProps> = ({ user }) => {
                                                         </button>
                                                         {checklistEdit?.checklistId === checklist.id && checklistEdit.itemId === item.id ? renderChecklistEditor('清单条目') : (
                                                             <button onClick={() => beginChecklistEdit(checklist, item)} title="编辑清单条目" className={`flex-1 min-w-0 text-left break-words text-sm ${item.isChecked ? 'line-through todo-muted' : ''}`}>
-                                                                {item.text}
+                                                                <span translate="no">{item.text}</span>
                                                             </button>
                                                         )}
                                                         <button

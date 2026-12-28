@@ -116,8 +116,8 @@ export default function BookEntryForm({books,userId,today,lang,onClose,onOpen,on
         onClick={()=>onOpen(book)}>
         <BookOpen className="shrink-0 text-amber-300" size={17}/>
         <span className="min-w-0 flex-1">
-          <strong className="block truncate text-white">{book.title}</strong>
-          <span className="block text-xs text-slate-300 truncate">{[
+          <strong translate="no" className="block truncate text-white">{book.title}</strong>
+          <span translate="no" className="block text-xs text-slate-300 truncate">{[
             cleanBookAuthor(book.author)||(cn?'作者未知':'Unknown author'),
             book.pageCount && (book.pageCount+(cn?' 页':' pages')),book.addedAt?.slice(0,10)
           ].filter(Boolean).join(' · ')}</span>
@@ -151,7 +151,7 @@ export default function BookEntryForm({books,userId,today,lang,onClose,onOpen,on
               placeholder={cn?'书名：夜航日志\n作者：沈川\n页数：280':'Title: Night Journal\nAuthor: Shen Chuan\nPages: 280'}
               className={field+' mt-2 resize-none'}/>
           </label>
-          {info.title && <p className="text-sm break-words text-slate-200">{[info.title,info.author,
+          {info.title && <p translate="no" className="text-sm break-words text-slate-200">{[info.title,info.author,
             info.pages && info.pages+(cn?' 页':' pages')].filter(Boolean).join(' · ')}</p>}
         </> : mode==='recent' ? (
           recent.length ? shelfRecords(recent) : <p className="text-sm text-slate-300 p-4">{t('noBooks')}</p>

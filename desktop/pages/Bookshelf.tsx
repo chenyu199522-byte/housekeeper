@@ -26,13 +26,13 @@ function BookCover({ book }: { book: Book }) {
   const ink = (book.title.charCodeAt(0) || 0) % 4;
   return <>
     <div className="shelf-edition" data-ink={ink} aria-hidden="true">
-      <span className="shelf-edition-title">{book.title}</span>
-      <span className="shelf-edition-author">{book.author}</span>
+      <span translate="no" className="shelf-edition-title">{book.title}</span>
+      <span translate="no" className="shelf-edition-author">{book.author}</span>
     </div>
     {book.cover && <img
       key={book.cover}
       src={book.cover}
-      alt={book.title}
+      translate="no" alt={book.title}
       className="absolute inset-0 w-full h-full object-cover pointer-events-none"
       onError={e => { e.currentTarget.hidden = true; }}
     />}
@@ -640,7 +640,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({ user }) => {
                 <button
                   key={book.id}
                   type="button"
-                  aria-label={[book.title, book.author].filter(Boolean).join(' · ')}
+                  translate="no" aria-label={[book.title, book.author].filter(Boolean).join(' · ')}
                   draggable={canDrag}
                   onDragStart={(e) => handleDragStart(e, book)}
                   onDragOver={(e) => handleDragOver(e, book.id)}
@@ -722,7 +722,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({ user }) => {
       {/* Book Details Modal */}
       <ModalPortal onEscape={() => showDeleteConfirm ? setShowDeleteConfirm(false) : finishEdit ? setFinishEdit(null) : setSelectedBook(null)}>{selectedBook && <>
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md p-4 animate-fade-in">
-            <div role="dialog" aria-modal="true" aria-label={selectedBook.title} data-hk-modal-focus tabIndex={-1} className="glass-panel p-6 rounded-3xl w-full max-w-lg shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar relative">
+            <div role="dialog" aria-modal="true" translate="no" aria-label={selectedBook.title} data-hk-modal-focus tabIndex={-1} className="glass-panel p-6 rounded-3xl w-full max-w-lg shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar relative">
               <button
                 aria-label={t('vaultInfoClose', lang)} onClick={() => setSelectedBook(null)}
                 className="absolute top-4 right-4 text-slate-300 hover:text-white z-10"
@@ -734,8 +734,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({ user }) => {
                 <div className="relative w-32 h-48 rounded-lg shadow-2xl overflow-hidden mb-4 border border-white/10">
                   <BookCover book={selectedBook} />
                 </div>
-                <h2 className="text-xl font-bold text-white text-center">{selectedBook.title}</h2>
-                <p className="text-slate-400 text-center">{selectedBook.author}</p>
+                <h2 translate="no" className="text-xl font-bold text-white text-center">{selectedBook.title}</h2>
+                <p translate="no" className="text-slate-400 text-center">{selectedBook.author}</p>
                 {selectedBook.pageCount && (
                   <p className="text-xs text-slate-500 mt-1">{selectedBook.pageCount} {t('pages', lang)}</p>
                 )}

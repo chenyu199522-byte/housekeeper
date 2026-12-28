@@ -40,7 +40,7 @@ node luna.cjs cutover apply --user "$cloudId" --folder "$received" --sha256 "$pr
 node luna.cjs cutover verify --user "$cloudId" --folder "$received" < intake.json
 ```
 
-预览变化需重新核对。成功后对同一份重复提交写入 0，后续新增记录不会被旧包回滚。还要独立查询 transactions、transfers 和 workIncome，核查原始编号、金额、日期及日记未变。已写新账时 verify 不会再声称与切换时完全一致。
+预览变化需重新核对。成功后对同一份重复提交写入 0，后续新增记录不会被旧包回滚。还要独立查询 transactions、transfers 和 workIncome，核对来源、平台、金额、日期和关联记录，确认日记未变。两端数字编号碰巧相同或日报重新编号时，相关流水可能获得以 `cutover:` 开头的新编号。查看 `remapped` 数量，按上述信息逐笔核对。已写新账时 verify 不会再声称与切换时完全一致。
 
 ## 第四步，改为云端发、电脑收
 
@@ -55,5 +55,7 @@ Check `backup.ok` after applying. The first successful intake attempts a local e
 Use this **once for finance only** if both devices have entries. Back up and verify both originals first. Leave live databases, exports and credentials out of shared storage. Import a sealed desktop export into a new private Luna copy on that computer. Use a separate manual finance publisher on the copy, as shown above. Transfer only its signed encrypted mirror using a dedicated private folder or the [relay](RELAY.md). Deliver the disposable pairing credentials separately. Check the generation and hash against the sender.
 
 Sign in on the existing cloud profile with the same account. Run the preview above with the received mirror. Compare transaction counts, income and expense in cents, work days, bank changes and transfers. Stop on conflict. Different reports for one platform and day, uncertain duplicate payments, incompatible payroll settings and unverified account matches need human review. Confirm only the exact preview hash. Apply once, verify and query the results. A replay writes nothing. Later edits invalidate the original equality check.
+
+Check the `remapped` count. Numeric ID collisions and reassigned work reports can give transactions a new `cutover:` ID. Verify their source, platform, amount, date and links to the original events. Verify that the journal is unchanged.
 
 For ongoing use create a different [one-way mirror](MIRROR.md), this time published by Luna. Test delivery to an isolated desktop first. Check entries after restart and on a second pull. Ask before replacing any local differences. No external provider, transfer schedule, bank automation or journal sharing is enabled by these commands.
