@@ -160,3 +160,33 @@ button.nf-amt:hover{color:white}
  .nf-head:has(.nf-guide){flex-wrap:wrap;gap:4px 9px}
  .nf-head .nf-guide{flex-basis:100%;text-align:left}
 }
+
+/* Expense overview only. Keep a fixed stop for the merchant and align
+   categories across cards whether or not a purchase earns rewards. */
+.nf .nf-merchants{grid-template-columns:minmax(0,28%) minmax(0,66%)}
+.nf .nf-merchants .nf-caption>span{-webkit-line-clamp:3}
+.nf .nf-merchants .nf-parts .nf-detail{
+ display:grid;grid-template-columns:minmax(0,27%) minmax(0,1fr) fit-content(29%);
+ column-gap:clamp(12px,1.65cqi,32px);padding-block:3px
+}
+.nf-merchant{
+ justify-self:start;min-width:0;max-width:100%;overflow-wrap:anywhere;
+ color:var(--aw-text);font-size:clamp(12.5px,1.02cqi,15px);font-weight:520;line-height:1.35
+}
+.nf .nf-merchants .nf-cat{justify-self:start;max-width:100%;flex-wrap:wrap;row-gap:1px}
+.nf .nf-merchants .nf-topic{column-gap:clamp(12px,1.35cqi,24px)}
+.nf .nf-merchants .nf-detail .nf-amt{justify-self:end;max-width:100%}
+@container flow (max-width:1050px){
+ .nf .nf-merchants .nf-origin{flex-direction:column;align-items:flex-start;gap:3px}
+ .nf .nf-merchants{grid-template-columns:minmax(0,22%) minmax(0,74%)}
+ .nf .nf-merchants .nf-parts .nf-detail{column-gap:12px}
+}
+@container flow (max-width:750px){
+ .nf .nf-merchants .nf-cat{display:flex;text-align:left;gap:1px 4px}
+ .nf .nf-merchants .nf-topic{flex-direction:column;align-items:flex-start;gap:1px}
+ .nf .nf-merchants .nf-line-reward small{white-space:normal}
+}
+@container flow (max-width:480px){
+ .nf .nf-merchants .nf-parts .nf-detail{column-gap:8px;grid-template-columns:minmax(0,26%) minmax(0,1fr) fit-content(32%)}
+ .nf-merchant{font-size:12px}
+}

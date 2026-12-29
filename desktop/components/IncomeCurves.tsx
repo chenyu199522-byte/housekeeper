@@ -5,7 +5,7 @@ import type {User} from '../types'
 import type {RewardRow} from '../services/rewardAssets'
 import {earnedSources,cashbackRows,incomeRowsForAccount} from '../services/flowEarnings'
 import {groupExpenseItems} from './AssetFlowBoard'
-import type {buildAssetFlow} from '../services/assetFlow'
+import type {AssetExpenseItem,buildAssetFlow} from '../services/assetFlow'
 import {FlowOriginPicture,flowIdentities} from './FlowOriginPicture'
 import {FlowDetailDialog,type FlowLine} from './FlowDetailDialog'
 import {platformRewardHint,rewardHint} from '../services/flowPurchaseReward'
@@ -51,7 +51,10 @@ function Paths({stamp,hot}){
     for(const entry of group.querySelectorAll('.nf-node')){
      const source=entry.querySelector('.nf-origin'),key=(entry as HTMLElement).dataset.node
      for(const detail of entry.querySelectorAll('.nf-detail')){
+       const merchant=detail.querySelector('.nf-merchant')
        const cat=detail.querySelector('.nf-cat'),amt=detail.querySelector('.nf-amt')
+       if(merchant)link(source,merchant,tone,key)
+       const start=merchant||source
        const reward=detail.querySelector('.nf-line-reward')
        if(reward&&cat){
          const label=bounds(cat),benefit=bounds(reward)
@@ -59,15 +62,15 @@ function Paths({stamp,hot}){
            // A wrapped label forms one junction. Stop at the outer text edge.
            const joint={left:Math.min(label.left,benefit.left),right:Math.max(label.right,benefit.right),
              top:label.top,height:benefit.bottom-label.top}
-           link(source,joint,tone,key)
+           link(start,joint,tone,key)
            link(joint,amt,tone,key)
          }else{
-           link(source,cat,tone,key)
+           link(start,cat,tone,key)
            link(cat,reward,tone,key)
            link(reward,amt,tone,key)
          }
        }else{
-         link(source,cat,tone,key)
+         link(start,cat,tone,key)
          link(cat,amt,tone,key)
        }
        link(amt,sum,tone,key,1)
@@ -82,7 +85,7 @@ function Paths({stamp,hot}){
   }
   draw()
   if(typeof ResizeObserver==='undefined')return;const obs=new ResizeObserver(draw)
-  for(const t of el.querySelectorAll('.nf-group,.nf-node,.nf-origin,.nf-cat,.nf-line-reward,.nf-detail,.nf-amt,.nf-sum,.nf-net'))obs.observe(t)
+  for(const t of el.querySelectorAll('.nf-group,.nf-node,.nf-origin,.nf-merchant,.nf-cat,.nf-line-reward,.nf-detail,.nf-amt,.nf-sum,.nf-net'))obs.observe(t)
   obs.observe(el)
   window.addEventListener('resize',draw)
   return ()=>{obs.disconnect();window.removeEventListener('resize',draw)}
@@ -91,10 +94,37 @@ function Paths({stamp,hot}){
   <path key={i} d={d} className={tone+' nf-l'+layer+(hot&&(key===hot||(!key&&hot.startsWith(tone)))?' highlight':hot?' dim':'')}/>)}</svg>
 }
 
-type Part={label:string;amount:number;count:number;rows:FlowLine[]}
+type Part={label:string;merchant?:string;amount:number;count:number;rows:FlowLine[]}
 type Node={card:{id:string;name:string;account?:string;sourceId?:string};categories:Part[];amount:number}
 type Props={key?:string;user:User;balances:ReadonlyMap<string,RewardRow>;model:ReturnType<typeof buildAssetFlow>;hidden:boolean;cash:boolean;account:string;filterAccountId?:string;range:string;
  onAccount:(id:string)=>void;money:(cents:number)=>string;nameFor:(id:string)=>string|undefined}
+
+function expenseBranches(items:AssetExpenseItem[],scoped:boolean):Part[]{
+ // Keep the model's merchant names and category order. Daily items for the
+ // same merchant can have different settlement states, each with its own award.
+ return groupExpenseItems(items).flatMap(({item,parts})=>{
+   const branches=new Map<string|undefined,Part>()
+   for(const part of parts){
+     const merchant=scoped?undefined:part.merchant.trim()
+     let branch=branches.get(merchant)
+     if(!branch){
+       branch={label:item.kind,merchant,amount:0,count:0,rows:[]}
+       branches.set(merchant,branch)
+     }
+     branch.amount-=part.cents
+     branch.count+=part.count
+     for(const l of part.details?.length?part.details:[{...part,day:''}]){
+       branch.rows.push({
+         date:l.day,name:(l.merchant||item.kind)+(l.count>1?' × '+l.count:''),amount:-l.cents,count:l.count,
+         reward:'reward' in l?l.reward:undefined,
+         platformReward:'platformReward' in l?l.platformReward:undefined,
+         status:l.status==='scheduled'?'计划支出':l.status==='pending'?'待入账':l.status==='posted-review'?'银行已入账 · 待核对':l.status==='refund'?'退款':''
+       })
+     }
+   }
+   return [...branches.values()]
+ })
+}
 
 function OriginButton({card,identity,open,action,toggle,visit}:{
  card:Node['card'];identity?:React.ComponentProps<typeof FlowOriginPicture>['identity'];open?:boolean;action:string;toggle?:()=>void;visit?:()=>void
@@ -147,6 +177,7 @@ function FlowBranch({card,part,income,byTransaction,scoped,hidden,money,onAccoun
    {row?<><span>{row.name||part.label}</span><small>{fmt(row.date)||part.label}</small></>:<><C/><span>{part.label}</span><small>{part.count} 笔</small></>}
   </Label>
  return <div className="nf-detail">
+  {part.merchant!==undefined&&<bdi className="nf-merchant" translate="no" title={part.merchant||undefined}>{part.merchant||'—'}</bdi>}
   {hint||partner?<div className="nf-topic">{category}
     <Label type={scoped?'button':undefined} className="nf-line-reward" data-reward={hint?.type||'platform'} onClick={inspect}
       aria-label={scoped?[hint?.text,hint?.status,partner?.text].filter(Boolean).join('，')+'，查看明细':undefined}
@@ -179,15 +210,9 @@ export function IncomeCurves({user,balances,model,hidden,cash,account,filterAcco
   }))
   return {card:card(x),categories,amount:categories.reduce((v,i)=>v+i.amount,0)}
  }).filter(x=>x.categories.length)
+ const scoped=!!filterAccountId
  const expenses:Node[]=expenseRows.map(x=>{
-   const categories=groupExpenseItems(x.items).map(({item,parts})=>({
-    label:item.kind,amount:-item.cents,count:item.count,rows:parts.flatMap(r=>(r.details?.length?r.details:[{...r,day:''}]).map(l=>({
-      date:l.day,name:(l.merchant||item.kind)+(l.count>1?' × '+l.count:''),amount:-l.cents,count:l.count,
-      reward:'reward' in l?l.reward:undefined,
-      platformReward:'platformReward' in l?l.platformReward:undefined,
-      status:l.status==='scheduled'?'计划支出':l.status==='pending'?'待入账':l.status==='posted-review'?'银行已入账 · 待核对':l.status==='refund'?'退款':''
-    })))
-   }))
+   const categories=expenseBranches(x.items,scoped)
    return {card:card(x),categories,amount:categories.reduce((s,i)=>s+i.amount,0)}
  })
  const groups=(cash?[true]:[true,false]).map(income=>{
@@ -197,14 +222,13 @@ export function IncomeCurves({user,balances,model,hidden,cash,account,filterAcco
    return {income,nodes,total,count}
  })
  const money=n=>hidden?'••••':(n>0?'+':n<0?'−':'')+format(Math.abs(n))
- const scoped=!!filterAccountId
  const hasCards=groups.some(g=>g.nodes.some(n=>n.card.account))
  const canExpand=groups.some(g=>g.nodes.some(n=>n.categories.length>1))
  const guide=!scoped&&[canExpand?'带箭头的卡片单击展开':null,hasCards?'双击卡图或卡名看流水':null].filter(Boolean).join(' · ')
  const allExpense=expenses.filter(n=>n.categories.length>1)
- const allOpen=allExpense.length>0&&allExpense.every(n=>expanded['nf-out'+n.card.id])
+ const allOpen=allExpense.length>0&&allExpense.every(n=>expanded['nf-out'+n.card.id]??!scoped)
  const net=filterAccountId?groups.reduce((s,g)=>s+g.total,0):model.net
- const stamp=JSON.stringify([expanded,hidden,cash,account,filterAccountId,groups.map(g=>g.nodes.map(n=>[n.card.id,n.card.name,n.amount,n.categories.map(c=>[c.label,c.rows.length,c.rows.some(r=>r.platformReward&&r.platformReward.state!=='excluded')])]))])
+ const stamp=JSON.stringify([expanded,hidden,cash,account,filterAccountId,groups.map(g=>g.nodes.map(n=>[n.card.id,n.card.name,n.amount,n.categories.map(c=>[c.label,c.merchant,c.rows.length,c.rows.some(r=>r.platformReward&&r.platformReward.state!=='excluded')])]))])
  return <>
     <div className={'nf-map'+(cash?' only':'')}>
      <Paths {...{stamp,hot}}/>
@@ -219,22 +243,22 @@ export function IncomeCurves({user,balances,model,hidden,cash,account,filterAcco
         <div className="nf-list">
         {!count&&<div className="nf-empty">本期暂无{title}</div>}
         {nodes.map(({card,categories,amount})=>{
-         const id=tone+card.id,grouped=categories.length>1,unfold=expanded[id]??(income&&grouped)
-         const summary={label:categories.slice(0,2).map(k=>k.label).join(' · ')+(categories.length>2?'等':''),amount,rows:categories.flatMap(c=>c.rows),count:categories.reduce((s,c)=>s+c.count,0)}
-         // The overview stops at one branch per category, even for a card
-         // with a single category and hundreds of purchases.
+         const merchants=!income&&!scoped
+         const id=tone+card.id,grouped=categories.length>1,unfold=expanded[id]??(income&&grouped||merchants)
+         const labels=[...new Set(categories.map(k=>k.label))]
+         const summary={label:labels.slice(0,2).join(' · ')+(labels.length>2?'等':''),amount,rows:categories.flatMap(c=>c.rows),count:categories.reduce((s,c)=>s+c.count,0)}
          const byTransaction=scoped&&unfold&&!grouped
          const list:Part[]=byTransaction?categories.flatMap(c=>c.rows.map(row=>({label:c.label,amount:row.amount,count:row.count??1,rows:[row]})))
            :unfold?categories:[summary]
          const toggle=grouped||scoped?()=>set(prev=>({...prev,[id]:!unfold})):undefined
          const accountId=card.account
          const visit=accountId?()=>onAccount(accountId):undefined
-         return <div className={'nf-node'+(hot===id?' over':'')} key={id} data-node={id} onPointerEnter={()=>focus(id)} onPointerLeave={()=>focus('')} onFocus={()=>focus(id)} onBlur={()=>focus('')}>
+         return <div className={'nf-node'+(merchants&&unfold?' nf-merchants':'')+(hot===id?' over':'')} key={id} data-node={id} onPointerEnter={()=>focus(id)} onPointerLeave={()=>focus('')} onFocus={()=>focus(id)} onBlur={()=>focus('')}>
            <OriginButton card={card} identity={identities.get(card.sourceId)} open={toggle?unfold:undefined} toggle={toggle} visit={visit}
              action={card.account&&!filterAccountId?'单卡流向':'交易明细'}/>
            <div className="nf-parts">
            {list.map((part,index)=><FlowBranch
-             key={byTransaction?JSON.stringify([index,part.rows[0].date,part.rows[0].name]):part.label}
+             key={byTransaction?JSON.stringify([index,part.rows[0].date,part.rows[0].name]):JSON.stringify([part.label,part.merchant])}
              {...{card,part,income,byTransaction,scoped,hidden,money,onAccount}}/>)}
            </div>
          </div>

@@ -22,25 +22,34 @@ function sample(multiple=false){
 }
 
 describe('flow category boundaries',()=>{
- it('keeps 18 days of charging on one line until entering the card',()=>{
+ it('separates charging merchants in the overview and retains the card ledger',()=>{
    const props=sample()
    const page=render(<IncomeCurves {...props}/>)
    const get=(sel:string)=>page.container.querySelector(sel)!
-   expect(get('.nf-origin').hasAttribute('aria-expanded')).toBe(false)
-   expect(get('.nf-caption svg')).toBeNull()
-   for(const target of ['.nf-picture','.nf-caption>span','.nf-cat','.nf-line-reward','.nf-amt']){
+   expect(get('.nf-origin').getAttribute('aria-expanded')).toBe('true')
+   const branches=page.container.querySelectorAll('.nf-detail')
+   expect(branches).toHaveLength(18)
+   branches.forEach((branch,i)=>{
+     expect(branch.querySelector('.nf-merchant')?.textContent).toBe('充电站 '+(i+1))
+     expect(branch.querySelector('.nf-cat')?.textContent).toBe('充电1 笔')
+     expect(branch.querySelector('.nf-amt')?.textContent).toBe('−$10.00')
+     expect(branch.querySelector('.nf-line-reward')?.textContent).toBe('返现 12%')
+   })
+   expect(get('.nf-out .nf-sum b').textContent).toBe('−$180.00')
+   for(const target of ['.nf-merchant','.nf-cat','.nf-line-reward','.nf-amt']){
      fireEvent.click(get(target))
-     expect(page.container.querySelectorAll('.nf-detail')).toHaveLength(1)
-     expect(get('.nf-cat').textContent).toContain('18 笔')
-     expect(get('.nf-amt').textContent).toBe('−$180.00')
-     expect(get('.nf-line-reward').textContent).toBe('返现 12%')
-     expect(page.container.textContent).not.toMatch(/充电站|2026/)
+     expect(page.container.querySelectorAll('.nf-detail')).toHaveLength(18)
      expect(document.querySelector('[role=dialog]')).toBeNull()
      expect(props.onAccount).not.toHaveBeenCalled()
    }
+   fireEvent.click(get('.nf-origin'))
+   expect(get('.nf-cat').textContent).toBe('充电18 笔')
+   expect(get('.nf-amt').textContent).toBe('−$180.00')
+   expect(get('.nf-line-reward').textContent).toBe('返现 12%')
    fireEvent.doubleClick(get('.nf-caption>span'))
    expect(props.onAccount).toHaveBeenCalledWith('driver')
    page.rerender(<IncomeCurves {...props} filterAccountId="driver"/>)
+   expect(get('.nf-merchant')).toBeNull()
    fireEvent.click(get('.nf-origin'))
    expect(page.container.querySelectorAll('.nf-transaction')).toHaveLength(18)
    expect(page.container.textContent).toContain('充电站 18')
@@ -81,12 +90,41 @@ describe('flow category boundaries',()=>{
    const get=(sel:string)=>page.container.querySelector(sel)!
    for(const target of ['.nf-caption svg','.nf-picture','.nf-caption>span','.nf-head button']){
      fireEvent.click(get(target))
-     expect(page.container.querySelectorAll('.nf-detail')).toHaveLength(2)
+     expect(page.container.querySelectorAll('.nf-detail')).toHaveLength(1)
+     expect(get('.nf-cat').textContent).toBe('充电 · 餐饮19 笔')
      expect(page.container.textContent).not.toMatch(/面馆|充电站|2026/)
      fireEvent.click(get(target))
-     expect(page.container.querySelectorAll('.nf-detail')).toHaveLength(1)
+     expect(page.container.querySelectorAll('.nf-detail')).toHaveLength(19)
+     expect(get('.nf-merchant').textContent).toBe('充电站 1')
      expect(props.onAccount).not.toHaveBeenCalled()
    }
+   page.unmount()
+ })
+ it('groups only within a card, merchant and category and computes rewards from the matching rows',()=>{
+   const props=sample()
+   const purchase=(merchant:string,kind:string,cents:number,status:'posted'|'pending'|'refund'='posted'):AssetExpenseItem=>({
+     merchant,kind,cents,status,count:1,details:[{merchant,day:'2026-12-06',cents,status,count:1,
+       reward:{type:'points',program:'MR',units:cents*4,multiplier:4,settlement:status==='pending'?'pending':undefined}}]
+   })
+   const items=[purchase('甲店','餐饮',1000),purchase('乙店','餐饮',2000,'pending'),purchase('甲店','餐饮',-250,'refund'),
+     purchase('甲店','购物',300),purchase('','洗车',100)]
+   props.model.expenses[0].items=items
+   props.model.expenses.push({id:'b',accountId:'b',brand:'B',items:[purchase('甲店','餐饮',500)]})
+   Object.assign(props.model,{expenseCount:6,expenseTotal:3650,net:-3650})
+   const page=render(<IncomeCurves {...props}/>)
+   const labels=()=>[...page.container.querySelectorAll('.nf-detail')].map(el=>
+     ['.nf-merchant','.nf-cat','.nf-line-reward','.nf-amt'].map(sel=>el.querySelector(sel)?.textContent))
+   expect(labels()).toEqual([
+     ['甲店','餐饮2 笔','4× · 约 30 MR','−$7.50'],
+     ['乙店','餐饮1 笔','4× · 约 80 MR待入账','−$20.00'],
+     ['甲店','购物1 笔','4× · 约 12 MR','−$3.00'],
+     ['—','洗车1 笔','4× · 约 4 MR','−$1.00'],
+     ['甲店','餐饮1 笔','4× · 约 20 MR','−$5.00']
+   ])
+   expect(page.container.querySelector('.nf-out .nf-sum b')?.textContent).toBe('−$36.50')
+   expect(page.container.querySelector('.nf-out .nf-head small')?.textContent).toBe('6 笔')
+   page.rerender(<IncomeCurves {...props} hidden/>)
+   expect(labels().every(([, ,reward,amount])=>!reward&&amount==='••••')).toBe(true)
    page.unmount()
  })
  it('adds a platform award alongside a card reward, with a private per-transaction note',()=>{
