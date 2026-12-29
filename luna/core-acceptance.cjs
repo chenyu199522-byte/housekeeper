@@ -39,8 +39,10 @@ async function test(temp) {
   }
   run(['status'],{},true);
   assert(!fs.existsSync(home),'A status query must not create a database.');
-  const {userId,localDate}=run(['init']);
-  assert.equal(run(['init']).userId,userId);
+  const initial=run(['init']);
+  const {userId,localDate}=initial;
+  const existing=run(['init']);
+  assert.equal(existing.userId,userId);
   const auth={expectedUserId:userId};
   const query=(module,filters={},args=[])=>run(['query',...args],{...auth,query:{module,...filters}});
   function prepare(batchId,operations) {
@@ -49,8 +51,12 @@ async function test(temp) {
     return {...auth,raw,baseRevision,planDigest};
   }
   const capabilities=run(['capabilities']);
-  assert.deepEqual(capabilities.actions.slice().sort(),['capabilities','commit','preview','query','read',
-    'result','status','undo-commit','undo-preview']);
+  const expected=['capabilities','commit','preview','query','read','result','status','undo-commit','undo-preview'];
+  for (const reply of [capabilities,initial,existing,run(['status'])]) {
+    assert.deepEqual(reply.actions.slice().sort(),expected);
+    assert(reply.entrypoints.some(line=>line.startsWith('sync primary ')));
+  }
+  run(['primary'],auth,true);
   const before=sha(ledger);
   const cards=['credit','debit'].map(accountType=>({
     module:'accounts',action:'create',id:'fixture-'+accountType,data:{

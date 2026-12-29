@@ -128,6 +128,10 @@ async function watch(args, alerts) {
 
 const skill='skills/housekeeper-luna/SKILL.md';
 const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:7,entrypoints:usage};
+function describeCommands(rt,reply){
+  // The shared bridge also serves desktop-only actions. Luna routes primary through sync.
+  return {...reply,actions:reply.actions.filter(name=>Object.hasOwn(commands,name)),...profileInfo(rt)};
+}
 function profileInfo(rt){
   const profile=JSON.parse(rt.kv.getItem('chronos_current_user'));
   return {profile:{id:rt.userId,name:profile.username,currency:profile.currency||'USD',
@@ -278,7 +282,7 @@ async function main(action,args,installation) {
   }
   if (action==='init') {
     check(args.length===0 && user===undefined,'Use init with no arguments.');
-    return withRuntime({init:true}, async rt=>({...await rt.send('status'),...profileInfo(rt),existing:!rt.created}));
+    return withRuntime({init:true}, async rt=>({...describeCommands(rt,await rt.send('status')),existing:!rt.created}));
   }
   let payload;
   if (action!=='action' && action!=='card' && !offerUse) {
@@ -315,8 +319,9 @@ async function main(action,args,installation) {
       return {userId,...response};
     }
     match(userId,payload.expectedUserId,user===undefined && !['status','capabilities'].includes(action));
-    return {userId,...(copy!==undefined?{copy}:{}),...await rt.send(action,payload),
-      ...(['status','capabilities'].includes(action)?profileInfo(rt):{})};
+    const reply=await rt.send(action,payload);
+    return {userId,...(copy!==undefined?{copy}:{}),
+      ...(['status','capabilities'].includes(action)?describeCommands(rt,reply):reply)};
   });
   // The original packet stays with the caller. A preview needs only its
   // target and summary, plus the two proofs for the unchanged file.

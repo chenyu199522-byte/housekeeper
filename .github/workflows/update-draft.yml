@@ -142,6 +142,7 @@ jobs:
           node luna/update-acceptance.cjs "$staging"
           node --test release/draft.test.cjs
           node "$staging/acceptance.cjs"
+          node "$staging/core-acceptance.cjs"
           node "$staging/backup-acceptance.cjs"
           node "$staging/review-test.cjs"
           node "$staging/mirror-acceptance.cjs" --daily-only
@@ -321,6 +322,7 @@ jobs:
           cp "$RUNNER_TEMP"/luna-release/*.zip assets/
           (cd "$staging" && tar -czf "$GITHUB_WORKSPACE/assets/Housekeeper-$VERSION-linux-x64.tar.gz" *)
           node "$staging/acceptance.cjs"
+          node "$staging/core-acceptance.cjs"
           node "$staging/backup-acceptance.cjs"
           node "$staging/review-test.cjs"
           node "$staging/mirror-acceptance.cjs" --daily-only
