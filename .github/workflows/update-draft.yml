@@ -145,6 +145,7 @@ jobs:
           node "$staging/backup-acceptance.cjs"
           node "$staging/review-test.cjs"
           node "$staging/mirror-acceptance.cjs" --daily-only
+          node "$staging/primary-acceptance.cjs"
           node --test "$staging/relay-test.cjs" desktop/electron/sync-files.test.cjs
           node --test extension/tests/*.test.mjs
           node release/extension.cjs "$RUNNER_TEMP/extension"
@@ -156,6 +157,7 @@ jobs:
           npm run typecheck
           npm run check:licenses
           node --test electron/updates/*.test.cjs
+          node --test --test-name-pattern="native platform" electron/sync-files.test.cjs
           npm test
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -244,6 +246,7 @@ jobs:
           npm run typecheck
           npm run check:licenses
           node --test electron/updates/*.test.cjs
+          node --test --test-name-pattern="native platform" electron/sync-files.test.cjs
           npm test
       - name: Build Windows application
         if: runner.os == 'Windows'
@@ -321,6 +324,7 @@ jobs:
           node "$staging/backup-acceptance.cjs"
           node "$staging/review-test.cjs"
           node "$staging/mirror-acceptance.cjs" --daily-only
+          node "$staging/primary-acceptance.cjs"
           node --test "$staging/relay-test.cjs" desktop/electron/sync-files.test.cjs
           node luna/update-acceptance.cjs "$staging"
           node --test extension/tests/*.test.mjs

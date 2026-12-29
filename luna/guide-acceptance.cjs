@@ -18,7 +18,8 @@ function run(args,body={},reject=false){
 try{
   const entry=run(['help']);
   const rules=run(['guide']);
-  assert.equal(rules.rulesVersion,6);
+  assert.equal(rules.rulesVersion,7);
+  assert.ok(rules.rules.includes('sync primary --user ID'));
   assert.ok(rules.rules.includes('默认操作规范 v'+rules.rulesVersion));
   assert.ok(rules.rules.includes('cashTipIncome')&&rules.rules.includes('tipIncome'));
   assert.equal(rules.rules,fs.readFileSync(path.resolve(__dirname,entry.skill),'utf8'));

@@ -74,25 +74,26 @@ assert.equal(p.run(['sync','status']).scope,'finance')
 b.sync();p.sync();
 const auto=b.run(['sync','auto','on',...b.user])
 let next=Date.parse(auto.nextDue)
+assert.equal(next-Date.parse(auto.lastSuccess),60000)
 const due=()=>b.run(['sync','due',...b.user])
 let rounds=0
 for(let i=1;i<=30;i++){
  p.action('daily'+i,['reminder','--date','2026-04-'+String(i).padStart(2,'0'),'--text','test '+i])
  p.sync()
  now=next-1
- if(i!==15&&i!==16)assert.equal(due().skipped,true,'before deadline day '+i)
+ if(i!==15&&i!==16)assert.equal(due().skipped,true,'before interval '+i)
  now+=1
- if(i===14||i===15) { next+=86400000;continue }
+ if(i===14||i===15) { next+=60000;continue }
  const r=due()
  assert.equal(r.conflicts,0)
  assert.equal(b.query('reminders',{limit:100}).length,i)
  assert.equal(due().skipped,true)
- next+=86400000;rounds++
+ next+=60000;rounds++
 }
 assert.equal(b.query('journal').length,0)
 assert.equal(b.query('reminders',{limit:100}).length,30)
 b.run(['sync','auto','off',...b.user])
 now+=86400000
 assert.equal(due().skipped,true)
-console.log('PASS simulated 30-day opt-in 24h schedule, two skipped runs, 30 distinct reminders, off switch, restricted scope',rounds,calls)
+console.log('PASS simulated 30 one-minute opt-in checks, two skipped runs, 30 distinct reminders, off switch, restricted scope',rounds,calls)
  } finally { if(path.dirname(dir)===require('node:os').tmpdir().replace(/[\\/]$/,'')&&path.basename(dir).startsWith('hk-clock-'))fs.rmSync(dir,{recursive:true,force:true}); }

@@ -40,25 +40,33 @@ node luna.cjs sync auto off --user "$profile"
 node luna.cjs sync disable --user "$profile"
 ```
 
-## 每 24 小时
+## 双向自动同步
 
-初始不配对、不开自动同步、不开云盘备份。配对后可以只手动同步。每台设备独立选择是否每 24 小时尝试同步，按上次完成时间计算。桌面打开后会检查，在运行、重新聚焦或联网时补检查。Luna 写入完成后检查，空闲时可让 Dot 或系统定时任务定期调用上面的 `sync due`，到期才执行。关闭设备、退出账户、未挂载目录或云电脑未被唤醒时无法运行。没有后台常驻、开机自启或云端永久保存的假设。
+每台设备独立选择是否开启自动同步，默认关闭。开启后，桌面运行时定期检查，重新聚焦或联网时补检查。Luna 成功写入后立即尝试，空闲时可让 Dot 或系统定时任务调用上面的 `sync due`，距上次成功 60 秒后可再次运行。关机、退出账户、未挂载目录或云电脑未被唤醒时无法运行。云盘传输需要额外时间，命令不会自动安装常驻服务或定时任务。
 
 `sync disable` 停止同步并移除本机保存的配对密钥，保留账户绑定、已同步的本机资料和共享历史。停用前仍可通过 `sync export-key --user "$profile"` 查看密钥。重新加入须使用原账户与密钥。若其他人已取得凭证和目录权限，单机停用无法撤销他们的访问，请同时管理存储权限。
 
-## 云端优先与冲突核对
+## 告诉 Dot 选哪本账
 
-先在本人信任的云端创建或加入目标空间，再选择该设备。只靠“云端”这个名字、当前登录的助手或系统时间不会获得优先权。每个空间默认没有主设备。可关闭或更换。初次配对、设备授权和自动同步是不同的选择。
+在同一同步账户和配对空间中，Windows、Mac、Luna 都可以收发。用户可用桌面控件，也可告诉 Dot “以后以 Windows 为主”。选择会随加密文件同步。初次配对、设备权限和自动同步各自独立，主账本不改变这些设置。每个空间初始可不指定主设备。单次指定去向无需改变长期偏好。
 
 ```bash
-node luna.cjs sync devices --user "$profile"
-# 在指定的云端机器运行。self 表示这台设备。
-node luna.cjs sync priority --user "$profile" --device self --confirm
-# 在其他设备核对 priority.deviceId。也可以将上方的 self 换成已确认的设备 ID。
-node luna.cjs sync devices --user "$profile"
-# 如需停用优先规则才单独执行下方命令
-# node luna.cjs sync priority --user "$profile" --device off --confirm
+node luna.cjs sync primary --user "$profile"
+# 本人明确要求 Windows 优先后，用刚读到的 priority.revision 代入 REV
+node luna.cjs sync primary --user "$profile" --device windows --confirm --revision "$REV"
+# 在对端读回并核实同一 accountId、spaceId、priority.deviceId 和 revision
+node luna.cjs sync primary --user "$profile"
 ```
+
+可指定 `windows`、`mac`、`luna`、`self`、`off` 或已配对的设备编号。同类设备多于一台时用具体编号。旧版设备请先升级并同步，待设备类型可见后再按名称切换。原有 `sync devices` 和 `sync priority` 仍可用。
+
+在 Windows 已授权的桌面助手目录执行 `housekeeper.cmd primary --user ID`。用户指定切换时，可用 `housekeeper.cmd primary --user ID --device DEVICE_ID --space SPACE_ID --revision REV --confirm`。传入这台电脑自己的资料 ID，以及刚读回的目标设备编号、空间和偏好版本。Mac 使用其原生助手的相同参数。在任一端写入一次，等待同步后到其他端读回，避免同时下发多个切换请求。
+
+如返回 paired=false、spaceId=local，桌面尚未配对。本人要求以这台电脑为主时可先用 `--device self --space local --revision REV --confirm` 保存本机偏好。该电脑首次创建双向空间时会沿用偏好，加入已有空间时遵循该空间的选择。设置本机优先不会开启传输或自动创建云端资料。
+
+每次记账前读回主账本。route.execution 为 local 时在当前 Luna 办理，remote 时使用对应设备的原生入口，pause 时核对 reason。确认目标、授权范围及其主账本设置一致。设备离线、资料缺失或状态未知时，保留原请求、记账日期和稳定批次，恢复后先查原批次再重试。路由命令始终返回 recorded=false、online=null，不能替代目标端确认和记录读回。选择 off 时由用户指定本次记账位置。拒绝用空库覆盖已有资料。
+
+## 冲突核对
 
 - `deviceId` 是本机编号。`devices` 包括本机和已经从配对空间看到的设备编号，不代表在线状态。没有同步过记录的新设备可以在该设备上用 `self` 指定。主设备偏好保存在加密的 `.hkp` 文件中。其他设备须等目录实际送达后再执行 `sync devices` 核对。已配对设备共享访问密钥，主设备优先只是冲突偏好，不提供设备身份认证或远程访问撤销。请只配对信任的设备。
 - 有共同来源的同一记录，仅书籍进度或排序、便签颜色或位置、清单颜色、日历分类图标或颜色等展示字段发生分歧时，采用指定设备的值。两份原始变更仍保留。同步回执 `preferred` 列明自动处理的键。关闭优先后，新分歧照常暂停。
@@ -90,7 +98,13 @@ Preview the scope with `node luna.cjs sync scope` before pairing. Create and joi
 
 Restricted spaces use minimal in-scope receipts for retry protection. Mixed batches retain only their batch identity and fingerprint, so retries on other devices are rejected. Use a separate local profile and a new space to change scope. Legacy spaces pause on upgrade. Update all clients, save the pairing key while still available, then rejoin with the original credentials and explicit `--scope all`. Earlier history remains in the old space. Legacy clients cannot join new spaces.
 
-Use `sync devices --user ID` to check local and observed paired IDs. On the trusted cloud computer run `sync priority --user ID --device self --confirm` only after user authorization. Use a known paired ID to switch, or `off` to disable. The encrypted selection is shared through the same folder and defaults to no primary. It is a preference, not independent identity proof. Concurrent policy changes pause automatic selection until the user chooses again with the latest `--revision`.
+Read `sync primary --user ID` before recording. After an explicit request, run `sync primary --user ID --device windows --confirm --revision REV` with the current priority revision. Use `mac`, `luna`, `self`, a specific device ID, or `off` as needed. A platform must match exactly one device. The desktop selector and Dot share this encrypted preference. All devices can still send and receive. Concurrent preferences require a new decision with the latest revision.
+
+The result gives a route only. For `remote`, verify account, space, target device and revision with the intended device and use its native assistant. For `local`, use this Luna profile. For `pause`, review the reason. If the destination is unavailable, keep the original request, date and stable batch pending. Check existing results before retrying. Only a target receipt and matching record readback establish successful posting. Membership alone proves neither current availability nor authority.
+
+Use `housekeeper.cmd primary --user ID` on Windows or the equivalent Mac launcher. An authorized switch adds `--device DEVICE_ID --space SPACE_ID --revision REV --confirm`. Use the local profile ID, the exact target device ID, and the space and revision just read. Change the preference once and verify it on the other devices after delivery.
+
+On an unpaired desktop, `--device self --space local --revision REV --confirm` saves a local preference only. It carries into a new two-way space created from that profile. Joining an existing space preserves the shared selection. No data transfer starts with this command.
 
 Only narrow presentation differences with a common parent, such as book progress or note position, can automatically prefer that device. Money, work, user text and deletions require review. Run `sync review --user ID` for a summary. Add `--key KEY` to view that private record locally. Supply `reviewId` and one `{key,versionId}` for every item as a `choices` array via private JSON input to `sync resolve --user ID --confirm`. The selection can mix devices. Linked aggregates such as the work profile remain one decision. Stale choices, suspicious duplicates and incompatible source IDs must be reviewed again.
 
@@ -102,4 +116,4 @@ Use the commands above with a private JSON input stream. Registration and login 
 
 See [Continuity](CONTINUITY.md) for separate opt-ins to share personal rules or hand off notification receipts in a full space. A restricted scope cannot use those options.
 
-Run a manual round trip before enabling automatic checks. The 24-hour interval is opt-in per device. Schedule `sync due` on idle hosts. It cannot wake a sleeping computer by itself. Incoming merges pause on conflicting edits, missing dependencies or suspected duplicates. Resolve only after checking both versions. Stable source IDs are required for reliable replay protection. Sync does not copy passwords, device settings, local automation credentials or external attachments. File delivery does not confirm remote storage. Keep independent [encrypted backups](BACKUP.md).
+Run a manual round trip before enabling automatic checks on each device. Luna tries to sync after successful writes. Schedule `sync due` on idle hosts for one-minute checks. It cannot wake a sleeping computer by itself. Incoming merges pause on conflicting edits, missing dependencies or suspected duplicates. Resolve only after checking both versions. Stable source IDs are required for reliable replay protection. Sync does not copy passwords, device settings, local automation credentials or external attachments. File delivery does not confirm remote storage. Keep independent [encrypted backups](BACKUP.md).

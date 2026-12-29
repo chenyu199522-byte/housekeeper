@@ -6,19 +6,19 @@ const {executable, requestRoot, requestDirectory, backgroundOptions} = require('
 const {parseVersion} = require('../electron/control-version.cjs');
 const {localServiceEvidence,checkGuardResponse}=require('./control-diagnostics.cjs');
 
-const USAGE = 'node scripts/assistant-control.cjs status|capabilities|query|read|preview|commit|result|undo-preview|undo-commit [--user profile-id] [--file query-or-batch.json] [--batch-id batch-id] [--archive-cover photo.jpg] [--revision preview-revision --digest preview-digest] [--out result.json] [--start] [--root assistant-root]';
+const USAGE = 'node scripts/assistant-control.cjs status|capabilities|primary|query|read|preview|commit|result|undo-preview|undo-commit [--user profile-id] [--file query-or-batch.json] [--batch-id batch-id] [--archive-cover photo.jpg] [--revision preview-revision --digest preview-digest] [--out result.json] [--start] [--root assistant-root]';
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
 async function prepareCommand(argv) {
   const [action, ...args] = argv;
-  if (!['status', 'capabilities', 'query', 'read', 'preview', 'commit', 'result','undo-preview','undo-commit'].includes(action)) throw new Error(USAGE);
+  if (!['status', 'capabilities', 'primary', 'query', 'read', 'preview', 'commit', 'result','undo-preview','undo-commit'].includes(action)) throw new Error(USAGE);
   const allowed = new Set(['--user', '--file', '--revision', '--digest', '--out', '--root', '--start', '--archive-cover','--min-version','--wait-seconds',
-    ...(action==='result'?['--batch-id']:[])]);
+    ...(action==='result'?['--batch-id']:[]),...(action==='primary'?['--space','--device','--confirm']:[])]);
   const options = {};
   for (let i = 0; i < args.length; i++) {
     const key = args[i];
     if (!allowed.has(key) || options[key] !== undefined) throw new Error(`Unknown or repeated option: ${key}`);
-    if (key === '--start') options[key] = true;
+    if (key === '--start'||key==='--confirm') options[key] = true;
     else {
       if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Error(`Missing value: ${key}`);
       options[key] = args[++i];
@@ -27,6 +27,17 @@ async function prepareCommand(argv) {
   if (!['status','capabilities'].includes(action) && !options['--user']) throw new Error('Run status first, then provide its profile ID with --user.');
   if (options['--archive-cover'] && !['preview', 'commit'].includes(action)) throw new Error('--archive-cover is only supported with preview or commit.');
   const payload = options['--user'] ? {expectedUserId: options['--user']} : {};
+  if(action==='primary') {
+    if(options['--file']||options['--digest'])throw Error(USAGE);
+    const target=options['--device'], space=options['--space'], revision=options['--revision'];
+    if(target||space||revision||options['--confirm']){
+      if(!options['--confirm']||!/^(self|off|[0-9a-f]{32})$/.test(target||'')||
+         !(space==='local'?/^(self|off)$/.test(target)&&/^local-(on|off)$/.test(revision||''):
+           /^[a-f0-9]{32}$/.test(space||'')&&/^[a-f0-9]{64}$/.test(revision||'')))
+        throw Error('Read primary first, then specify --space, --revision, --device and --confirm.');
+      payload.primary={space,revision,target,confirm:true};
+    }
+  }
   if(options['--batch-id']) {
     if(!/^[\w.-]{1,120}$/.test(options['--batch-id'])) throw new Error('批次编号格式无效。');
     payload.batchId=options['--batch-id'];
@@ -80,7 +91,7 @@ function publicSummary(response, action, out, responsePath) {
   const summary = {id: response.id, digest:response.digest, ok: response.ok, action, responsePath,appVersion:response.appVersion,errorCode:response.errorCode, ...(out ? {out} : {})};
   if (!response.ok) return {...summary, error: response.error};
   // Personal record contents are written only to the chosen file or local receipt.
-  if (action === 'status' || action === 'capabilities') return {...summary, ...value};
+  if (action === 'status' || action === 'capabilities' || action === 'primary') return {...summary, ...value};
   if (action === 'query') return {...summary, userId:value.userId, module:value.module, total:value.total, offset:value.offset, limit:value.limit, revision:value.revision};
   for (const name of ['userId', 'baseRevision', 'planDigest', 'batchId', 'applied', 'skipped', 'alreadyApplied', 'undone'])
     if (value[name] !== undefined) summary[name] = value[name];

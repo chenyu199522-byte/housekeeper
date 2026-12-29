@@ -12,6 +12,10 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const target='linux-'+process.arch;
 async function test(){
   const source=path.resolve(process.argv[2]);
+  const {version:current}=JSON.parse(fs.readFileSync(path.join(source,'release.json'),'utf8'));
+  const [major,minor,patch]=current.split('.').map(Number);
+  const previous=patch?[major,minor,patch-1].join('.'):minor?[major,minor-1,0].join('.'):[major-1,0,0].join('.');
+  const failed=[major,minor,patch+1].join('.');
   assert(!fs.existsSync(path.join(source,'data'))&&!fs.existsSync(path.join(source,'.luna-updates')),'Use a pristine Luna build.');
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'luna-update-'));
   const {privateKey,publicKey}=generateKeyPairSync('ed25519');
@@ -64,7 +68,7 @@ async function test(){
         assert.match(JSON.parse(error.stderr).error,expectedError);
       }
     };
-    fixture(base,'1.0.7');
+    fixture(base,previous);
     const {userId}=await cli(['init']);
     await cli(['account','register','--user',userId],null,{account:'owner-demo',password:randomUUID()});
     const act=(id,...args)=>cli(['action',...args,'--source',id,'--user',userId,'--apply']);
@@ -82,7 +86,7 @@ async function test(){
       assert.equal(hash(fs.readFileSync(ledger)),before);
     };
     const install=(v,error)=>cli(['update','install','--version',v,'--confirm'],error);
-    publish('1.0.8');
+    publish(current);
     const wrongHome=path.join(root,'unsupported');
     fs.mkdirSync(wrongHome);
     const wrong=path.join(wrongHome,'ledger.sqlite');
@@ -92,7 +96,7 @@ async function test(){
     incompatible.close();
     const unchanged=hash(fs.readFileSync(wrong));
     env.LUNA_HOME=wrongHome;
-    await install('1.0.8',/schema version/);
+    await install(current,/schema version/);
     assert.equal(hash(fs.readFileSync(wrong)),unchanged);
     delete env.LUNA_HOME;
     const signature=envelope.signature;
@@ -100,10 +104,10 @@ async function test(){
     await cli(['update','check'],/trust/);
     envelope.signature=signature;
     assert.equal((await cli(['update','check'])).available,true);
-    await install('1.0.9',/changed/);
+    await install(failed,/changed/);
     assert.equal((await cli(['update','download'])).result,'downloaded');
-    const installed=await install('1.0.8');
-    assert.equal(installed.version,'1.0.8');
+    const installed=await install(current);
+    assert.equal(installed.version,current);
     assert.equal(downloads,1);
     const backup=path.join(base,'data','snapshots',installed.backup+'.sqlite');
     assert.equal(hash(fs.readFileSync(backup)),fs.readFileSync(backup+'.sha256','utf8').trim());
@@ -112,23 +116,23 @@ async function test(){
       try{return db.prepare('SELECT k,v FROM kv ORDER BY k').all();}finally{db.close();}
     };
     assert.deepEqual(contents(backup),contents(ledger));
-    await verify('1.0.8');
+    await verify(current);
     const db=new DatabaseSync(ledger,{readOnly:true});
     const rows=JSON.parse(db.prepare("SELECT v FROM kv WHERE k='chronos_transactions'").get().v);
     db.close();
     assert.deepEqual(rows.map(row=>row.amount),[18.2]);
-    publish('1.0.9',true);
-    await install('1.0.9',/rolled back/);
-    await verify('1.0.8');
+    publish(failed,true);
+    await install(failed,/rolled back/);
+    await verify(current);
     // Simulate process death inside an uncommitted activation transaction.
     const file=path.join(base,'.luna-updates','catalog.sqlite');
     execFileSync(process.execPath,['--no-warnings','-e',
       'const db=new (require("node:sqlite").DatabaseSync)(process.argv[1]);db.exec("BEGIN IMMEDIATE; UPDATE activation SET current=previous");process.exit(0)',file],
       {windowsHide:true,env});
-    await verify('1.0.8');
+    await verify(current);
     assert.equal((await cli(['update','rollback','--confirm'])).result,'rollback');
-    await verify('1.0.7');
-    console.log(JSON.stringify({ok:true,host:process.platform,target,requests,downloads,versions:['1.0.7','1.0.8','1.0.7'],
+    await verify(previous);
+    console.log(JSON.stringify({ok:true,host:process.platform,target,requests,downloads,versions:[previous,current,previous],
       signedLoopback:true,checkedAfterRestart:true,failedHealthRollback:true,transactionInterrupted:true,ledgerUnchanged:true,signedIn:true,incompatibleSchemaRejected:true}));
   }finally{
     server.close();

@@ -314,6 +314,43 @@ function parallelWork(heads,archive){
 // The user chooses a paired device, never a browser label or a client clock.
 // Small append-only encrypted records keep concurrent changes visible. Every
 // member holds the same pairing secret; this is a preference, not an ACL.
+const desktopKind=process.platform==='win32'?'windows':process.platform==='darwin'?'mac':'linux'
+const kinds=new Set(['windows','mac','linux','luna'])
+const memberName=(ctx,id)=>sha('hk-member:'+ctx.spaceId+':'+id)+'.hkn'
+// One encrypted platform hint per installation, even when its ledger is empty.
+// No hostname, user name, last-seen clock or online claim. A member can only
+// be selected by its exact ID. The CLI refuses ambiguous platform names.
+async function registerDevice(ctx,dir,key,kind){
+  requireThat(kinds.has(kind)&&idOk(ctx.deviceId),errorText)
+  const name=memberName(ctx,ctx.deviceId)
+  const file=path.join(dir,name)
+  const payload={v:1,accountId:ctx.accountId,scope:ctx.scope,deviceId:ctx.deviceId,kind}
+  const aad=ctx.spaceId+'/member/'+name
+  try{
+    requireThat(canonical(unseal(key,aad,await bytes(file)))===canonical(payload),errorText)
+  }catch(e){
+    if(e.code!=='ENOENT')throw e
+    await write(file,seal(key,aad,payload),true)
+  }
+}
+async function readMembers(ctx,dir,key,kind){
+  const result={[ctx.deviceId]:kind}
+  const names=(await fs.readdir(dir)).filter(n=>n.endsWith('.hkn'))
+  requireThat(names.length<=1024,errorText)
+  for(const file of names){
+    requireThat(/^[a-f0-9]{64}\.hkn$/.test(file),errorText)
+    const raw=await bytes(path.join(dir,file))
+    requireThat(raw.length<=4096,errorText)
+    const m=unseal(key,ctx.spaceId+'/member/'+file,raw)
+    requireThat(m.v===1&&m.scope===ctx.scope&&m.accountId===ctx.accountId&&idOk(m.deviceId)&&
+      file===memberName(ctx,m.deviceId)&&kinds.has(m.kind)&&(!result[m.deviceId]||result[m.deviceId]===m.kind),errorText)
+    result[m.deviceId]=m.kind
+  }
+  // Never silently turn two matching machines into a unique name on a partial download.
+  for(const [id,previous] of Object.entries(ctx.deviceKinds||{}))
+    requireThat(result[id]===previous,'设备信息尚未到齐 / Incomplete device list')
+  return result
+}
 async function readPriority(ctx,dir,key,request){
   const files=(await fs.readdir(dir)).filter(n=>n.endsWith('.hkp'))
   const records=new Map(),old=new Set(),devices=new Set([ctx.deviceId,...(ctx.devices||[])])
@@ -865,7 +902,8 @@ async function mirrorExchange(state,p,dir,key,profile,previous){
 }
 
 const flights=new Map()
-function createSyncStore({root,safeStorage,clock=Date.now}){
+function createSyncStore({root,safeStorage,clock=Date.now,deviceKind=desktopKind}){
+  requireThat(kinds.has(deviceKind),errorText)
   const privateRoot=path.resolve(root,'device-sync-v1')
   async function execute(userId,action,p){
     const profile=sha(userId)
@@ -875,14 +913,15 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     try{state=JSON.parse((await bytes(file)).toString('utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
     const needsScope=()=>Boolean(state?.accountId&&!state.scope)
     const status=()=>{
-      if(!state)return {enabled:false,automatic:false,loggedIn:false,conflicts:0}
+      if(!state||!state.accountId&&typeof state.localPrimary==='boolean')
+        return {enabled:false,automatic:false,loggedIn:false,conflicts:0,localPrimary:state?.localPrimary===true}
       if(needsScope())return {enabled:false,automatic:false,loggedIn:false,needsScope:true,
         account:state.account,accountId:state.accountId,folder:state.folder,deviceId:state.deviceId,spaceId:state.spaceId,
         canExportKey:!!(state.enabled&&state.secret),error:scopeError}
       const {secret,wrapped,log,pending,reviewHash,priorityHistory,signing,pub,...publicInfo}=state
       return {...publicInfo,...(pending?{hasPending:true}:{}),scopeKeys:describeScope(state.scope),
         loggedIn:!!(state.enabled&&state.secret&&state.accountId),automatic:!!(state.automatic&&state.enabled),
-        nextDue:state.automatic&&state.enabled?new Date(state.lastSuccess?Date.parse(state.lastSuccess)+(state.mirror?60000:DAY):clock()).toISOString():undefined}
+        nextDue:state.automatic&&state.enabled?new Date(state.lastSuccess?Date.parse(state.lastSuccess)+60000:clock()).toISOString():undefined}
     }
     const save=async()=>{
       await fs.mkdir(privateRoot,{recursive:true,mode:0o700})
@@ -903,7 +942,20 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
     const decodeLog=(s,key)=>s?unseal(key,profile,Buffer.from(s,'base64')):{}
     const encodeLog=(s,key)=>seal(key,profile,s).toString('base64')
     if(action==='status')return status()
+    if(action==='local-primary'){
+      requireThat(!state?.accountId&&!state?.spaceId&&!state?.enabled&&
+        (!state||typeof state.localPrimary==='boolean')&&p.confirm===true&&typeof p.localPrimary==='boolean',
+        '请核对当前资料及配对 / Review the current profile and pairing')
+      state={localPrimary:p.localPrimary}
+      await save()
+      return status()
+    }
     if(action==='forget'){
+      if(state&&!state.accountId&&typeof state.localPrimary==='boolean'){
+        state.localPrimary=false
+        await save()
+        return status()
+      }
       if(state){
         if(state.mirror){
           // Preserve the local role, encrypted signing material and generation
@@ -935,6 +987,9 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
       const spaceId=room(key)
       const accountId=sha('hk-owner:'+account+':'+spaceId)
       requireThat(!state?.accountId || (action==='join'&&state.accountId===accountId&&state.account===account),loginError)
+      // A local preference can seed only a brand new account. A join always
+      // adopts the existing space's policy, even on a preferred computer.
+      const preferSelf=action==='create'&&!mirror&&!state?.accountId&&state?.localPrimary===true
       const rejoining=state?.spaceId===spaceId
       const pub=pairing?.pub,publisherId=mirror?sha('hk-mirror:'+spaceId+':'+pub).slice(0,32):undefined
       const role=mirror?(rejoining?state.role:action==='create'?'publisher':'receiver'):undefined
@@ -985,7 +1040,12 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
         if(action==='create')state.signing=seal(key,profile+'/publisher/'+spaceId,{priv:pairing.priv}).toString('base64')
       }
       state.devices??=[state.deviceId]
-      if(!mirror)state.priority??={deviceId:null,conflicts:0,revision:hash([])}
+      if(!mirror){
+        state.priority??={deviceId:null,conflicts:0,revision:hash([])}
+        await registerDevice(state,dir,key,deviceKind)
+        if(preferSelf)Object.assign(state,await readPriority(state,dir,key,
+          {deviceId:'self',confirm:true,revision:hash([])}))
+      }
       await save()
       return {...status(),...(action==='create'?{key:mirror?mirrorKey(seed,pub):keyString(seed)}:{})}
     }
@@ -1078,8 +1138,14 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
         await save()
         return {...counts,changes,token:id}
       }
-      const policy=await readPriority(state,dir,key,action==='priority'?p:undefined)
-      Object.assign(state,policy)
+      if(action==='exchange'||action==='priority')await registerDevice(state,dir,key,deviceKind)
+      const memberKinds=await readMembers(state,dir,key,deviceKind)
+      const previousDevices=state.devices
+      const members=[...new Set([...(previousDevices||[]),...Object.keys(memberKinds)])].sort()
+      const policy=await readPriority({...state,devices:members},dir,key,action==='priority'?p:undefined)
+      const changed=state.priority?.revision!==policy.priority.revision||
+        canonical(state.deviceKinds)!==canonical(memberKinds)||canonical(previousDevices)!==canonical(policy.devices)
+      Object.assign(state,policy,{deviceKinds:memberKinds})
       // CLI-only callback cannot cross the desktop IPC bridge. Expose bounded
       // encrypted messages, never pairing material or arbitrary file names.
       if(action==='luna-coordination'){
@@ -1102,8 +1168,8 @@ function createSyncStore({root,safeStorage,clock=Date.now}){
           spaceId:state.spaceId,revision:state.priority.revision,message})
       }
       if(action==='devices'||action==='priority'){
-        if(action==='priority')await save()
-        return {deviceId:state.deviceId,devices:state.devices,priority:state.priority}
+        if(action==='priority'||changed)await save()
+        return {deviceId:state.deviceId,devices:state.devices,deviceKinds:state.deviceKinds,priority:state.priority}
       }
       const previous=decodeLog(state.log,key)
       if(action==='review'){

@@ -2,7 +2,7 @@ import React,{useEffect,useId,useRef,useState} from 'react';
 import {ArrowLeftRight,CloudDownload,Copy,Eye,EyeOff,FolderOpen,KeyRound,RefreshCw,ShieldCheck} from 'lucide-react';
 import {
   changeSync,deviceSyncBusy,isSyncScope,pairingKey,syncEvent,syncReady,syncScopes,syncStatus,
-  type SyncScope,type SyncStatus,
+  setPrimaryDevice,suggestedSyncAccount,syncDevices,syncProfileName,type SyncDevices,type SyncScope,type SyncStatus,
 } from '../services/deviceSync';
 import './folder-backup.css';
 import './device-sync.css';
@@ -56,6 +56,8 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const bridge=window.katanos;
   const unavailable=!!(locked||bridge?.demoMode||!bridge?.deviceSync||!bridge?.chooseSyncFolder);
   const [state,setState]=useState<SyncStatus>();
+  const [devices,setDevices]=useState<SyncDevices>();
+  const [devicesUnavailable,setDevicesUnavailable]=useState(false);
   const [busy,setBusy]=useState(deviceSyncBusy);
   const [doing,setDoing]=useState(false);
   const [mode,setMode]=useState<Mode>();
@@ -78,7 +80,8 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const disabled=busy||doing||unavailable;
   const signedIn=state&&syncReady(state);
   const receiving=state?.mirror&&state.role==='receiver';
-  const firstSetup=!!state&&!unavailable&&!signedIn&&!state.accountId&&!state.needsScope;
+  const firstSetup=!!state&&!unavailable&&!state.enabled&&!state.loggedIn&&!state.accountId&&
+    !state.spaceId&&!state.needsScope&&!state.mirror;
   const review=receiving&&signedIn?state.localReview:undefined;
   const receivedAt=state?.lastReceivedAt;
   const canExport=signedIn||state?.needsScope&&state.canExportKey===true;
@@ -108,19 +111,33 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     const token=++generation.current;
     let request=0;
     pending.current=false;
-    close();setState(undefined);setDoing(false);setCopied(false);setShown('');setHeldReview('');
+    close();setState(undefined);setDevices(undefined);setDevicesUnavailable(false);
+    setDoing(false);setCopied(false);setShown('');setHeldReview('');
     if (unavailable) return;
     function refresh() {
       const serial=++request;
       setBusy(deviceSyncBusy());
       if (deviceSyncBusy()) return;
-      syncStatus(userId).then(status=>{
-        if (generation.current===token&&serial===request) setState(status);
-      }).catch(()=>{if (generation.current===token&&serial===request) setError(failed);});
+      const current=()=>generation.current===token&&serial===request;
+      syncStatus(userId).then(async status=>{
+        if (!current()) return;
+        setState(status);
+        if (!syncReady(status)||status.mirror||!status.deviceId) {
+          setDevices(undefined);setDevicesUnavailable(false);
+          return;
+        }
+        const list=await syncDevices(userId,status).catch(()=>undefined);
+        if (current()) {setDevices(list);setDevicesUnavailable(!list);}
+      }).catch(()=>{if (current()) {setDevices(undefined);setError(failed);}});
     }
     refresh();
     window.addEventListener(syncEvent,refresh);
-    return ()=>{generation.current++;window.removeEventListener(syncEvent,refresh);};
+    window.addEventListener('focus',refresh);
+    return ()=>{
+      generation.current++;
+      window.removeEventListener(syncEvent,refresh);
+      window.removeEventListener('focus',refresh);
+    };
   },[userId,unavailable,lang]);
 
   useEffect(()=>{
@@ -184,6 +201,23 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
       close();
     });
   }
+  const primaryLabel=t('主账本','Primary ledger');
+  function selectPrimary(deviceId:string) {
+    if (!state||!devices) return;
+    void run(async active=>{
+      const verified=await setPrimaryDevice(userId,state,devices,deviceId).catch(()=>undefined);
+      if (!active()) return;
+      if (verified) setDevices(verified);
+      else setError(t('未确认切换成功。请核对最新的主账本和共享文件夹后重试。',
+        'Could not verify the change. Check the current primary ledger and shared folder before retrying.'));
+    });
+  }
+  function deviceLabel(value:string) {
+    const names={windows:'Windows',mac:'Mac',linux:'Linux',luna:t('云端 Luna','Cloud Luna')};
+    const kind=devices?.deviceKinds?.[value];
+    const suffix=devices?.devices.some(other=>other!==value&&other.startsWith(value.slice(0,8)))?value:value.slice(0,8);
+    return [kind&&names[kind],value===devices?.deviceId&&t('本机','This device'),suffix].filter(Boolean).join(' · ');
+  }
   function keepLocal() {
     if (!review) return;
     void run(async active=>{
@@ -235,7 +269,7 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
   const disable=t('停用并退出','Disable and sign out');
   const resolve=t('采用本机版本','Use this device’s version');
   const keyLabel=t('配对密钥','Pairing key');
-  const scheduleLabel=receiving||mode==='receive'?t('自动接收','Receive automatically'):t('每 24 小时自动同步','Sync automatically every 24 hours');
+  const scheduleLabel=receiving||mode==='receive'?t('自动接收','Receive automatically'):t('每分钟自动同步','Sync automatically every minute');
   const receiveAction=automatic?t('确认并接收','Confirm and receive'):t('仅配对','Pair only');
   const sendingHint=t('自动发送由 Dot 控制。你可以让 Dot 只在你说“同步”时发送，电脑自动接收。',
     'Dot controls sending. You can ask Dot to send only when you say “sync” and let this computer receive automatically.');
@@ -277,6 +311,25 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
     {unavailable?<p>{bridge?.demoMode?t('体验模式不会连接同步文件夹。','Demo mode never connects to a sync folder.'):
       t('请在已解锁的桌面版中设置同步。','Set up sync in the unlocked desktop app.')}</p>:
       signedIn?<>
+      {!receiving&&devices&&devices.deviceId===state.deviceId&&<div className="sync-primary">
+        <div className="fb-row">
+          <label htmlFor={id+'-primary'}>{primaryLabel}</label>
+          <select id={id+'-primary'} disabled={disabled} aria-describedby={id+'-priority-help'}
+            value={devices.priority.conflicts?'':devices.priority.deviceId??'off'}
+            onChange={e=>selectPrimary(e.target.value)}>
+            {!!devices.priority.conflicts&&<option value="" disabled>{t('请重新选择','Choose again')}</option>}
+            {devices.devices.map(value=><option key={value} value={value}>{deviceLabel(value)}</option>)}
+            <option value="off">{t('不指定主账本','No preference')}</option>
+          </select>
+        </div>
+        <p id={id+'-priority-help'}>{t('Dot 优先在所选设备记账。切换后各端仍可双向同步，有冲突的账目会保留待核对。',
+          'Dot records on the selected device first. All devices can still sync both ways. Conflicting entries stay available for review.')}</p>
+        {!!devices.priority.conflicts&&<p role="alert" className="fb-warning">{t('多台设备同时更改了主账本，请重新选择。',
+          'Several devices changed the primary ledger at once. Choose again.')}</p>}
+      </div>}
+      {!receiving&&devicesUnavailable&&<p role="alert" className="fb-warning">
+        {t('暂时无法核对主账本。请检查共享文件夹后重新打开设置。',
+          'Unable to check the primary ledger. Check your shared folder and reopen settings.')}</p>}
       {receiving&&!warning&&!review&&!busy&&!doing&&<div className="sync-receipt" role="status">
         {state.waiting?t('已连接。文件夹里还没有可接收的版本，请检查 Dot 是否已发布、文件是否已传到这台电脑。',
           'Connected. Waiting for the first records. Check that Dot published them and the files reached this device.'):
@@ -330,8 +383,8 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         t('自动接收会在打开并解锁、恢复联网、切回窗口时和每分钟检查一次。关闭后仍可手动更新。',
           'Automatic checks run on unlocked launch, reconnect, window focus and every minute. You can still update manually when off.'):
         t('点“立即更新”接收一次，或开启自动接收。','Select Update now to receive once, or turn on automatic updates.')):
-        t('到期时若应用未打开，下次打开并解锁后补同步。停用会保留共享文件夹中的历史。',
-        'If the app is closed when sync is due, it catches up on the next unlocked launch. Disabling keeps shared history.')}</p>
+        t('开启后，解锁或恢复联网时检查并补同步。其他设备需连接同一共享文件夹。停用会保留共享历史。',
+        'Automatic sync checks for changes on unlock or reconnect. Other devices need the same shared folder. Disabling keeps shared history.')}</p>
       {!receiving&&conflicts>0&&<div className="fb-confirm-info sync-warning" role="alert">
         <strong>{en?`${conflicts} conflicting records`:`${conflicts} 条记录有冲突`}</strong>
         <p>{t('两边版本都已保留。本次暂缓接收更新，请先核对冲突记录。','Both versions are kept. Incoming changes are paused until the conflicts are resolved.')}</p>
@@ -339,24 +392,36 @@ export default function DeviceSyncPanel({userId,lang,locked=false}:Props) {
         <button type="button" disabled={disabled||!details.length} onClick={()=>setMode('resolve')}>{resolve}</button>
       </div>}
       </>:state&&<>
+        {firstSetup&&<div className="sync-primary">
+          <div className="fb-row fb-schedule">
+            <div><h4>{primaryLabel}</h4><small><bdi>{syncProfileName(userId)}</bdi></small></div>
+            <label><input type="checkbox" role="switch" checked={!!state.localPrimary} disabled={disabled}
+              aria-describedby={id+'-local-help'}
+              onChange={e=>submit('local-primary',{confirm:true,localPrimary:e.target.checked})}/>
+              {t('优先使用此设备','Prefer this device')}</label>
+          </div>
+          <p id={id+'-local-help'}>{t('当前资料尚未配对。此选择仅保存在本机，创建双向同步空间时生效。加入已有空间会沿用该空间的设置。',
+            'This profile is unpaired. Your choice stays on this device and applies when you create a two-way space. Joining an existing space keeps its setting.')}</p>
+        </div>}
         {state.accountId&&<p>{t('这份资料已绑定同步账户。请用原账户、密码和配对密钥重新登录。',
           'This profile is linked. Sign in again with its original account, password and pairing key.')}</p>}
-        {!state.needsScope&&(!state.accountId||receiving)&&<div className={firstSetup?'sync-choice sync-one-way':'fb-actions'}>
-          {firstSetup&&<div><h4>{t('由 Dot 记，电脑接收','Record with Dot')}</h4>
-            <p>{t('以 Dot 为准，选“从 Dot 接收”。需要 Dot 提供的同步账户和可传递加密文件的私有文件夹。',
-              'Choose Receive from Dot for one-way updates. You need the sync account from Dot and a private folder for encrypted files.')}</p></div>}
-          <button type="button" className="fb-primary" disabled={disabled}
-            onClick={()=>{setShown('');setAccount(state.account||'');setMode('receive');}}><CloudDownload size={15}/>{receive}</button>
-        </div>}
-        {!state.mirror&&<div className={firstSetup?'sync-choice':''}>
+        {!state.mirror&&<div className={firstSetup?'sync-choice sync-two-way':''}>
           {firstSetup&&<div><h4>{t('多台设备都要编辑','Edit on multiple devices')}</h4>
-            <p>{t('在第一台设备创建同步账户，其他设备登录并加入。双方的修改都会同步。',
-              'Create a sync account on the first device and join on the others. Changes sync in both directions.')}</p></div>}
+            <p>{t('第一台设备创建同步账户，其他设备登录加入。双向同步后，可在这里或通过 Dot 切换主账本。',
+              'Create a sync account on the first device and join on the others. With two-way sync, you can switch the primary ledger here or through Dot.')}</p></div>}
           <div className="fb-actions">
-            {!state.accountId&&!state.needsScope&&<button type="button" disabled={disabled} onClick={()=>setMode('create')}><KeyRound size={15}/>{create}</button>}
+            {!state.accountId&&!state.needsScope&&<button type="button" className="fb-primary" disabled={disabled}
+              onClick={()=>{setAccount(suggestedSyncAccount(userId));setMode('create');}}><KeyRound size={15}/>{create}</button>}
             <button type="button" className={state.accountId?'fb-primary':''} disabled={disabled}
               onClick={()=>{setShown('');setAccount(state.account||'');setMode('join');}}>{join}</button>
           </div>
+        </div>}
+        {!state.needsScope&&(!state.accountId||receiving)&&<div className={firstSetup?'sync-choice':'fb-actions'}>
+          {firstSetup&&<div><h4>{t('由 Dot 记，电脑接收','Record with Dot')}</h4>
+            <p>{t('以 Dot 为准，选“从 Dot 接收”。此模式仅单向接收，不能切换主账本。',
+              'Choose Receive from Dot for one-way updates. You cannot switch the primary ledger in this mode.')}</p></div>}
+          <button type="button" className={firstSetup?'':'fb-primary'} disabled={disabled}
+            onClick={()=>{setShown('');setAccount(state.account||'');setMode('receive');}}><CloudDownload size={15}/>{receive}</button>
         </div>}
       </>}
     {!unavailable&&canExport&&<>

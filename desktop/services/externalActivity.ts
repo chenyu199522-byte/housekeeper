@@ -7,7 +7,7 @@ type Channel = 'assistant' | 'bank' | 'file';
 type RecordView = Record<string, any>;
 type Outcome = Parameters<typeof finishActivity>[2];
 const assistantActions = {
-  status:'读取状态', capabilities:'查看可用操作', query:'查询记录', read:'读取资料摘要', preview:'预览修改',
+  status:'读取状态', primary:'核对主账本', capabilities:'查看可用操作', query:'查询记录', read:'读取资料摘要', preview:'预览修改',
   commit:'提交修改', result:'读回批次', 'undo-preview':'预览撤销', 'undo-commit':'撤销批次',
 };
 const bankActions = {
@@ -156,6 +156,7 @@ function assistantResult(command:RecordView,result:RecordView,trace:AssistantCom
   const warning=count(result.warnings?.length);
   switch(command.action){
     case 'status':return {status:'ok',summary:'已读取当前资料状态与版本'};
+    case 'primary':return {status:'ok',summary:command.payload?.primary?'已设置并核对主账本':'已核对主账本设置',risk:!!command.payload?.primary};
     case 'capabilities':return {status:'ok',summary:'可查询 '+Object.keys(result.queryModules||{}).length+' 个模块'};
     case 'read':return {status:'ok',summary:'已读取当前资料的完整助手摘要',risk:true};
     case 'query':return {status:'ok',summary:'匹配 '+count(result.total)+' 条，返回 '+list(result.records).length+' 条',

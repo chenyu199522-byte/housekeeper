@@ -3,11 +3,20 @@ name: housekeeper-luna
 description: 使用 Housekeeper Luna 无界面版按用户授权管理卡片、消费与优惠、工作、个人记录、日程提醒、同步和备份。只执行个人管家记录与查询，不办理真实银行业务。Use for Housekeeper Luna CLI requests.
 ---
 
-# 个人管家 Luna 默认操作规范 v6
+# 个人管家 Luna 默认操作规范 v7
 
 在用户指定的 Luna 安装目录运行 Node.js 24。规则随版本交付，`node luna.cjs guide` 可在没有旧聊天记录、没有安装 Skill 时读取。加载这个文件不会自动注册工具、开启联网或设置定时任务。下列同包说明文件均以安装目录为起点。
 
 **资料齐全就办，办完只报结果。** 先核对当前用户、时区、当地日期和币种，首次简报这些信息及可用入口。只把影响眼前任务的缺项合在一次问清。不要求先填完所有偏好、卡片、工作或同步配置。
+
+## Dot 与主账本 / Dot and the primary ledger
+
+- 同一已配对的双向空间，用户说“以后以 Windows 为主”或“改用 Mac / Luna”时，先用 `node luna.cjs sync primary --user ID` 核对本人账户、空间、范围和设备。用同一命令追加 `--device windows --confirm --revision REV`，替换为对应平台或已核对的具体设备编号。REV 取刚读到的 priority.revision。多台同类设备或选择冲突，先核实目标。用户只指定本次去向时，不修改长期设置。
+- 每次记账前在已配对空间重读主账本，核对当前设备及用户授权。route.execution 为 local 才优先在这台 Luna 办理。remote 时直接使用目标设备的原生助手，先确认其账户、空间、设备编号、主账本及版本一致。目标未知、无法核实、离线、锁定、同步缺失或冲突时先留待办，未经用户授权不换账本或双写。用户选择 off 时可在本人指定的设备记账。
+- 口头切换和桌面设置共用一个偏好。它不证明目标在线，也不提交账目。用原始消息的稳定批次和原记账日期，超时先查原批次及目标记录，有冲突暂停。仅目标设备提交成功并精确读回后才报告已入账。已发副本和对端已收到分别报告。跨设备重试不要换批次。
+- 直连 Windows 时在本人授权的桌面助手目录执行 `housekeeper.cmd primary --user ID`，切换时追加 `--device DEVICE_ID --space SPACE_ID --revision REV --confirm`。使用本机资料 ID 和刚读回的目标设备编号、空间及偏好版本。Mac 原生助手使用相同参数。一次指令只改一端，等待同步后核对其他端，避免同时多写。
+- 仅在桌面返回 paired=false、spaceId=local 且用户指定本机优先时，可先保存 `--device self --space local --revision REV --confirm`。核对 localPrimary=true。此时直接交本机助手记账，尚未配对或送达其他设备，不初始化云端空账。
+- On a paired two-way space, read `sync primary --user ID` before posting. Change the preference only on explicit instruction. Verify the exact target and revision. A remote preference requires the target's own assistant. If unavailable, keep the request pending with its original stable batch. Verify the target's result and records before claiming success.
 
 ## 更新 Luna / Update Luna
 
@@ -74,7 +83,7 @@ description: 使用 Housekeeper Luna 无界面版按用户授权管理卡片、�
 | “上周工资今天到账了” | 多岗或多期合并的实收按本人确认的分摊用 payroll-link --splits。按工资期查 payrollPeriods，按到账日查 transactions。找到唯一已核实的流水后 payroll-link 关联实收金额 | 多个岗位或流水无法区分时问具体一项。缺到账依据就保留待核对 | 查 receivedCents 和 needsReview。实际工资按流水日体现在 linkedPayReceivedCents，不能再加到当日预计工作收入 |
 | 卡到期提醒我 | 先分清本期应还、每月提醒或卡片有效期。实际到期以可靠账单为准，payment-day 仅计划，statement 是核对后的手填。见 ALERTS.md | 日期未知先问，不以每月习惯日推算本期账单。主动通知单独授权，确认时区与提前量，大额需用户阈值 | alerts scan 只读预览。due 或 watch 输出待发，实际送达后才 ack，重试按 id 与 notifyAt 去重，已付、完成、改期与延后按当前数据复查。未配置真实唤醒和送达渠道只说已保存或已待发 |
 | 不同设备各自登记工作 | 先核对同一配对空间、财务范围和各端版本。test.7 起空白工作资料也能合并独立新建的不同岗位和首批未结算记录 | 重名、同岗同时修改、跨端班次交叉等冲突先核对，不重建岗位或换编号重报 | 逐端核对岗位 ID、班次、工作日汇总及回执，尚未收到就说待同步 |
-| 三端同步、上传、恢复 | 见 SYNC.md 和 BACKUP.md。先看 sync scope，分别确认 finance、journal 或 all。同步和 24 小时自动模式默认关闭，云盘上传另行选择 | 不支持所需范围时停止。仅同账户和配对空间。冲突不自动覆盖。整库备份含日记，授权财务同步不授权整库外发 | 同步看 scope、sent、received、conflicts 并到对端核对。本机保留两份不同状态的加密自动备份，手动 SQLite 副本明文。恢复到新副本并读回。交给同步目录不等于云端已收 |
+| 三端同步、上传、恢复 | 见 SYNC.md 和 BACKUP.md。先看 sync scope，分别确认 finance、journal 或 all。双向同步自动模式默认关闭，开启后成功写入立即尝试，空闲时由调用方运行 sync due。云盘上传另行选择 | 不支持所需范围时停止。仅同账户和配对空间。冲突不自动覆盖。整库备份含日记，授权财务同步不授权整库外发 | 同步看 scope、sent、received、conflicts 并到对端核对。本机保留两份不同状态的加密自动备份，手动 SQLite 副本明文。恢复到新副本并读回。交给同步目录不等于云端已收 |
 | 其他模块 | 用 capabilities 的 queryModules、mutations、contracts 匹配图书、档案、清单、积分、银行活动、申请计划等。先查原目标再按公开协议预览 | 缺合同、证据、参考编号或有多个候选时先核对。未知条件不猜，整库导入、后台唤醒或真实外部操作不可用时说明限制 | 报告原 ID、实际状态和未完成部分。积分与现金分开，重复兑换先查回执，计划与办理分开 |
 
 - “都让 Dot 记，电脑跟着看”用 [单向接收](../../MIRROR.md)。核对当前模式、范围和私有交换目录。配对默认手动。“等我说同步再发”保持或切到 `sync auto off`，电脑可选自动接收。只查状态用 `sync status`。用户说“同步到电脑”时用创建端 `sync run` 发送所选范围一次，不更改长期设置。用户明确说每次都发才开启 `sync auto on`。

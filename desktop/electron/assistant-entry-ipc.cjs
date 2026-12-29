@@ -7,7 +7,7 @@ const {archiveDuplicate, receiptExists} = require('./control-receipts.cjs');
 const {appVersionDefault,coded,checkVersions,errorCode,externalPermitted,externalFailure}=require('./control-errors.cjs');
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const ACTIONS = ['status', 'capabilities', 'query', 'read', 'preview', 'commit', 'result', 'undo-preview', 'undo-commit'];
+const ACTIONS = ['status', 'capabilities', 'primary', 'query', 'read', 'preview', 'commit', 'result', 'undo-preview', 'undo-commit'];
 const MAX_BYTES = 10 * 1024 * 1024;
 
 async function ensureDirectory(dir) {

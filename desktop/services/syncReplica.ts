@@ -433,7 +433,7 @@ export async function runSync(userId:string,invoke:Invoke,manual=false,resolveLo
   if(mirrorReviewId!==undefined)check(status.mirror===true&&manual&&/^[0-9a-f]{64}$/.test(mirrorReviewId),
     '请先核对这次本地差异 / Review the current local change first.');
   if(!status.enabled || !status.loggedIn || status.needsScope || (!manual && (!status.automatic || (!status.mirror && status.lastSuccess &&
-      Date.now()-Date.parse(status.lastSuccess)<86_400_000))))return {...status,skipped:true};
+      Date.now()-Date.parse(status.lastSuccess)<60_000))))return {...status,skipped:true};
   await flushPendingEdits();
   return financeWrite(async()=>{
     await flushStorage();

@@ -3,7 +3,8 @@
 // Installed only in the main desktop window. A portable profile cannot choose
 // a sync destination on behalf of this device.
 function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
-  const actions=new Set(['status','create','join','configure','disable','exchange','finish','export-key','restore-plan','forget']);
+  const actions=new Set(['status','create','join','configure','disable','exchange','finish','export-key','restore-plan','forget',
+    'devices','priority','local-primary']);
   const scopes=new Set(['finance','journal','all']);
   let selection, choosing=false,restorePlan,session=0;
   function checkSession(userId,current) {
@@ -95,7 +96,12 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
     if (action!=='status' && action!=='disable') {
       checkSession(userId,current);
       const state=await store.command(userId,'status');
-      if (action==='create'||action==='join') {
+      if (action==='local-primary') {
+        if (state.enabled||state.loggedIn||state.accountId||state.spaceId||state.mirror||state.needsScope||
+            payload?.confirm!==true||typeof payload.localPrimary!=='boolean')
+          throw Error('Confirm the local preference on an unpaired profile');
+        payload={confirm:true,localPrimary:payload.localPrimary};
+      } else if (action==='create'||action==='join') {
         if (state.loggedIn||(state.accountId&&(action==='create'||payload.account!==state.account)))
           throw Error('Sign in to the linked account');
         if (state.accountId&&!!state.mirror!==!!payload.mirror) throw Error('Mirror mode mismatch');
@@ -104,6 +110,20 @@ function installDeviceSync({ipcMain,store,authorize,resolveFolder,select}) {
           throw Error('Sync scope mismatch');
       } else if (!(action==='export-key'&&state.needsScope===true&&state.canExportKey===true)) {
         if (!state.loggedIn||!state.enabled||state.needsScope||!scopes.has(state.scope)) throw Error('Sync sign-in required');
+        if (action==='devices'||action==='priority') {
+          // Bind a selection to the profile, account and device that displayed it.
+          if (state.mirror||!state.accountId||!state.spaceId||!state.deviceId||
+              state.accountId!==payload?.accountId||state.spaceId!==payload.spaceId||state.deviceId!==payload.localDeviceId)
+            throw Error('Sync account changed');
+          if (action==='devices') payload={};
+          else {
+            const {deviceId,revision,confirm}=payload;
+            if (typeof deviceId!=='string'||(deviceId!=='off'&&!/^[a-f0-9]{32}$/.test(deviceId))||
+                typeof revision!=='string'||!/^[a-f0-9]{64}$/.test(revision)||confirm!==true)
+              throw Error('Review the primary device again');
+            payload={deviceId,revision,confirm};
+          }
+        }
         if (action==='exchange'&&payload?.scope!==state.scope) throw Error('Sync scope mismatch');
         if (action==='exchange'&&state.mirror) {
           if (state.role!=='receiver'||payload.resolveLocal||payload.resolution) throw Error('Receive only');

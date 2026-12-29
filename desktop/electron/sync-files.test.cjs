@@ -308,7 +308,9 @@ test('only an explicitly selected domain may be exchanged, even after restore an
     ['u/assistantEntries/test',{...receipt,targets:[{...target,content:'private'}]}],
     ['u/assistantEntries/test',{...receipt,targets:[{...target,module:'transactions'}]}],
   ])await assert.rejects(client('exchange',{scope:'journal',records:[item]}),scopeError)
-  assert.deepEqual(await fs.readdir(path.join(folder,'Housekeeper-Sync-'+spaceId)),['pair'])
+  const registered=await fs.readdir(path.join(folder,'Housekeeper-Sync-'+spaceId))
+  assert.deepEqual(registered.filter(name=>!name.endsWith('.hkn')),['pair'])
+  assert.equal(registered.filter(name=>name.endsWith('.hkn')).length,1)
   await client('forget')
   await assert.rejects(client('join',{...request,key,scope:'all'}),scopeError)
   assert.equal((await client('join',{...request,key})).scope,'journal')
@@ -975,4 +977,33 @@ test('priority does not grant authority to a first-write collision and stale res
   await a('priority',{deviceId:'off',confirm:true})
   await assert.rejects(b('review'),/Conflict changed/)
   await assert.rejects(resolve(),/Conflict changed/)
+})
+
+test('a paired device advertises its native platform without publishing its identity or any financial data',async t=>{
+  const {a,b,dir}=await (await fixture(t)).pair()
+  const view=await a('devices'),peer=(await b('status')).deviceId
+  const expected=process.platform==='darwin'?'mac':process.platform==='win32'?'windows':'linux'
+  assert.equal(view.deviceKinds[peer],expected)
+  assert.equal(view.deviceKinds[view.deviceId],expected)
+  await b('devices')
+  const files=await fs.readdir(dir)
+  assert.equal(files.filter(x=>x.endsWith('.hkn')).length,2)
+  assert.equal(files.filter(x=>x.endsWith('.hks')).length,0)
+  for(const name of files.filter(n=>n.endsWith('.hkn'))){
+    const bytes=await fs.readFile(path.join(dir,name))
+    assert(!name.includes(peer)&&!bytes.includes(peer)&&!bytes.includes(credentials.account))
+    await fs.rename(path.join(dir,name),path.join(dir,name+'.delayed'))
+    // Each device knows its own platform even when its own hint is in transit.
+    const results=await Promise.allSettled([a('devices'),b('devices')])
+    const failures=results.filter(x=>x.status==='rejected')
+    assert.equal(failures.length,1)
+    assert.match(failures[0].reason.message,/Incomplete device list/)
+    await fs.rename(path.join(dir,name+'.delayed'),path.join(dir,name))
+  }
+  const member=path.join(dir,files.find(x=>x.endsWith('.hkn')))
+  const bad=await fs.readFile(member)
+  bad[25]^=1
+  await fs.writeFile(member,bad)
+  await assert.rejects(b('priority',{deviceId:'self',confirm:true}),/validation failed/)
+  assert.equal((await fs.readdir(dir)).filter(name=>name.endsWith('.hkp')).length,0)
 })

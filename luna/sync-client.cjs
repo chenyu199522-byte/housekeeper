@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {withRuntime,root}=require('./runtime.cjs');
 const {createSyncStore,describeScope}=require('./sync-files.cjs');
-const store=createSyncStore({root});
+const store=createSyncStore({root,deviceKind:'luna'});
 const check=(v,msg)=>{if(!v)throw Error(msg)};
 function option(args,key,flag=false){
   const i=args.indexOf(key);
@@ -39,7 +39,39 @@ function pacificDay(instant){
   const parts=Object.fromEntries(pacific.formatToParts(instant).map(x=>[x.type,x.value]));
   return parts.year+'-'+parts.month+'-'+parts.day;
 }
-async function sync(argv){
+// Read and change the same encrypted preference as the desktop device picker.
+// Device discovery is not a presence check, and this operation never posts a row.
+async function primary(invoke,target,revision){
+  const state=await invoke('status');
+  check(state.enabled&&state.loggedIn&&!state.mirror&&!state.needsScope,
+    '请先登录双向同步账户 / Sign in to a paired two-way space first.');
+  let view=await invoke('devices');
+  const aliases=['windows','mac','luna','linux'];
+  if(target!==undefined){
+    const {priority,devices,deviceKinds}=view;
+    check(!priority.conflicts||revision===priority.revision,
+      '主账本选择冲突，请核对后提供最新 --revision / Review conflicting selections and supply the current --revision.');
+    check(revision===undefined||revision===priority.revision,'主账本设置已变更 / Primary selection changed.');
+    const matches=aliases.includes(target)?devices.filter(id=>deviceKinds[id]===target):[];
+    const selected=target==='self'?view.deviceId:target==='off'?null:
+      (aliases.includes(target)?(matches.length===1?matches[0]:undefined):target);
+    check(selected===null||devices.includes(selected),
+      '设备未配对或同类设备有多台，请用确切设备编号 / Specify one known device ID. Check sync devices.');
+    const saved=await invoke('priority',{deviceId:selected??'off',revision:priority.revision,confirm:true});
+    view=await invoke('devices');
+    check(view.priority.deviceId===selected&&!view.priority.conflicts&&
+      view.priority.revision===saved.priority.revision,
+      '主账本已变化，请重新核对 / Check the primary again before recording.');
+  }
+  const {accountId,spaceId,scope,automatic}=state;
+  const {deviceId,conflicts}=view.priority;
+  const kind=view.deviceKinds[deviceId]||null;
+  const reason=conflicts?'conflict':!deviceId?'unassigned':!kind?'unknown-device':null;
+  const execution=reason?'pause':deviceId===view.deviceId?'local':'remote';
+  return {paired:true,automatic,accountId,spaceId,scope,...view,
+    route:{deviceId,kind,execution,reason,online:null,recorded:false}};
+}
+async function sync(argv,afterWrite=false){
   const args=[...argv];
   const action=args.shift()||'status';
   const expected=option(args,'--user');
@@ -53,14 +85,20 @@ async function sync(argv){
   if(action==='accept')check(option(args,'--confirm',true)&&/^[0-9a-f]{64}$/.test(reviewId||''),
     '请先询问用户。仅在同意用云端覆盖这次本机改动后指定 --review-id 和 --confirm。');
   if(['resolve-local','resolve','priority'].includes(action))check(option(args,'--confirm',true),'Review sync status and confirm with --confirm.');
-  const deviceId=action==='priority'?option(args,'--device'):undefined;
-  const revision=action==='priority'?option(args,'--revision'):undefined;
+  const selection=action==='priority'||action==='primary';
+  const deviceId=selection?option(args,'--device'):undefined;
+  const revision=selection?option(args,'--revision'):undefined;
+  if(action==='primary'){
+    const confirmed=option(args,'--confirm',true);
+    check(deviceId!==undefined?confirmed:(!confirmed&&revision===undefined),
+      'Use sync primary --user ID [--device windows|mac|luna|self|off|ID --confirm [--revision REV]].');
+  }
   const key=action==='review'?option(args,'--key'):undefined;
   const mode=action==='auto'?args.shift():undefined;
   check(action!=='auto'||mode==='on'||mode==='off','Use sync auto on|off --user <id>');
   check(!args.length&&['status','scope','create','join','disable','export-key','auto','run','due','daily','receipts',
-    'devices','priority','review','resolve','resolve-local','accept'].includes(action),
-    'Use sync status|scope|create|join|auto|run|due|daily|receipts|accept|devices|priority|review|resolve|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
+    'devices','primary','priority','review','resolve','resolve-local','accept'].includes(action),
+    'Use sync status|scope|create|join|auto|run|due|daily|receipts|accept|devices|primary|priority|review|resolve|resolve-local|disable|export-key. Create and join require --scope finance|journal|all.');
   const credentials=pair?await readCredentials(action==='join'):undefined;
   const resolution=action==='resolve'?await privateInput(1024*1024):undefined;
   if(action==='resolve')check(resolution&&typeof resolution.reviewId==='string'&&Array.isArray(resolution.choices)&&
@@ -75,7 +113,10 @@ async function sync(argv){
     return store.command(uid,'finish',payload);
   });
   try{
-    const reply=await withRuntime({write:!['status','scope','export-key','review','devices','receipts'].includes(action)},async rt=>{
+    // 'devices' and 'primary' may update the local membership/history cache.
+    // Serialize these refreshes with exchange/finish, even on a preference read.
+    const write=!['status','scope','export-key','review','receipts'].includes(action);
+    const reply=await withRuntime({write},async rt=>{
       uid=rt.userId;
       check((!expected&&['status','scope','due'].includes(action))||expected===uid,'Profile mismatch. Check status and supply --user <id>.');
       const invoke=(type,payload)=>{
@@ -108,8 +149,15 @@ async function sync(argv){
         return result;
       }
       if(action==='auto')return invoke('configure',{automatic:mode==='on'});
+      if(action==='primary')return primary(invoke,deviceId,revision);
       if(action==='priority')return invoke('priority',{deviceId,revision,confirm:true});
       if(action==='review')return invoke('review',{key});
+      if(afterWrite&&action==='run'){
+        // Recheck the opt-in after acquiring the writer lock.
+        const status=await invoke('status');
+        if(!status.enabled||!status.automatic||status.mirror&&status.role!=='publisher')
+          return {...status,skipped:true};
+      }
       if(['run','due','resolve-local','resolve','accept'].includes(action))
         return rt.bridge.runSync(uid,invoke,action!=='due',action==='resolve-local',reviewId);
       return invoke(action);
@@ -130,7 +178,7 @@ async function opportunistic(){
   if(!fs.existsSync(path.join(root,'device-sync-v1')))return;
   const status=await sync(['status']);
   if(!status.enabled||!status.automatic)return;
-  if(status.mirror&&status.role==='publisher')return sync(['run','--user',status.userId]);
+  if(!status.mirror||status.role==='publisher')return sync(['run','--user',status.userId],true);
   if(Date.parse(status.nextDue)>Date.now())return;
   return sync(['due','--user',status.userId]);
 }

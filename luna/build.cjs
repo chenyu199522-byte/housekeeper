@@ -59,7 +59,7 @@ function build(target) {
   for (const file of ['backup-format.mjs','backup-constraints.mjs','backup-reading.mjs','profile-storage.mjs','protected-json.cjs'])
     copy(path.join(desktop,'electron',file));
   for (const file of ['actions.cjs','alerts.cjs','alerts-acceptance.cjs','ALERTS.md','payroll-acceptance.cjs','PAYROLL.md','acceptance.cjs','core-acceptance.cjs','sync-client.cjs',
-    'sync-acceptance.cjs','account.cjs','coordination.cjs','CONTINUITY.md','continuity-acceptance.cjs','handoff-acceptance.cjs','clock-acceptance.cjs','mirror-acceptance.cjs','MIRROR.md','DAILY.md','secure-backup.cjs','backup-acceptance.cjs','BACKUP.md','README.md','actions.md','SYNC.md']) {
+    'sync-acceptance.cjs','primary-acceptance.cjs','account.cjs','coordination.cjs','CONTINUITY.md','continuity-acceptance.cjs','handoff-acceptance.cjs','clock-acceptance.cjs','mirror-acceptance.cjs','MIRROR.md','DAILY.md','secure-backup.cjs','backup-acceptance.cjs','BACKUP.md','README.md','actions.md','SYNC.md']) {
     copy(path.join(__dirname,file));
   }
   for(const file of ['offer-acceptance.cjs','OFFERS.md','bank-acceptance.cjs','bank.cjs','bank-file-acceptance.cjs','review-test.cjs','BANK.md']) copy(path.join(__dirname,file));

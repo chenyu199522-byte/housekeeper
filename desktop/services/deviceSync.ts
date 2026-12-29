@@ -25,6 +25,7 @@ export interface SyncStatus {
   received?:number;
   deviceId?:string;
   spaceId?:string;
+  localPrimary?:boolean;
   mirror?:boolean;
   role?:'receiver'|'publisher';
   generation?:number;
@@ -37,7 +38,7 @@ export function syncReady(state:SyncStatus) {
   return state.enabled&&state.loggedIn&&!state.needsScope&&isSyncScope(state.scope)&&
     (!state.mirror||state.role==='receiver');
 }
-type Action='create'|'join'|'configure'|'disable'|'sync'|'resolve';
+type Action='create'|'join'|'configure'|'disable'|'sync'|'resolve'|'local-primary';
 export const syncEvent='katanos:device-sync';
 let busy=false;
 export const deviceSyncBusy=()=>busy;
@@ -60,6 +61,43 @@ function invokeFor(userId:string) {
 }
 export function syncStatus(userId:string):Promise<SyncStatus> {
   return invokeFor(userId)('status');
+}
+export function syncProfileName(userId:string) {
+  const user=db.profile.getCurrentUser();
+  return user?.id===userId&&typeof user.username==='string'?user.username:'';
+}
+export function suggestedSyncAccount(userId:string) {
+  const name=syncProfileName(userId).normalize('NFKC').trim();
+  return name&&/^[\p{L}\p{N}@.+_-]{3,80}$/u.test(name.toLowerCase())?name:'';
+}
+export interface SyncDevices {
+  deviceId:string;
+  devices:string[];
+  deviceKinds:Record<string,'windows'|'mac'|'linux'|'luna'>;
+  priority:{deviceId:string|null;conflicts:number;revision:string};
+}
+function binding(status:SyncStatus) {
+  if (!syncReady(status)||status.mirror||!status.accountId||!status.spaceId||!status.deviceId)
+    throw Error('A paired two-way sync account is required');
+  return {accountId:status.accountId,spaceId:status.spaceId,localDeviceId:status.deviceId};
+}
+export async function syncDevices(userId:string,status:SyncStatus):Promise<SyncDevices> {
+  const result=await invokeFor(userId)('devices',binding(status));
+  if (result.deviceId!==status.deviceId||!result.devices?.includes(status.deviceId)||!result.priority?.revision)
+    throw Error('Refresh paired devices');
+  return result;
+}
+export function setPrimaryDevice(userId:string,status:SyncStatus,shown:SyncDevices,deviceId:string) {
+  return exclusiveProfileOperation(async()=>{
+    if (shown.deviceId!==status.deviceId||(deviceId!=='off'&&!shown.devices.includes(deviceId)))
+      throw Error('Review the paired devices');
+    const saved:SyncDevices=await invokeFor(userId)('priority',{...binding(status),deviceId,
+      revision:shown.priority.revision,confirm:true});
+    const verified=await syncDevices(userId,status);
+    if (verified.priority.conflicts||verified.priority.deviceId!==(deviceId==='off'?null:deviceId)||
+        verified.priority.revision!==saved.priority.revision) throw Error('Primary device changed');
+    return verified;
+  });
 }
 export async function pairingKey(userId:string):Promise<string> {
   const {key}=await invokeFor(userId)('export-key');
@@ -120,11 +158,13 @@ export function changeSync(userId:string,action:Action,payload?:unknown,manual=t
       return result;
     }
     const {key:discard,...state}=await invoke(action,payload);
+    if (action==='local-primary'&&(state.accountId||state.spaceId||state.enabled||
+        state.localPrimary!==(payload as {localPrimary:boolean}).localPrimary)) throw Error('Local preference not saved');
     return state;
   },action==='sync'||receiveNow?userId:undefined);
 }
 
-const retryDelay=15*60_000;
+const retryDelay=60_000;
 const mirrorInterval=60_000;
 export function scheduleDeviceSync(userId:string) {
   if (!userId||window.katanos?.demoMode||!window.katanos?.deviceSync) return;

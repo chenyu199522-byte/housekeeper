@@ -3,9 +3,9 @@ import {beforeEach,afterEach,it,expect,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import DeviceSyncPanel from './DeviceSyncPanel';
 import {runSync} from '../services/syncReplica';
-import {changeSync,deviceSyncBusy,exclusiveProfileOperation,scheduleDeviceSync,type SyncStatus} from '../services/deviceSync';
+import {changeSync,deviceSyncBusy,exclusiveProfileOperation,scheduleDeviceSync,type SyncDevices,type SyncStatus} from '../services/deviceSync';
 
-const owner=vi.hoisted(()=>({id:'a'}));
+const owner=vi.hoisted(()=>({id:'a',username:'Fixture.User'}));
 vi.mock('../services/db',()=>({db:{profile:{getCurrentUser:()=>owner}}}));
 vi.mock('../services/syncReplica',()=>({runSync:vi.fn()}));
 const folder='/Users/fixture/Shared folder';
@@ -13,11 +13,12 @@ const secret='fixture-pairing-value';
 const account='测试.example+1@example.invalid';
 const password=crypto.randomUUID();
 let state:SyncStatus;
-const command=vi.fn(async (id:string,action:string,payload?:any)=>{
+const command=vi.fn(async (id:string,action:string,payload?:any):Promise<SyncStatus|SyncDevices|(SyncStatus&{key:string})>=>{
   expect(id).toBe('a');
   if (action==='create'||action==='join') state={enabled:true,loggedIn:true,scope:payload.scope,account:payload.account,accountId:'linked',folder,automatic:payload.automatic,
     ...(payload.mirror?{mirror:true,role:'receiver' as const,generation:0}:{})};
   if (action==='configure') state={...state,automatic:payload.automatic};
+  if (action==='local-primary') state={...state,localPrimary:payload.localPrimary};
   if (action==='disable') state={enabled:false,automatic:false,loggedIn:false,account,accountId:'linked',scope:state.scope,
     mirror:state.mirror,role:state.role};
   return action==='create'||action==='export-key'?{...state,key:secret}:state;
@@ -51,6 +52,7 @@ it('creates only on confirmation, hides the new key and keeps the schedule opt-i
   fireEvent.click(panel.getByRole('button',{name:'Choose sync folder'}));
   await panel.findByText(folder);
   const accountField=panel.getByLabelText('Sync account');
+  expect((accountField as HTMLInputElement).value).toBe(owner.username);
   fireEvent.change(accountField,{target:{value:'ab'}});
   fireEvent.change(panel.getByLabelText('Sync password'),{target:{value:password}});
   fireEvent.change(panel.getByLabelText('Confirm password'),{target:{value:password+'!'}});
@@ -373,11 +375,84 @@ it.each(['zh','en'] as const)('limits no-change feedback to the local folder and
   expect(screen.queryByRole('status')).toBeNull();
 });
 
-it('runs an overdue schedule once, sleeps until due again, and respects cleanup',async()=>{
+it.each(['zh','en'])('remembers a local-only choice before pairing without starting sync in %s',async lang=>{
+  const name=lang==='zh'?'优先使用此设备':'Prefer this device';
+  const view=render(<DeviceSyncPanel userId="a" lang={lang}/>);
+  const toggle=await screen.findByRole('switch',{name,checked:false});
+  expect(screen.getByText(owner.username)).toBeTruthy();
+  fireEvent.click(toggle);
+  await screen.findByRole('switch',{name,checked:true});
+  expect(command).toHaveBeenCalledWith('a','local-primary',{confirm:true,localPrimary:true});
+  expect(state).toMatchObject({automatic:false,enabled:false,loggedIn:false});
+  view.unmount();
+  render(<DeviceSyncPanel userId="a" lang={lang}/>);
+  fireEvent.click(await screen.findByRole('switch',{name,checked:true}));
+  await screen.findByRole('switch',{name,checked:false});
+  expect(command).toHaveBeenCalledWith('a','local-primary',{confirm:true,localPrimary:false});
+  expect(runSync).not.toHaveBeenCalled();
+  expect(native.chooseSyncFolder).not.toHaveBeenCalled();
+});
+
+it.each(['zh','en'])('switches a paired account between Windows, Mac, Luna and off with a fresh revision in %s',async lang=>{
+  const windows='1'.repeat(32),mac='2'.repeat(32),luna='3'.repeat(32);
+  const bound={accountId:'6'.repeat(64),spaceId:'7'.repeat(32),localDeviceId:windows};
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder,account,
+    spaceId:bound.spaceId,accountId:bound.accountId,deviceId:windows};
+  let revision='a'.repeat(64),primary:string|null=windows,conflicts=0;
+  const choices=():SyncDevices=>({deviceId:windows,devices:[windows,mac,luna],deviceKinds:{[windows]:'windows',[mac]:'mac',[luna]:'luna'},
+    priority:{deviceId:primary,conflicts,revision}});
+  const original=command.getMockImplementation()!;
+  command.mockImplementation(async(id,action,payload)=>{
+    if(action==='devices') {
+      expect(payload).toEqual(bound);
+      return choices();
+    }
+    if(action==='priority'){
+      if(payload.revision!==revision)throw Error('stale');
+      revision='c'.repeat(64);
+      primary=payload.deviceId==='off'?null:payload.deviceId;conflicts=0;
+      return choices();
+    }
+    return original(id,action,payload);
+  });
+  try {
+    const view=render(<DeviceSyncPanel userId="a" lang={lang}/>);
+    const select=await screen.findByRole('combobox',{name:lang==='zh'?'主账本':'Primary ledger'}) as HTMLSelectElement;
+    expect(select.value).toBe(windows);
+    for(const name of ['Windows','Mac','Luna']) expect(select.textContent).toContain(name);
+    fireEvent.change(select,{target:{value:luna}});
+    await waitFor(()=>expect(select.value).toBe(luna));
+    expect(command).toHaveBeenCalledWith('a','priority',{...bound,confirm:true,revision:'a'.repeat(64),deviceId:luna});
+    revision='b'.repeat(64);primary=null;conflicts=2;
+    fireEvent.change(select,{target:{value:windows}});
+    await waitFor(()=>expect(select.value).toBe(''));
+    expect(screen.getByText(lang==='zh'?/多台设备同时更改/:/Several devices changed/)).toBeTruthy();
+    fireEvent.change(select,{target:{value:mac}});
+    await waitFor(()=>expect(select.value).toBe(mac));
+    expect(command).toHaveBeenCalledWith('a','priority',{...bound,confirm:true,revision:'b'.repeat(64),deviceId:mac});
+    fireEvent.change(select,{target:{value:'off'}});
+    await waitFor(()=>expect(select.value).toBe('off'));
+    expect(primary).toBeNull();
+    expect(runSync).not.toHaveBeenCalled();
+    view.rerender(<DeviceSyncPanel userId="a" lang={lang} locked/>);
+    expect(screen.queryByRole('combobox')).toBeNull();
+  } finally {command.mockImplementation(original);}
+});
+
+it('keeps the primary ledger control out of one-way accounts',async()=>{
+  state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder,account,deviceId:'1'.repeat(32),
+    spaceId:'7'.repeat(32),accountId:'6'.repeat(64),mirror:true,role:'receiver'};
+  render(<DeviceSyncPanel userId="a" lang="en"/>);
+  await screen.findByText(account);
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(command.mock.calls.map(r=>r[1])).toEqual(['status']);
+});
+
+it('checks two-way sync every minute, catches up on reconnect and respects cleanup',async()=>{
   vi.useFakeTimers();
   state={enabled:true,loggedIn:true,scope:'finance',automatic:true,folder};
   vi.mocked(runSync).mockImplementation(async()=>{
-    state={...state,nextDue:new Date(Date.now()+86400000).toISOString()};
+    state={...state,nextDue:new Date(Date.now()+60_000).toISOString()};
     return state;
   });
   const stop=scheduleDeviceSync('a')!;
@@ -385,13 +460,17 @@ it('runs an overdue schedule once, sleeps until due again, and respects cleanup'
     await vi.advanceTimersByTimeAsync(3500);
     expect(runSync).toHaveBeenCalledWith('a',expect.any(Function),false,false);
     window.dispatchEvent(new Event('focus'));
-    await vi.advanceTimersByTimeAsync(86390000);
+    await vi.advanceTimersByTimeAsync(58_000);
     expect(runSync).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(11000);
     expect(runSync).toHaveBeenCalledTimes(2);
+    state={...state,nextDue:new Date(Date.now()-1000).toISOString()};
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(runSync).toHaveBeenCalledTimes(3);
   } finally { stop(); }
   await vi.advanceTimersByTimeAsync(86400000);
-  expect(runSync).toHaveBeenCalledTimes(2);
+  expect(runSync).toHaveBeenCalledTimes(3);
 });
 
 it('checks Dot on launch, focus, online and once per minute, independent of the old daily deadline',async()=>{

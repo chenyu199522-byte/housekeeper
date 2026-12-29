@@ -15,7 +15,19 @@
 .hk-sync .sync-choice>div:first-child {flex:1 1 17rem; min-width:0}
 .hk-sync .sync-choice h4 {margin-bottom:.25rem}
 .hk-sync .sync-choice button {max-width:100%; white-space:normal}
-.hk-sync .sync-one-way,.hk-sync .sync-receipt {
+.hk-sync .sync-primary {display:grid; gap:.5rem}
+.hk-sync .sync-primary select {
+  color:var(--hk-text);
+  background:var(--hk-field);
+  border:1px solid var(--hk-line);
+  border-radius:.7rem;
+  padding:.5rem .7rem;
+  font:inherit;
+  max-width:100%;
+  min-width:0;
+}
+.hk-sync .sync-primary select:focus-visible {outline:2px solid var(--hk-accent-ink); outline-offset:2px}
+.hk-sync .sync-two-way,.hk-sync .sync-receipt {
   background:color-mix(in srgb,var(--hk-accent-ink) 7%,var(--hk-panel));
   border-color:color-mix(in srgb,var(--hk-accent-ink) 35%,var(--hk-line));
 }

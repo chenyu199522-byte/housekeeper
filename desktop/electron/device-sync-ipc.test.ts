@@ -9,7 +9,7 @@ const credentials={account:'测试+user@example.invalid',password:crypto.randomU
 function fixture(){
   let owner='a',locked=false;
   const channels=new Map<string,Function>();
-  const command=vi.fn(async():Promise<Record<string,unknown>>=>({enabled:false,loggedIn:false}));
+  const command=vi.fn(async(_user:string,_action:string,_payload?:unknown):Promise<Record<string,unknown>>=>({enabled:false,loggedIn:false}));
   const select=vi.fn(async()=>'/fixture/target');
   const resolveFolder=vi.fn(async (path:string)=>path);
   const reset=installDeviceSync({
@@ -92,6 +92,45 @@ it('requires explicit scopes at the IPC boundary and never changes scope with th
   expect(f.command).toHaveBeenLastCalledWith('a','exchange',{scope:'journal',records:[]});
   await f.call('configure',{automatic:true});
   expect(f.command).toHaveBeenLastCalledWith('a','configure',{automatic:true});
+});
+
+it('limits a local-only choice to an active unpaired profile',async()=>{
+  const f=fixture(),choice={localPrimary:true,confirm:true};
+  for(const diff of [{confirm:false},{localPrimary:1},{localPrimary:undefined}])
+    await expect(f.call('local-primary',{...choice,...diff})).rejects.toThrow();
+  for(const state of [{accountId:'bound'},{spaceId:'known'},{loggedIn:true},{mirror:true},{needsScope:true}]){
+    f.command.mockResolvedValueOnce(state);
+    await expect(f.call('local-primary',choice)).rejects.toThrow();
+  }
+  await f.call('local-primary',{...choice,automatic:true});
+  expect(f.command).toHaveBeenLastCalledWith('a','local-primary',choice);
+  f.lock();
+  await expect(f.call('local-primary',choice)).rejects.toThrow();
+  expect(f.command.mock.calls.filter(([,action])=>action==='local-primary')).toHaveLength(1);
+});
+
+it('binds the primary ledger to the active paired profile and requires an explicit, versioned choice',async()=>{
+  const f=fixture();
+  const binding={accountId:'a'.repeat(64),spaceId:'b'.repeat(32),localDeviceId:'c'.repeat(32)};
+  const paired={...binding,deviceId:binding.localDeviceId,enabled:true,loggedIn:true,scope:'finance'};
+  const selection={deviceId:'d'.repeat(32),revision:'e'.repeat(64),confirm:true};
+  const payload={...binding,...selection};
+  f.command.mockResolvedValue(paired);
+  await f.call('devices',binding);
+  expect(f.command).toHaveBeenLastCalledWith('a','devices',{});
+  for(const diff of [{accountId:'x'},{spaceId:'other'},{localDeviceId:'old'},{revision:''},{revision:undefined},
+    {deviceId:'self'},{deviceId:null},{confirm:false},{confirm:1}])
+    await expect(f.call('priority',{...payload,...diff})).rejects.toThrow();
+  await f.call('priority',{...payload,folder:'ignored'});
+  expect(f.command).toHaveBeenLastCalledWith('a','priority',selection);
+  for(const diff of [{mirror:true},{enabled:false},{loggedIn:false},{needsScope:true}]){
+    f.command.mockResolvedValue({...paired,...diff});
+    await expect(f.call('devices',binding)).rejects.toThrow();
+    await expect(f.call('priority',payload)).rejects.toThrow();
+  }
+  f.command.mockImplementationOnce(async()=>{f.owner('b');return paired;});
+  await expect(f.call('priority',payload)).rejects.toThrow();
+  expect(f.command.mock.calls.filter(([,action])=>action==='priority')).toHaveLength(1);
 });
 
 it('joins a one-way space only as receiver and forwards only the current replacement decision',async()=>{
@@ -180,13 +219,31 @@ it('pairs two isolated IPC clients with the real store and exchanges only the co
     };
     const a=await device('one'),b=await device('two');
     const options={...credentials,folder,scope:'journal',automatic:false};
+    for(const current of [a,b]){
+      expect((await current('status')).localPrimary).toBe(false);
+      await current('local-primary',{confirm:true,localPrimary:true});
+      expect(await current('status')).toMatchObject({localPrimary:true,enabled:false,loggedIn:false});
+    }
     const created=await a('create',options);
     expect(created).toMatchObject({scope:'journal',loggedIn:true,protocol:2});
     expect(created).not.toHaveProperty('key');
     const {key}=await a('export-key');
     await expect(b('join',{...options,key,scope:'finance'})).rejects.toThrow(/scope/);
     expect((await b('status')).enabled).toBe(false);
-    expect((await b('join',{...options,key})).scope).toBe('journal');
+    const joined=await b('join',{...options,key});
+    expect(joined.scope).toBe('journal');
+    const link={accountId:created.accountId,spaceId:created.spaceId};
+    const fromA={...link,localDeviceId:created.deviceId},fromB={...link,localDeviceId:joined.deviceId};
+    const {priority}=await a('devices',fromA);
+    expect(priority.deviceId).toBe(created.deviceId);
+    expect((await b('devices',fromB)).priority).toEqual(priority);
+    const moved=await b('priority',{...fromB,confirm:true,revision:priority.revision,deviceId:joined.deviceId});
+    expect((await a('devices',fromA)).priority).toEqual(moved.priority);
+    expect(moved.priority.deviceId).toBe(joined.deviceId);
+    await expect(a('priority',{...fromA,confirm:true,revision:priority.revision,deviceId:created.deviceId})).rejects.toThrow();
+    const selected=await a('priority',{...fromA,confirm:true,revision:moved.priority.revision,deviceId:created.deviceId});
+    expect(selected.priority.deviceId).toBe(created.deviceId);
+    expect((await b('devices',fromB)).priority).toEqual(selected.priority);
     await expect(a('exchange',{scope:'journal',records:[['p/currency','USD']]})).rejects.toThrow();
     const records=[['c/journal/test',{id:'test',text:'隔离测试'}]];
     const sent=await a('exchange',{scope:'journal',records});

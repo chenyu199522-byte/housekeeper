@@ -241,7 +241,7 @@ function test(){
   assert.deepEqual(a.records('habits')[0].skips,[date]);
   newPolicyCases(a,b,c);
   const auto=c.sync('auto','on');
-  assert.equal(Date.parse(auto.nextDue)-Date.parse(auto.lastSuccess),86400000);
+  assert.equal(Date.parse(auto.nextDue)-Date.parse(auto.lastSuccess),60000);
   assert.equal(c.sync('due').skipped,true);
   c.sync('auto','off');
   const shared=path.join(folder,'Housekeeper-Sync-'+spaceId);
@@ -269,7 +269,7 @@ function test(){
   assert.equal(accountId,b.join(key).accountId);
   assert.equal(b.syncNow().received,0);
   console.log(JSON.stringify({ok:true,calls,profiles:7,checks:['scopes','scope mismatch','domain receipts','mixed batches','login','logout','same account only','opt-in','pairing','expenses','replay','independent cards',
-    'calendar','journal','check-ins','offline edits','conflicts','manual review','24h gate','tamper','missing file','disable',
+    'calendar','journal','check-ins','offline edits','conflicts','manual review','60s gate','tamper','missing file','disable',
     'same hourly job across days','paired primary','mixed explicit decisions','reset priority']}));
 }
 try{test()}finally{fs.rmSync(root,{recursive:true,force:true})}

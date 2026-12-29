@@ -1,8 +1,10 @@
-# Housekeeper Luna · 1.0.8 正式版
+# Housekeeper Luna · 1.0.9 正式版
 
 [通过 AI 或 CLI 更新 Luna / Update Luna with AI or CLI](UPDATE.md)
 
 **两边都记过账？** 先做[首次财务对账](CUTOVER.md)。没有共享文件夹时，可手动[中转已加密的镜像](RELAY.md)。默认不传送。
+
+**告诉 Dot 用哪本账**　双向配对后，告诉 Dot “以后以 Windows 为主”，或在 Windows、Mac 设置里选择主账本。三端共用[同一账户和同步空间的选择](SYNC.md)。设置主账本不改交易，也不会把其他设备改成只读。
 
 **Already have records on both devices?** Review the [one-time finance intake](CUTOVER.md#english) before switching. [Transfer encrypted snapshots](RELAY.md#english) on demand if there is no shared folder.
 
@@ -16,7 +18,7 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 
 如果你使用 Dot、Moose 或其他助手，先确认它能在你授权的 Linux 环境中下载文件、执行命令并保存私有数据。把下面这段话复制给它即可。
 
-> 请从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.8 下载 Luna ZIP 和 SHA256SUMS.txt，核对校验值后在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
+> 请从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.9 下载 Luna ZIP 和 SHA256SUMS.txt，核对校验值后在独立目录解压，运行 `node luna.cjs guide` 和 `node desktop-import-acceptance.cjs`。如我打算从桌面迁入，请先读 DESKTOP-IMPORT.md，确认时区，只做试迁移。确认迁入前不要初始化目录、覆盖旧库、连接银行或开启上传和同步。
 
 助手的权限和存储条件决定可以自动完成哪些步骤。无法确认数据会保留时，只做模拟体验。
 
@@ -108,11 +110,12 @@ node luna.cjs sync create --user "$profile" --folder "$exchange" --scope finance
 # 另一台设备使用它自己的 profile。仅通过标准输入提供同一 account、password 和 key。
 node luna.cjs sync join --user "$profile" --folder "$exchange" --scope finance < pairing.json
 node luna.cjs sync run --user "$profile"
+node luna.cjs sync primary --user "$profile"
 node luna.cjs sync auto on --user "$profile"
 node luna.cjs sync due
 ```
 
-只在本人同意后创建或加入同步。请妥善保管密钥，切勿将含密钥的文件放进交换目录。开启自动模式后，本机成功写入时会检查是否已到 24 小时同步时间。无人运行时不会自行唤醒，需要定期运行可用系统调度器调用 `sync due`。同步故障不回滚已提交的本机记录。
+只在本人同意后创建或加入同步。请妥善保管密钥，切勿将含密钥的文件放进交换目录。开启双向自动模式后，成功写入立即尝试同步。空闲时需由 Dot 或调度器调用 `sync due`，距上次成功 60 秒后可再次运行。同步故障不回滚已提交的本机记录。
 
 ## 构建与验收
 
@@ -125,6 +128,7 @@ cd ../luna-package
 node acceptance.cjs
 node core-acceptance.cjs
 node sync-acceptance.cjs
+node primary-acceptance.cjs
 node backup-acceptance.cjs
 node payroll-acceptance.cjs
 node alerts-acceptance.cjs
@@ -143,9 +147,9 @@ node mirror-acceptance.cjs
 
 ## English quick start
 
-Download [Luna 1.0.8 and SHA256SUMS.txt](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.8). For [desktop migration](DESKTOP-IMPORT.md#english), skip `init`. Check the ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
+Download [Luna 1.0.9 and SHA256SUMS.txt](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.9). For [desktop migration](DESKTOP-IMPORT.md#english), skip `init`. Check the ZIP digest and run `node desktop-import-acceptance.cjs` in a private directory before importing. Use Node.js 24 on Linux x64.
 
-If you only record on Dot, use [Receive from Dot](MIRROR.md). Your computer follows the latest selected cloud data. Local-only edits pause replacement until you approve that specific change. Two-way sync is a separate option.
+For [two-way sync](SYNC.md), ask Dot to prefer Windows, Mac or Luna. The desktop selector and `sync primary --user ID` share the same setting in each paired space. All devices can contribute changes. With automatic sync on, Luna tries to sync after successful writes. A host can invoke `sync due` every minute when idle. [Receive from Dot](MIRROR.md) remains a separate, one-way option.
 
 Luna runs the Housekeeper assistant protocol on Node.js 24 without a GUI. Start in a private local folder with synthetic data. For a blank profile only, run `node luna.cjs init` once, then `node luna.cjs status` to verify your profile and time zone. The examples above use Bash. Supply the local user ID, keep the same source ID when retrying, and review the preview before applying a change. See [actions](actions.md), [payroll](PAYROLL.md), [reminders](ALERTS.md) and [optional synchronization](SYNC.md). Update all participants before syncing payroll. Reminders are off by default. The caller must deliver pending items, deduplicate by notice ID and acknowledge delivery.
 

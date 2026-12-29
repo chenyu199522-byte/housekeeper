@@ -11,6 +11,7 @@ const usage = {
   runtime: 'runtime [--root assistant-root]',
   receipt: 'receipt --id UUID --user ID [--digest request-SHA256] [--root assistant-root]',
   status: 'status [--start]',
+  primary: 'primary --user ID [--device DEVICE_ID|self|off --space SPACE_ID|local --revision REV --confirm]',
   capabilities: 'capabilities [--start]',
   schema: 'schema',
   query: 'query --user ID --file query.json',

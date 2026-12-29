@@ -17,7 +17,7 @@ const protocol = 'housekeeper-assistant-entry-v1';
 
 type AssistantCommand = {
   version: number; id: string; action: string; expiresAt: string;
-  payload: {expectedUserId?: string; raw?: unknown; query?: unknown; batchId?:string; undo?:{batchId:string;reason:string}; baseRevision?: string; planDigest?: string};
+  payload: {primary?:{space:string;target:string;revision:string;confirm:boolean};expectedUserId?: string; raw?: unknown; query?: unknown; batchId?:string; undo?:{batchId:string;reason:string}; baseRevision?: string; planDigest?: string};
 };
 
 function queryExtension(user:import('../types').User, request:unknown) {
@@ -47,7 +47,8 @@ export async function handleAssistantCommand(userId: string, command: AssistantC
 // Reuse the verified plan for an external commit, never a second preview or unvalidated input.
 export type AssistantCommandTrace = {plan?:Pick<Awaited<ReturnType<typeof previewAssistantEntry>>, 'operations'|'moneyDelta'>};
 export async function executeAssistantCommand(userId: string, command: AssistantCommand, trace?: AssistantCommandTrace, origin:'local'|'external'='local') {
-  if (command.version !== 1 || !actions.includes(command.action)) throw new Error('助手命令无效');
+  const allowed=origin==='external'?[...actions,'primary']:actions;
+  if (command.version !== 1 || !allowed.includes(command.action)) throw new Error('助手命令无效');
   const expires = Date.parse(command.expiresAt);
   if (!Number.isFinite(expires) || expires < Date.now()) throw new Error('助手命令已过期，请先检查批次结果');
   // The bridge determines the caller. Never accept an origin from the payload.
@@ -100,13 +101,19 @@ export async function executeAssistantCommand(userId: string, command: Assistant
       contracts[id] = {version,fields,owner:'profile',writes:'preview+commit',undo:'undo-preview+undo-commit'};
       queryModules[id] = {fields:['id',...Object.keys(fields)],filters:['id','limit','offset']};
     }
-    return {userId, protocol, actions, ...clock, queryModules, contracts,
+    return {userId, protocol, actions:allowed, ...clock, queryModules, contracts,
       mutations:assistantMutationCapabilities(user,external), bank:bankAssistantCapabilities};
   }
   if (command.action === 'status') {
     const revision = await assistantEntryRevision(userId);
     assertUser(userId, payload.expectedUserId);
-    return {userId, revision, protocol, actions, ...clock};
+    return {userId, revision, protocol, actions:allowed, ...clock};
+  }
+  if (command.action === 'primary') {
+    if (Object.keys(payload).some(k=>!['expectedUserId','primary'].includes(k))) throw Error('Invalid primary request');
+    const {readOrSelectPrimary}=await import('./assistantPrimary');
+    assertUser(userId,payload.expectedUserId);
+    return readOrSelectPrimary(userId,payload.primary);
   }
   if (command.action === 'query') {
     const usage=(payload.query as {module?:string})?.module==='walletOfferUsage'

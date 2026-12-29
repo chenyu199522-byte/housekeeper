@@ -48,6 +48,7 @@ const usage = [
   'sync accept --user ID --review-id ID --confirm (only after approval to overwrite local edits)',
   'relay-cycle publisher --user ID | receiver --folder DIR (both require --remote DIR and private stdin, see DAILY.md)',
   'sync daily|receipts --user ID (Pacific midnight, finance mirror publisher only, see DAILY.md)',
+  'sync primary --user ID [--device windows|mac|luna|self|off|ID --confirm [--revision REV]] (two-way, no ledger entry)',
   'sync devices|review --user ID | sync priority --user ID --device self|<deviceId>|off --confirm | sync resolve --user ID --confirm < decisions.json',
   'sync scope [--scope finance|journal|all] | sync create|join --user <id> --folder <dir> --scope finance|journal|all',
   'sync status|create|join|run|auto|due|disable|export-key|resolve-local [options]',
@@ -126,7 +127,7 @@ async function watch(args, alerts) {
 }
 
 const skill='skills/housekeeper-luna/SKILL.md';
-const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:6,entrypoints:usage};
+const onboarding={skill,guide:'node luna.cjs guide',rulesVersion:7,entrypoints:usage};
 function profileInfo(rt){
   const profile=JSON.parse(rt.kv.getItem('chronos_current_user'));
   return {profile:{id:rt.userId,name:profile.username,currency:profile.currency||'USD',
