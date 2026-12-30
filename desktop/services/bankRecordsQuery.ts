@@ -1,6 +1,7 @@
 import type {User,Transaction} from '../types';
 import {bankRecordIdentityHold,emptyBankState,type BankImportDetail} from './bankImportState';
 import {classificationAnchor} from './bankClassificationRules';
+import {duplicateActions} from './bankDuplicate';
 import {recheckActions} from './bankRecheck';
 import {rewardActions} from './bankRewardReceipts';
 import {receiptActions} from './bankReceiptMaintenance';
@@ -18,7 +19,7 @@ export const bankAssistantCapabilities={
   review:['review-preview','review-commit'],
   pendingSettlement:{action:'settle-pending',source:'complete Finances export',maxItems:50,ownerConfirmed:true,
     required:['key','pendingKey','expectedAccountId','expectedAmountCents','reason','ownerConfirmed']},
-  corrections:['settle-pending',...recheckActions,...rewardActions,...receiptActions,...ownTransferActions,'reopen-expense','correct-expense-category','undo-expense-correction','link-weekly-card','confirm-weekly-card','undo-confirm-weekly-card'],
+  corrections:[...duplicateActions,'settle-pending',...recheckActions,...rewardActions,...receiptActions,...ownTransferActions,'reopen-expense','correct-expense-category','undo-expense-correction','link-weekly-card','confirm-weekly-card','undo-confirm-weekly-card'],
   confirmedWeeklyDeposit:{
     actions:['confirm-weekly-card','undo-confirm-weekly-card'],
     required:['key','weeklyCardIncomeId','ownerConfirmed','expectedFingerprint','expectedAccountId','expectedAmountCents','reason'],
@@ -92,9 +93,9 @@ export function queryBankRecords(user:User,ledger:Transaction[],filter:Filter={}
         counterpartKey:r.ownTransferReceipt.counterpartKey||null,confirmation:r.resolution?.reason}}:{}),
       ...(r.ownTransferDebit?{ownTransfer:{leg:'sent',accountId:r.ownTransferDebit.accountId,counterpartKey:r.ownTransferDebit.receiptKey}}:{}),
       ...(rule?{ruleId:rule.classificationRuleId,ruleRevision:rule.classificationRevision}:{}),
-      ...(filter.key?{reviewHold:!!r.manualReviewFingerprint,previousState:r.recheckTicket?.previous.state,receiptEdits:r.receiptChanges?.map(({action,reason,undoes,at,requestId})=>({action,reason,undoes,at,requestId})),
+      ...(filter.key?{duplicateOf:r.duplicateDecision?.key,duplicateHistory:r.duplicateHistory,reviewHold:!!r.manualReviewFingerprint,previousState:r.recheckTicket?.previous.state,receiptEdits:r.receiptChanges?.map(({action,reason,undoes,at,requestId})=>({action,reason,undoes,at,requestId})),
         display:user.transactionDisplay?.find(o=>o.transactionId===r.transactionId)}:{}),
-      transactionId:r.transactionId,linked:linked?{incomeType:linked.incomeType,id:linked.id,category:linked.category,projectId:linked.projectId,date:linked.date,
+      transactionId:r.transactionId,linked:linked?{type:linked.type,description:linked.description,incomeType:linked.incomeType,id:linked.id,category:linked.category,projectId:linked.projectId,date:linked.date,
         amountCents:Math.round(linked.amount*100)}:undefined,weeklyCardIncomeId:r.weeklyCardIncomeLink?.entryId,
       ...(filter.key && r.weeklyCardIncomeLink?.confirmation ? {weeklyDeposit:{
         matchedBy:'owner',matched:r.state==='applied'&&!bankRecordIdentityHold(state,r)&&classificationAnchor(s).fingerprint===r.weeklyCardIncomeLink.sourceFingerprint,

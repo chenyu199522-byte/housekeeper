@@ -15,10 +15,12 @@ import {emptyBankState,reconcileBankBatch,bankSourceFingerprint,assertBankTransa
 import {restoreBankLinks,type VerifiedBankRestoreRows} from './bankLinkRestore';
 import {changeBankExpense,reopenIgnoredExpense} from './bankReopenIgnored';
 
+import {isDuplicateAction,validateDuplicate,stageDuplicate,type DuplicateAction} from './bankDuplicate';
 export type BankReviewDecision=Omit<BankDecision,'action'|'learn'> & {
  ruleId?:string;expectedRuleRevision?:number;
  pendingKey?:string;
- action:'settle-pending'|'apply-saved-rule'|RecheckAction|RewardAction|ReceiptAction|OwnTransferAction|BankDecision['action']|'correct-account'|'transfer-pair'|'internal-pair'|'payout-group'|'correct-total'|'restore-links'|'reopen-expense'|'correct-expense-category'|'undo-expense-correction'|'link-weekly-card'|'confirm-weekly-card'|'undo-confirm-weekly-card';reason:string;expectedAccountId?:string;counterpartKey?:string;
+ businessDate?:string;description?:string;ledgerCents?:number;ledgerType?:'income'|'expense';
+ action:DuplicateAction|'settle-pending'|'apply-saved-rule'|RecheckAction|RewardAction|ReceiptAction|OwnTransferAction|BankDecision['action']|'correct-account'|'transfer-pair'|'internal-pair'|'payout-group'|'correct-total'|'restore-links'|'reopen-expense'|'correct-expense-category'|'undo-expense-correction'|'link-weekly-card'|'confirm-weekly-card'|'undo-confirm-weekly-card';reason:string;expectedAccountId?:string;counterpartKey?:string;
  confirmedFromName?:string;confirmedFromAccountId?:string;confirmedPair?:boolean;counterpartFingerprint?:string;
  rewardEntryId?:string;rewardOfferId?:string;
  entryIncomeType?:Transaction['incomeType'];
@@ -33,7 +35,7 @@ export type BankReviewDecision=Omit<BankDecision,'action'|'learn'> & {
 };
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 export const bankReviewCounts=(user:User)=> (user.bankImport?.records||[]).reduce((a,r)=>(a[r.state]=(a[r.state]||0)+1,a),{} as Record<string,number>);
-export const bankReviewTouchedKeys=(decisions:BankReviewDecision[])=>decisions.flatMap(d=>['transfer-pair','internal-pair','link-own-transfer-out','unlink-own-transfer-out'].includes(d.action)?[d.key,d.counterpartKey]:['correct-total','restore-links'].includes(d.action)?[d.key,...(d.additionalKeys||[])]:[d.key]);
+export const bankReviewTouchedKeys=(decisions:BankReviewDecision[])=>decisions.flatMap(d=>['transfer-pair','internal-pair','link-own-transfer-out','unlink-own-transfer-out','mark-duplicate'].includes(d.action)?[d.key,d.counterpartKey]:['correct-total','restore-links'].includes(d.action)?[d.key,...(d.additionalKeys||[])]:[d.key]);
 export async function bankReviewRevision(user:User,rows:Transaction[],weeklyLedger?:BankWeeklyCardLedger) {
  const data=JSON.stringify([user,rows.filter(t=>t.userId===user.id),...(weeklyLedger ? [[weeklyLedger.userId,weeklyLedger.weeklyCardIncome]] : [])]);
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))),v=>v.toString(16).padStart(2,'0')).join('');
@@ -47,6 +49,7 @@ export function prepareBankReview(user:User,existing:Transaction[],decisions:Ban
  if(decisions.some(d=>['reopen-expense','correct-expense-category','undo-expense-correction'].includes(d.action))&&decisions.some(d=>d.action!==decisions[0].action))throw new Error('银行支出修正须按操作分别预览和提交');
  if(includesWeeklyDepositLink(decisions)&&decisions.length!==1)throw new Error('关联周入卡记录需要独立逐笔预览及提交');
  if(decisions.some(d=>isOwnTransferAction(d.action))&&decisions.length!==1)throw new Error('本人转账更正须逐笔、独立预览');
+ if(decisions.some(d=>isDuplicateAction(d?.action))&&decisions.length!==1)throw Error('重复判断须一次只处理一个来源');
  if(decisions.some(d=>isReceiptAction(d?.action)||isRewardAction(d?.action)||isRecheckAction(d?.action))&&decisions.length!==1)throw new Error('逐笔维护需独立预览和提交');
  const touched=bankReviewTouchedKeys(decisions);
  if(user.bankImport?.records.some(r=>r.weeklyCardIncomeLink?.confirmation && touched.includes(r.key)) &&
@@ -56,6 +59,8 @@ export function prepareBankReview(user:User,existing:Transaction[],decisions:Ban
    throw new Error('已更正的本人转账须通过专用撤回或关联操作处理');
  if(new Set(touched).size!==touched.length)throw new Error('同一来源不能重复核对');
  assertBankTransactionIdentities(user.bankImport||emptyBankState(),touched);
+ if(user.bankImport?.records.some(r=>r.duplicateDecision&&touched.includes(r.key)&&decisions[0].action!=='undo-duplicate'||
+    r.duplicateDecision&&touched.includes(r.duplicateDecision.key)&&decisions[0].action!=='mark-duplicate'))throw Error('请先撤销该来源对应的重复判断');
  let profile=structuredClone(user),rows=structuredClone(existing);
  let weeklyCardIncomePatch:{before:WeeklyCardIncomeEntry;after:WeeklyCardIncomeEntry}|undefined;
  const changes:{key:string;action:string;reason:string;transactionId?:string;fromAccountId?:string;toAccountId?:string|null;beforeCents?:number;afterCents?:number;
@@ -69,7 +74,21 @@ export function prepareBankReview(user:User,existing:Transaction[],decisions:Ban
   profile.bankImport=selected.state;
   rows=selected.rows;
  } else for(const decision of decisions){
-  if(!decision||decision.action==='settle-pending'||typeof decision.reason!=='string'||!decision.reason.trim()||decision.reason.length>2000||!isRecheckAction(decision.action)&&!isRewardAction(decision.action)&&!isReceiptAction(decision.action)&&!isOwnTransferAction(decision.action)&&!['apply-saved-rule','apply','link','ignore','correct-account','transfer-pair','internal-pair','payout-group','correct-total','restore-links','reopen-expense','correct-expense-category','undo-expense-correction','link-weekly-card','confirm-weekly-card','undo-confirm-weekly-card'].includes(decision.action))throw new Error('每项核对须指定操作与证据说明');
+  if(!decision||decision.action==='settle-pending'||typeof decision.reason!=='string'||!decision.reason.trim()||decision.reason.length>2000||!isDuplicateAction(decision.action)&&!isRecheckAction(decision.action)&&!isRewardAction(decision.action)&&!isReceiptAction(decision.action)&&!isOwnTransferAction(decision.action)&&!['apply-saved-rule','apply','link','ignore','correct-account','transfer-pair','internal-pair','payout-group','correct-total','restore-links','reopen-expense','correct-expense-category','undo-expense-correction','link-weekly-card','confirm-weekly-card','undo-confirm-weekly-card'].includes(decision.action))throw new Error('每项核对须指定操作与证据说明');
+  if(isDuplicateAction(decision.action)){
+   if(decision.action==='confirm-distinct'){
+     validateDuplicate(profile,decision);
+     const result=prepareBankReview(profile,rows,[{...decision,action:'apply'}],undefined,weeklyLedger,plans,rewards);
+     const corrected=result.state.records.find(r=>r.key===decision.key)!;
+     corrected.resolution={action:decision.action,reason:decision.reason};
+     corrected.duplicateHistory=[...corrected.duplicateHistory||[],{action:decision.action,reason:decision.reason,
+       fingerprint:decision.expectedFingerprint!,transactionId:corrected.transactionId}];
+     result.result.changes[0].action=decision.action;
+     return result;
+   }
+   const staged=stageDuplicate(profile,rows,plans,decision);
+   rows=staged.rows;changes.push(staged.change);counts.corrected++;continue;
+  }
   if(isRecheckAction(decision.action)){
    const edited=stageBankRecheck(profile,rows,plans,weeklyLedger,decision);
    rows=edited.rows;changes.push(edited.change);counts.corrected++;continue;

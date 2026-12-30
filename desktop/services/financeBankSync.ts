@@ -20,6 +20,16 @@ function cents(value: unknown): number | null {
   return value < 0 ? -result : result;
 }
 
+function validateStatement(statement: BankCreditStatement) {
+  // The bank can report signed credits, even for the minimum on a positive
+  // statement. Only the separate remaining balance speaks to unpaid debt.
+  const remaining = statement.remainingDueCents;
+  if (remaining == null) return;
+  if (statement.status === 'paid' && remaining > 0) throw new Error('账单已还清与待还金额矛盾');
+  if (remaining < 0 && (statement.status === 'unpaid' || statement.status === 'partial'))
+    throw new Error('账单未还清与负的剩余应还金额矛盾');
+}
+
 /** All values come from explicit bank fields. Missing fields are kept distinct from null. */
 export function parseBankSnapshot(source: SourceAccount, observedAt: string): BankAccountSnapshot {
   const raw = source.raw;
@@ -73,11 +83,11 @@ export function parseBankSnapshot(source: SourceAccount, observedAt: string): Ba
         if (own(input,from)) statement[to] = cents(input[from]);
       }
       if (own(input,'status')) {
-        if (!['paid','unpaid','partial','unknown'].includes(String(input.status))) throw new Error('信用卡账单状态无效');
-        statement.status = input.status as BankCreditStatement['status'];
+        const status = input.status === null ? 'unknown' : input.status;
+        if (typeof status !== 'string' || !['paid','unpaid','partial','unknown'].includes(status)) throw new Error('信用卡账单状态无效');
+        statement.status = status as BankCreditStatement['status'];
       }
-      if ((statement.remainingDueCents != null && statement.remainingDueCents < 0) || (statement.minimumDueCents != null && statement.minimumDueCents < 0)) throw new Error('待还金额不能为负');
-      if (statement.status === 'paid' && statement.remainingDueCents != null && statement.remainingDueCents !== 0) throw new Error('账单已还清与待还金额矛盾');
+      validateStatement(statement);
       if(own(input,'remaining_due'))statement.remainingDueUpdatedAt=statement.updatedAt;
       if(own(input,'status'))statement.statusUpdatedAt=statement.updatedAt;
       snapshot.statement = statement;
@@ -127,7 +137,7 @@ function mergeSnapshot(previous: BankAccountSnapshot | undefined, next: BankAcco
           delete merged.statement.status;delete merged.statement.statusUpdatedAt;
         }
       }
-      if (merged.statement.status === 'paid' && merged.statement.remainingDueCents != null && merged.statement.remainingDueCents !== 0) throw new Error('账单已还清与待还金额矛盾');
+      validateStatement(merged.statement);
     }
   }
   if (Date.parse(next.observedAt) === Date.parse(previous.observedAt) && JSON.stringify({...merged,sourceAccountId:previous.sourceAccountId}) !== JSON.stringify(previous)) throw new Error('同一抓取时间的账户快照矛盾');

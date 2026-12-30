@@ -187,7 +187,9 @@ export function AssetHome(p:Props){
        <div>{a.credit?'账单剩余应还':'待处理'}<strong>{fmt(a.credit?a.due:a.pending)}</strong></div>
        {r?.unit&&<button onClick={()=>journal(a.id)}>积分与权益<ChevronRight/><strong>{rewardText(r)}</strong></button>}
       </div>
-      {a.credit&&(a.bills.length?a.bills.map((b,i)=><p key={i}>{b.bill?.dueDate||'到期待补'}　{b.label}　应还 {fmt(b.remaining)}</p>):<p>{a.date} {a.billNote}</p>)}
+      {a.credit&&a.bank&&a.amounts.balanceCents!=null&&a.amounts.balanceCents<0&&<p>银行当前余额 {fmt(a.amounts.balanceCents)}</p>}
+      {a.credit&&(a.bills.length?a.bills.map((b,i)=><p key={i}>{b.bill?.dueDate||'到期待补'}　{b.label}　{b.hasCredit?'银行原值':'应还'} {fmt(b.remaining)}
+       {b.bill?.minimumDueCents!=null&&b.bill.minimumDueCents<0&&<>　最低还款额（银行原值） {fmt(b.bill.minimumDueCents)}</>}</p>):<p>{a.date} {a.billNote}</p>)}
      </section>
      <section className="ah-panel"><header><h3>账户流水</h3><small>{movements.length} 笔</small><i/>
       <div className="ah-switch"><button aria-pressed={!cashOnly} onClick={()=>filterCash(false)}>全部记录</button><button aria-pressed={cashOnly} onClick={()=>filterCash(true)}>本月返现</button></div></header>

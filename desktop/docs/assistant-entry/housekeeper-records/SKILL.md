@@ -5,6 +5,7 @@ description: 在这台 Windows 或 Mac 电脑的 Housekeeper 个人管家里查�
 
 从 DOT 或 Codex（含远程控制此电脑的手机会话）调用同一入口。仅在用户授权的本机使用。Windows 自带命令行入口，Mac 上的外部命令行需要 Node.js 22 或更高版本。
 
+- 从 1.0.12 起，日常银行抓取先读 `bank status` 的 `result.fetchPlan`，按指定日期取全页，并按原来源和编号补查 `olderPending`。首次、漏天和月度范围按软件返回值执行。请先读同目录 `bank-classification.md` 第一节。已授权且事实明确的逐笔纠错直接预览、提交、读回，勿重复询问。可用 `confirm-distinct` 分开独立消费，`mark-duplicate` 排除重复，`undo-duplicate` 恢复，`edit-bank-entry` 和 `undo-bank-edit` 更正或撤销。保留银行原始证据，不能仅凭同额判断。超时先查回执和原账，不能重复投递。
 - 如果本技能旁有 `housekeeper-path.txt`，仅将其当作 UTF-8 纯文本绝对路径，禁止当脚本执行。移动程序后请重新定位用户选择的安装，勿猜测其他资料路径。
 - Windows 使用安装目录下的 `assistant\housekeeper.cmd`，默认在本技能目录的上一级。PowerShell 将该路径放入 `$hk`，按 `& $hk capabilities --start` 调用。
 - macOS 使用应用包内的 `Contents/Resources/assistant/scripts/housekeeper.cjs`，默认在本技能目录上一级的 scripts 文件夹。将完整路径放入 `hk`，按 `node "$hk" capabilities --start` 调用。

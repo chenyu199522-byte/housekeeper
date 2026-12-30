@@ -1,11 +1,13 @@
 import type {Transaction,User,FinanceAccountTransfer,FinanceRecurring} from '../types';
+import {onlyPostingTimeChanged} from './bankProjectionRepair';
 import {overlapsPlan,purchaseCategory,verifiedPostedPurchase} from './bankPurchaseEvidence';
 import {indexRewardEvidence,possibleRewardReceipts,type RewardEvidence,type RewardReceipt} from './bankRewardReceipts';
 import type {SourceAccount,SourceBatch,SourceTransaction} from './bankSourceAdapter';
-import {sourceKey} from './bankSourceAdapter';
+import {sourceKey,normalizedSavedSource} from './bankSourceAdapter';
 import {syncBankAccounts, type BankAccountSyncResult} from './financeBankSync';
 import {normalizeTransaction,readCollection} from './financeCatalog';
 import {bankLedgerId, stageBankLedger} from './bankLedgerIndex';
+import {stageReconnectPostings,verifiedReconnectBinding,type ReconnectPosting} from './bankReconnectPosting';
 import {legacyIdentityIndex,legacySourceKeys} from './bankLegacyIdentity';
 import {classificationAnchor,prepareBankClassification,verifiedClassificationCounterpart,type BankClassificationConfig,type BankClassificationResult} from './bankClassificationRules';
 import {UB_KEY,type UBState} from './ub-ledger/state';
@@ -20,6 +22,10 @@ export interface BankIdentityHold {reason:'reconnected_source';sourceAccountId:s
 export interface BankRecord {
   recheckTicket?:import('./bankRecheck').RecheckTicket;
   rewardReceipt?:RewardReceipt;
+  priorProjection?:string;
+  receiptPostingPins?:string[];
+  duplicateDecision?:import('./bankDuplicate').DuplicateDecision;
+  duplicateHistory?:import('./bankDuplicate').DuplicateEvent[];
   manualReviewFingerprint?:string;
   receiptChanges?:import('./bankReceiptMaintenance').ReceiptChange[];
   ownTransferReceipt?:import('./bankOwnTransfer').OwnTransferReceipt;
@@ -35,6 +41,7 @@ export interface BankRecord {
   internalPair?:{counterpartKey:string;accountId:string;fingerprint:string;counterpartFingerprint:string};
   payoutGroup?:{accountId:string;fingerprint:string;feeCents:number;incomeIds:string[];feeId?:string;appliedRows:Transaction[]};
   identityHold?:BankIdentityHold;
+  reconnectPosting?:ReconnectPosting;
   /** Same source ID explicitly transitioned from bank-pending to posted. */
   wasPending?:boolean;
   /** An observed bank hold whose successor is still missing a posting date. */
@@ -74,11 +81,16 @@ export interface BankImportDetail {
   accountingOutcome?:BankAccountingOutcome;
 }
 export interface BankResult extends BankCounts {
+  restoredProjections?:number;
+  projectionRepairUnavailable?:boolean;
   uberDeposits?:UberDepositReceipt;
   settlement?:ReturnType<typeof import('./bankSettlement').bankSettlement>;
   coverage?:SourceBatch['coverage'];
   outcomeCounts?:Record<BankAccountingOutcome,number>;accountSync?:BankAccountSyncResult;status:'completed'|'needs_review';backup?:{fileName:string;digest:string};details?:BankImportDetail[];}
 export interface BankImportState {
+  projectionRepair?:{evidence:string;restored:string[]};
+  fetchSettings?:import('./bankFetchPlan').BankFetchSettings;
+  fetchProgress?:import('./bankFetchPlan').BankFetchProgress[];
   autoDiscover?:boolean;
   accountSync?:BankAccountSyncResult & {at:string};
   enabled:boolean;bindings:BankBinding[];rules:BankRule[];accounts:SourceAccount[];
@@ -151,6 +163,8 @@ export function bankRecordIdentityHold(state:BankImportState,record:BankRecord):
   // 1.9.107 could canonicalize the source before recording it; raw retains the actual connection.
   const rawId=typeof record.source.raw.account_id==='string'?record.source.raw.account_id:record.source.accountId;
   if(rawId!==record.source.accountId)return {reason:'reconnected_source',sourceAccountId:rawId,canonicalSourceAccountId:record.source.accountId};
+  if(record.reconnectPosting)return verifiedReconnectBinding(state,record)?undefined:
+    {reason:'reconnected_source',sourceAccountId:rawId,canonicalSourceAccountId:record.reconnectPosting.canonicalSourceAccountId};
   const binding=state.bindings.find(item=>item.sourceAccountId===rawId&&item.canonicalSourceAccountId)||state.bindings.find(item=>item.sourceAccountId===record.source.accountId);
   return binding?.canonicalSourceAccountId && binding.canonicalSourceAccountId!==binding.sourceAccountId
     ? {reason:'reconnected_source',sourceAccountId:binding.sourceAccountId,canonicalSourceAccountId:binding.canonicalSourceAccountId} : undefined;
@@ -168,6 +182,19 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
   selectedReview?:{key:string;fingerprint:string;revision:number},plans:readonly FinanceRecurring[] = []) {
   if((user.currency||'USD')!=='USD')throw new Error('请在美元资料中核对银行导入');
   const state=structuredClone(user.bankImport||emptyBankState());
+  // Some prior imports only read flat fields. Upgrade a derived value only if
+  // recomputing the entire original observation agrees with the old parser.
+  const observedKeys=new Set(batch.transactions.map(s=>s.key));
+  for(const r of state.records){
+    if(!observedKeys.has(r.key)||!r.source.raw?.personal_finance_category||r.source.raw.personal_finance_category_detailed!=null)continue;
+    const next=normalizedSavedSource(r.source);
+    if(!next||fingerprint(next)===fingerprint(r.source))continue;
+    if(r.applied?.statementLines?.some(l=>l.key===r.key&&l.fingerprint===fingerprint(r.source)))r.priorProjection=fingerprint(r.source);
+    if(r.classificationOverride?.fingerprint===fingerprint(r.source)){
+      r.classificationOverride.fingerprint=fingerprint(next);
+    }
+    r.source=next;
+  }
   if(decision&&state.records.some(r=>r.key===decision.key&&(r.ownTransferReceipt||r.ownTransferDebit)))
     throw new Error('已更正的本人转账须通过专用操作撤回或解除关联');
   const rewardIndex=indexRewardEvidence(rewards,user.id);
@@ -192,17 +219,23 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
   // Keep the pre-batch evidence separate: marking a predecessor as replaced
   // below must not erase its original pending status or category suggestion.
   const previousRecords=new Map((user.bankImport?.records||[]).map(record=>[record.key,record]));
+  const reconnected=stageReconnectPostings(user,state,batch,existing,previousRecords,comparison);
   const isolatedSources = new Map<string, BankIdentityHold>();
   for (const record of state.records) {
-    if (!record.identityHold) continue;
-    const key = sourceKey(record.identityHold.canonicalSourceAccountId, record.source.id);
-    if (!isolatedSources.has(key)) isolatedSources.set(key, record.identityHold);
+    // A verified posting still belongs to its raw feed. A later return of the
+    // original connection cannot claim those IDs as two new transactions.
+    const hold=record.identityHold||(record.reconnectPosting&&{reason:'reconnected_source' as const,
+      sourceAccountId:record.source.accountId,canonicalSourceAccountId:record.reconnectPosting.canonicalSourceAccountId});
+    if(!hold)continue;
+    const key=sourceKey(hold.canonicalSourceAccountId,record.source.id);
+    if(!isolatedSources.has(key))isolatedSources.set(key,hold);
   }
   const incoming:{source:SourceTransaction;unchangedReconnect?:boolean;identityHold?:BankIdentityHold}[]=batch.transactions.map(source=>{
     const rawId=typeof source.raw.account_id==='string'?source.raw.account_id:source.accountId;
     if(rawId!==source.accountId)return {source:{...source,accountId:rawId,key:sourceKey(rawId,source.id)},identityHold:{reason:'reconnected_source',sourceAccountId:rawId,canonicalSourceAccountId:source.accountId}};
     const binding=state.bindings.find(item=>item.sourceAccountId===rawId)||state.bindings.find(item=>item.sourceAccountId===source.accountId);
     const canonical=binding?.canonicalSourceAccountId;
+    if(reconnected.has(source.key))return {source};
     if(canonical&&canonical!==binding.sourceAccountId&&!blockedSources.has(binding.sourceAccountId)) {
       const original={...source,accountId:binding.sourceAccountId,key:sourceKey(binding.sourceAccountId,source.id)};
       const candidate={...source,accountId:canonical,key:sourceKey(canonical,source.id)};
@@ -241,7 +274,7 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
   }
   for(const record of state.records) {
     if(!record.source.pendingId || record.source.pending)continue;
-    registerSuccessor(record.source, Boolean(bankRecordIdentityHold(state,record)) || record.state==='replaced' ||
+    registerSuccessor(record.source, (!reconnected.has(record.key)&&Boolean(bankRecordIdentityHold(state,record))) || record.state==='replaced' ||
       blockedSources.has(record.source.accountId) || record.reason==='同一抓取时间的内容矛盾，需重新抓取核对');
   }
   for(const entry of incoming) {
@@ -302,7 +335,7 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
     let legacyMiss = false;
     let historicalReview:BankImportDetail['historicalReview'];
     const contextFor=(observation:SourceTransaction)=>({
-      binding:state.bindings.find(b=>b.sourceAccountId===observation.accountId), bindings:state.bindings, relatedSources
+      binding:reconnected.get(observation.key)?.binding||state.bindings.find(b=>b.sourceAccountId===observation.accountId), bindings:state.bindings, relatedSources
     });
     const classify=(observation=source)=>classifySource(observation,contextFor(observation));
     const cardDeposit=()=>matchUberCardDeposit({userId:user.id,source,ledger:weeklyLedger,binding:contextFor(source).binding,
@@ -364,7 +397,7 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
     const successor = successors.get(predecessorKey || source.key);
     if(successor && (source.pending || predecessorKey) && (successor.contested || successor.direction!==source.direction ||
       (observedHold && (!observedHold.pending || observedHold.direction!==source.direction)) ||
-      (predecessor && bankRecordIdentityHold(state,predecessor)))) {
+      (predecessor && !reconnected.has(source.key) && bankRecordIdentityHold(state,predecessor)))) {
       const reason='待入账前身与正式记录的关联存在歧义，保留原账待核对';
       if(predecessor && predecessor.state==='replaced' && !bankRecordIdentityHold(state,predecessor)) {
         predecessor.state='review';
@@ -388,6 +421,7 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
       report('skipped','已明确忽略');continue;
     }
     const item:BankRecord={...old,key:source.key,source:structuredClone(source),observedAt:batch.fetchedAt,state:'review'};
+    if(reconnected.has(source.key))item.reconnectPosting=reconnected.get(source.key)!.proof;
     delete item.pendingSuggestion;
     delete item.awaitingPostingKey;
     delete item.reviewCause;
@@ -413,8 +447,18 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
     if(old?.receiptChanges?.length&&!explicit&&!old.ownTransferReceipt&&!old.ownTransferDebit&&old.transactionId){
       const edit=old.receiptChanges.at(-1)!;
       const retained=ledger.find(old.transactionId);
-      if(old.state!=='applied'||!equal(retained,old.applied)||edit.fingerprint!==classificationAnchor(source).fingerprint){
+      const pin=classificationAnchor(source).fingerprint;
+      const previousPin=classificationAnchor(old.source).fingerprint;
+      const pinned=edit.fingerprint===previousPin||old.receiptPostingPins?.includes(edit.fingerprint);
+      if(old.state!=='applied'||!equal(retained,old.applied)||!pinned||
+          previousPin!==pin&&!onlyPostingTimeChanged(old.source,source)){
         review('已人工更正过的流水或原账发生变化，保留账目等待核对');continue;
+      }
+      if(previousPin!==pin){
+        item.priorProjection??=fingerprint(old.source);
+        item.receiptPostingPins=[...new Set([...(old.receiptPostingPins||[]),previousPin])];
+        if(item.classificationOverride?.fingerprint===fingerprint(old.source))
+          item.classificationOverride={...item.classificationOverride,fingerprint:fingerprint(source)};
       }
       item.state='applied';item.reason=old.reason;report('skipped','保留已核对的银行账目');continue;
     }
@@ -556,7 +600,17 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
     if(!explicit && !old?.transactionId && source.date<binding.startDate){review('首次接入前的历史记录，须先防重复核对');continue;}
     const unchangedReviewedLink=old?.transactionId&&old.applied&&fingerprint(old.source)===fingerprint(source)&&
       !(old.applied.sourceType==='statement_import'&&old.applied.sourceId===source.key);
-    if(item.classificationOverride&&item.classificationOverride.fingerprint!==fingerprint(source)){review('用户确认性质后的来源已变化，须重新核对');continue;}
+    if(item.classificationOverride&&item.classificationOverride.fingerprint!==fingerprint(source)){
+      if(!explicit&&old?.state==='applied'&&old.transactionId&&old.applied&&
+        item.classificationOverride.fingerprint===fingerprint(old.source)&&
+        equal(ledger.find(old.transactionId),old.applied)&&onlyPostingTimeChanged(old.source,source)){
+        item.priorProjection??=fingerprint(old.source);
+        item.classificationOverride={...item.classificationOverride,fingerprint:fingerprint(source)};
+        item.state='applied';item.reason=undefined;
+        report('skipped','银行仅修订入账时间，保留已确认收支和业务日期');continue;
+      }
+      review('用户确认性质后的来源已变化，须重新核对');continue;
+    }
     // A rule miss is not a refusal. It can use a separate, confirmed category
     // rule, while ambiguous or unverified matches stay in the review queue.
     if (hasClassification && !explicit) {

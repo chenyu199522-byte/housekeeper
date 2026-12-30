@@ -8,6 +8,7 @@ import type {User,Transaction} from '../types';
 import {Button,Modal,ErrorNote} from './ub/UI';
 import {parseFinancesExport,type SourceAccount} from '../services/bankSourceAdapter';
 import {bankImportState,bankConfigRevision,configureBankImport,decideBankRecord} from '../services/bankImport';
+import {bankFetchPlan,bankFetchSettings,validBankFetchSettings} from '../services/bankFetchPlan';
 import type {BankBinding,BankRecord} from '../services/bankImportState';
 import {currentFinanceUser,readCollection} from '../services/financeCatalog';
 import {localToday} from '../services/ub-ledger/state';
@@ -18,6 +19,8 @@ import {BankReviewPanel} from './BankReviewPanel';
 import {BankOperationStatus} from './BankOperationStatus';
 import BankImportHistory from './BankImportHistory';
 
+const fetchReasons={initial:'首次拉取',monthly:'月度对账',catch_up:'断线补拉',rolling:'日常拉取'};
+
 export default function BankAutoImport({user}:{user:User}) {
   const [open,setOpen]=useState(false),[tab,setTab]=useState<'setup'|'classification'|'review'|'history'>('setup');
   const [state,setState]=useState(()=>bankImportState(user.id));
@@ -26,6 +29,11 @@ export default function BankAutoImport({user}:{user:User}) {
   const [selected,setSelected]=useState<BankRecord|null>(null),[category,setCategory]=useState('other'),[project,setProject]=useState('project:personal');
   const [learn,setLearn]=useState(false),[link,setLink]=useState(''),[note,setNote]=useState('');
   const [settingsRevision,setSettingsRevision]=useState('');
+  const [days,setDays]=useState(()=>String(bankFetchSettings(state).windowDays));
+  const [monthly,setMonthly]=useState(()=>bankFetchSettings(state).monthlyReconciliation);
+  const fetchSettings={windowDays:Number(days),monthlyReconciliation:monthly};
+  const validDays=validBankFetchSettings(fetchSettings);
+  const plan=open&&tab==='setup'&&validDays?bankFetchPlan({...state,bindings,fetchSettings}):null;
   const refresh=()=>setState(bankImportState(user.id));
   useEffect(()=>{window.addEventListener('katanos:finance-changed',refresh);return()=>window.removeEventListener('katanos:finance-changed',refresh);},[user.id]);
   const task=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');try{await fn();refresh();}catch(e){setError(String(e.message||e));}finally{setBusy(false);}};
@@ -35,7 +43,9 @@ export default function BankAutoImport({user}:{user:User}) {
     return {profile,rows,diagnostics:open&&tab==='review'?bankReviewDiagnostics({...profile,bankImport:state},rows):null};
   },[open,tab,user,state]);
   const names=accountLabels(profile.financeAccounts);
-  const show=()=>{const current=bankImportState(user.id);setState(current);setAccounts(current.accounts);setBindings(current.bindings);setEnabled(current.enabled);setOpen(true);setError('');setSelected(null);setSettingsRevision('');void bankConfigRevision(currentFinanceUser(user.id)).then(setSettingsRevision).catch(e=>setError(String(e)));};
+  const show=()=>{const current=bankImportState(user.id),settings=bankFetchSettings(current);
+    setDays(String(settings.windowDays));setMonthly(settings.monthlyReconciliation);
+    setState(current);setAccounts(current.accounts);setBindings(current.bindings);setEnabled(current.enabled);setOpen(true);setError('');setSelected(null);setSettingsRevision('');void bankConfigRevision(currentFinanceUser(user.id)).then(setSettingsRevision).catch(e=>setError(String(e)));};
   const choose=(record:BankRecord)=>{setSelected(record);setLearn(false);setLink('');setCategory(record.applied?.category||'other');setProject(record.applied?.projectId||'project:personal');};
   const decide=(action:'apply'|'link'|'ignore')=>task(async()=>{
     if(!selected)return;
@@ -52,6 +62,18 @@ export default function BankAutoImport({user}:{user:User}) {
       {!!state.accountSync?.issues.length&&<div className="bank-auto-card" role="status"><strong>账户同步需要核对</strong>{state.accountSync.issues.map(issue=><p key={issue.sourceAccountId}>{cardDisplayName(state.accounts.find(account=>account.id===issue.sourceAccountId)?.name||'')||'来源账户'}：{issue.message}</p>)}</div>}
       {tab==='classification' && <BankClassificationSettings user={profile}/>}
       {tab==='setup'&&<>
+        <section className="bank-run bank-fetch" aria-label="银行拉取范围">
+          <div><strong>银行拉取范围</strong><small>按加州日期，含今天</small></div>
+          <div className="bank-fetch-controls">
+            <label>日常回看天数<input type="number" inputMode="numeric" min={1} max={365} step={1} required
+              disabled={busy} value={days} aria-invalid={!validDays} aria-describedby="bank-fetch-summary"
+              onChange={e=>setDays(e.target.value)}/></label>
+            <label className="bank-auto-switch"><input type="checkbox" checked={monthly} disabled={busy}
+              onChange={e=>setMonthly(e.target.checked)}/>每月从最早记录开始对账</label>
+          </div>
+          <small id="bank-fetch-summary" role="status">{plan?<>{fetchReasons[plan.reason]} · {plan.startDate||'全部可用历史'} – {plan.endDate}</>:'请输入 1 至 365 之间的整数。'}</small>
+          <small>断线后自动补拉。较早的待入账流水按银行编号另查，本机历史仍可完整查询。</small>
+        </section>
         <div className="bank-auto-card"><strong>固定收件目录</strong><code>{path?`${path}\\inbox`:'仅桌面版可用'}</code><p>DOT 写完文件后放入此目录。软件运行时每 30 秒检查，重新打开时补跑。</p><Button onClick={()=>void window.katanos?.bankImportOpenFolder?.()}>打开目录</Button></div>
         <label className="bank-auto-file">读取原始 JSON 配置账户（不入账）<input type="file" accept=".json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void task(async()=>{
           if(file.size>20*1024*1024)throw new Error('文件不能超过20MB');
@@ -77,7 +99,7 @@ export default function BankAutoImport({user}:{user:User}) {
         <p className="ub-note">{!accounts.length&&'先选择 DOT 导出的原始 JSON。'}X Money 的主号利息、日常消费、固定扣款、收款可选择同一个现有 X Money 账户；每个来源的交易仍分别识别。Apple Card 与 Apple Cash 按各自账户类型绑定。</p>
         <label className="bank-auto-switch"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> 开启自动读取和按已确认规则记账</label>
         <p className="ub-note">新分类先核对一次。转账、还款、退款和 UB 到账不会按金额方向直接计入收支。抓取时间不代表银行数据已实时更新。</p>
-        <Button primary disabled={busy||!settingsRevision||!window.katanos?.bankImportScan} onClick={()=>void task(async()=>{await configureBankImport(user.id,{enabled,bindings,accounts},undefined,settingsRevision);setSettingsRevision(await bankConfigRevision(currentFinanceUser(user.id)));setNote(enabled?'设置已保存，自动导入已开启。':'设置已保存，自动导入已暂停。');window.dispatchEvent(new Event('katanos:bank-import-scan'));})}>保存设置</Button>
+        <Button primary disabled={busy||!validDays||!settingsRevision||!window.katanos?.bankImportScan} onClick={()=>void task(async()=>{await configureBankImport(user.id,{enabled,bindings,accounts,fetchSettings},undefined,settingsRevision);setSettingsRevision(await bankConfigRevision(currentFinanceUser(user.id)));setNote(enabled?'设置已保存，自动导入已开启。':'设置已保存，自动导入已暂停。');window.dispatchEvent(new Event('katanos:bank-import-scan'));})}>保存设置</Button>
       </>}
       {tab==='review'&&<>
         {!selected && state.records.some(r=>r.state==='pending') && <details>

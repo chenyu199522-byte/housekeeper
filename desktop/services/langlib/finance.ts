@@ -1,4 +1,9 @@
 export const finance:Record<string,string>={
+  '银行拉取范围':'Bank import range','按加州日期，含今天':'Includes today in Pacific time','日常回看天数':'Daily lookback (days)',
+  '每月从最早记录开始对账':'Reconcile all available history monthly','首次拉取':'Initial import','断线补拉':'Catch-up import',
+  '月度对账':'Monthly reconciliation','日常拉取':'Daily import','全部可用历史':'All available history',
+  '请输入 1 至 365 之间的整数。':'Enter a whole number from 1 to 365.',
+  '断线后自动补拉。较早的待入账流水按银行编号另查，本机历史仍可完整查询。':'After a gap, the next import covers missed dates. Older pending items are checked by bank ID. All local history remains searchable.',
   '个人管家':'Housekeeper','财务中心':'Finance','资产管理':'Assets','资产':'Assets','财务':'Finance','概览':'Overview','规划':'Planning','支出明细':'Expenses','自助餐':'Bank Bonuses','金羊毛':'Bank Bonuses',
   '收支流向':'Cash Flow','长期订阅':'Subscriptions','订阅':'Subscriptions','添加订阅':'Add subscription','本期必需订阅':'Essential subscriptions',
   '我的卡夹':'Wallet','卡夹':'Wallet','我的卡片':'My cards','卡片':'Card','信用卡':'Credit cards','借记卡与钱包':'Debit & wallets','借记卡':'Debit card','卡片类型':'Card type','信用卡与借记卡':'Credit & debit cards',

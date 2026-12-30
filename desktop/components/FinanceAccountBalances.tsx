@@ -80,14 +80,16 @@ function AccountDetails({card,format,node,name}: {key?: string; name:string; car
   const snapshots = credit && !failed ? bank?.snapshots ?? [] : [];
   const multiple = snapshots.length > 1;
   const showMore = credit || !!lastSuccessAt || !!account.bankSyncAttemptedAt || failed;
-  const field = (label:string, cents?:number|null, missing='未提供', manual=false) =>
+  const field = (label:string, cents?:number|null, missing='未提供', note?:string) =>
     <div><dt>{label}</dt><dd data-missing={cents == null}>
-      {cents == null ? missing : format(cents/100)}{cents != null && manual && <small>手填</small>}
+      {cents == null ? missing : format(cents/100)}{cents != null && note && <small>{note}</small>}
     </dd></div>;
+  const dueField = (label:string, cents?:number|null) =>
+    field(label,cents,failed?'未知':'未提供',cents != null && cents < 0 ? '银行原值' : undefined);
   const sourceName = (index:number) => '来源 ' + (index+1);
   const bill = (snapshot?: typeof snapshots[number]) => <>
     {field(creditColumns[1],snapshot?.statement?.statementBalanceCents,failed?'未知':'未提供')}
-    {field(creditColumns[2],snapshot?.statement?.remainingDueCents,failed?'未知':'未提供')}
+    {dueField(creditColumns[2],snapshot?.statement?.remainingDueCents)}
   </>;
   return <section className="account-balance-row" aria-label={name} data-open={open}>
     <header>
@@ -101,7 +103,7 @@ function AccountDetails({card,format,node,name}: {key?: string; name:string; car
       </div>
     </header>
     <dl className={'account-amounts'+(credit?' account-statement':'')}>
-      {field(columns[0],current,'未知',!!bank && bank.currentCents == null)}
+      {field(columns[0],current,'未知',bank && bank.currentCents == null ? '手填' : undefined)}
       {credit && (multiple
         ? <div className="account-bill-sources"><dt>分来源账单</dt><dd>
           {snapshots.map((snapshot,index)=><div key={snapshot.sourceAccountId}>
@@ -111,7 +113,7 @@ function AccountDetails({card,format,node,name}: {key?: string; name:string; car
         </dd></div>
         : bill(snapshots[0]))}
       {field(credit ? creditColumns[3] : debitColumns[1],failed || (!credit && !bank) ? null : amounts.availableCents,
-        failed ? '未知' : '未提供',!!bank && bank.availableCents == null)}
+        failed ? '未知' : '未提供',bank && bank.availableCents == null ? '手填' : undefined)}
     </dl>
     {showMore && <button type="button" className="account-expand" aria-expanded={open} aria-controls={moreId}
       aria-label={(open?'收起':'展开')+name+'明细'} onClick={()=>setOpen(!open)}>
@@ -119,13 +121,14 @@ function AccountDetails({card,format,node,name}: {key?: string; name:string; car
     </button>}
     {showMore && <div id={moreId} className="account-more" hidden={!open}>
       {credit && <dl className="account-statement">
-        {field('总额度',failed ? null : amounts.limitCents,failed ? '未知' : '未提供',!!bank && bank.limitCents == null)}
+        {field('总额度',failed ? null : amounts.limitCents,failed ? '未知' : '未提供',bank && bank.limitCents == null ? '手填' : undefined)}
+        {bank && amounts.balanceCents != null && amounts.balanceCents < 0 && field('银行当前余额',amounts.balanceCents)}
         {snapshots.map(({statement,sourceAccountId},index)=>statement &&
           <div key={sourceAccountId} className="account-cycle">
             {multiple ? <dt>{sourceName(index)}</dt> : <dt className="sr-only">信用卡账单</dt>}
             <dd><dl>
               <div><dt>还款日</dt><dd>{statement.dueDate || '未提供'}</dd></div>
-              {field('最低还款额',statement.minimumDueCents)}
+              {dueField('最低还款额',statement.minimumDueCents)}
             </dl></dd>
           </div>)}
       </dl>}

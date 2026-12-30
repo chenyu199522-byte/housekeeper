@@ -3,7 +3,7 @@ import {californiaPostedDate, classificationAnchor, validBankClassificationRule}
 import type {BankImportState, BankRecord, BankWeeklyCardLedger} from './bankImportState';
 import {legacyIdentityIndex, legacySourceKeys} from './bankLegacyIdentity';
 import type {BankReviewDecision} from './bankReview';
-import {matchesOriginalTransaction,sourceCents, sourceKey, type SourceTransaction} from './bankSourceAdapter';
+import {financeCategory,matchesOriginalTransaction,sourceCents, sourceKey, type SourceTransaction} from './bankSourceAdapter';
 import type {BankUberCardDepositEvidence} from './bankUberCardDeposit';
 import {validDate} from './ub-ledger/state';
 import type {WeeklyCardIncomeEntry} from './ub-ledger/types';
@@ -26,14 +26,14 @@ function postingDay(s:SourceTransaction) {
   // Some providers use their broad "transfers" category for miscellaneous payouts.
   // A named transfer, explicit non-payroll subtype, or linked counterparty is contrary evidence.
   const genericTransferCategory = /^(?:transfers?|transfer_in|transfer_in_deposit|transfer_in_other_transfer_in|transfers_other)?$/i.test(s.category) &&
-    /^(?:transfers?|transfer_in)?$/i.test(String(raw.personal_finance_category_primary??''));
+    /^(?:transfers?|transfer_in)?$/i.test(String(financeCategory(raw,'primary')??''));
   if (!day || s.pending || raw.pending !== false || invalidStatus || s.direction !== 'inflow' ||
       (!['income','settlement','unknown'].includes(s.kind) && !(s.kind==='transfer' && genericTransferCategory)) ||
       !s.accountId || !s.id || s.key !== sourceKey(s.accountId,s.id) || raw.transaction_id !== s.id || raw.account_id !== s.accountId ||
       raw.iso_currency_code !== 'USD' || !(typeof raw.amount === 'number' && raw.amount < 0) || sourceCents(raw.amount) !== s.cents ||
       (raw.normalized_amount != null && raw.normalized_amount !== -raw.amount) || raw.date !== s.date ||
-      [s.category,raw.personal_finance_category_primary].some(v=>typeof v==='string' && spendingCategories.test(v)) ||
-      [s.description,raw.name,raw.merchant_name,...(genericTransferCategory?[]:[s.category,raw.personal_finance_category_primary])].some(v=>typeof v==='string' && excludedNature.test(v)) ||
+      [s.category,financeCategory(raw,'primary')].some(v=>typeof v==='string' && spendingCategories.test(v)) ||
+      [s.description,raw.name,raw.merchant_name,...(genericTransferCategory?[]:[s.category,financeCategory(raw,'primary')])].some(v=>typeof v==='string' && excludedNature.test(v)) ||
       ['reversal_of_transaction_id','refund_of_transaction_id','original_transaction_id','transfer_transaction_id','transfer_to_account_id','transfer_from_account_id'].some(k=>raw[k]!=null))
     throw Error('只可核对来源一致、已正式到账的 Uber 入款；奖励、利息、退款和资金转移不能关联工资');
   return day;

@@ -1,6 +1,6 @@
 # 个人管家 · Housekeeper
 
-[**English guide**](README.en.md) · [下载 / Downloads](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.11) · [桌面版 / Desktop](desktop/) · [Luna](luna/) · [插件 / Extension](extension/)
+[**English guide**](README.en.md) · [下载 / Downloads](https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.12) · [桌面版 / Desktop](desktop/) · [Luna](luna/) · [插件 / Extension](extension/)
 
 **把今天的事说一遍，交给 AI 助手分开记录。** 个人管家把收支、卡片福利、多份工作、日记和习惯放在一起。你可以直接用 Windows 或 Mac，也可以让有权限的 AI 助手在 Linux 上部署 Luna，通过对话记录，回到电脑看明细。
 
@@ -10,19 +10,19 @@
 >
 > I worked three hours at the warehouse at $20 an hour, then three at the corner store at $18 an hour. I drove for Uber for three hours, about 60 miles, and earned $90 with $15 in tips. Check off my eight-hour work goal and save a journal entry.
 
-## 下载 · Download 1.0.11
+## 下载 · Download 1.0.12
 
-Luna 已修正主账本命令提示，请使用 `sync primary`。Windows 和 Mac 保留按商家分行的支出流向、积分和返现。
+银行导入默认回看 7 天，漏天自动扩大范围。助手可逐笔纠正去重结果和账本内容，银行原始记录保留。详见[桌面操作手册](desktop/docs/bank-import/classification-164.md)和 [Luna 手册](luna/BANK.md)。
 
-**从 1.0.7 至 1.0.10 升级**，在「设置 → 软件更新」检查新版。进入「设置 → 自动备份与同步 → 跨设备同步」，选定同一账号下的主账本。可以随时更换，[通过 Dot 切换](luna/SYNC.md)与桌面共用一项设置。未配对时可先选择「优先使用此设备」。
+**从 1.0.7 至 1.0.11 升级**，在「设置 → 软件更新」检查新版。进入「设置 → 自动备份与同步 → 跨设备同步」，选定同一账号下的主账本。可以随时更换，[通过 Dot 切换](luna/SYNC.md)与桌面共用一项设置。未配对时可先选择「优先使用此设备」。
 
-Luna now lists the correct command for the primary ledger, `sync primary`. Windows and Mac keep the spending breakdown by merchant, including points and cashback.
+Housekeeper now suggests a daily bank import range, follows explicit bank posting references and lets authorized assistants correct a duplicate decision or edit ledger details. See the [desktop guide](desktop/docs/bank-import/classification-164.md) or [Luna guide](luna/BANK.md).
 
-**On 1.0.7 through 1.0.10?** Open **Settings → Software update**. Pick your primary ledger in cross-device sync settings or ask Dot to switch the same [account preference](luna/SYNC.md). Before pairing, you can select **Prefer this device**.
+**On 1.0.7 through 1.0.11?** Open **Settings → Software update**. Pick your primary ledger in cross-device sync settings or ask Dot to switch the same [account preference](luna/SYNC.md). Before pairing, you can select **Prefer this device**.
 
-**从 1.0.6 或更早版本升级**，先备份并手动安装一次 1.0.11。之后可在「设置 → 软件更新」查看新版、稍后安装、跳过版本或关闭自动更新。更新程序会验证 GitHub Releases 的 Ed25519 签名清单和下载文件的 SHA-256。Luna 请保留原 `LUNA_HOME`，按[命令行更新说明](luna/UPDATE.md)操作。
+**从 1.0.6 或更早版本升级**，先备份并手动安装一次 1.0.12。之后可在「设置 → 软件更新」查看新版、稍后安装、跳过版本或关闭自动更新。更新程序会验证 GitHub Releases 的 Ed25519 签名清单和下载文件的 SHA-256。Luna 请保留原 `LUNA_HOME`，按[命令行更新说明](luna/UPDATE.md)操作。
 
-**Upgrading from 1.0.6 or earlier?** Back up and install 1.0.11 manually once. Then use **Settings → Software update** to check, defer installation, skip a version or disable automatic updates. The updater verifies the Ed25519 signature on the GitHub Releases manifest and the SHA-256 digest of each download. For Luna, keep the original `LUNA_HOME` and follow the [CLI guide](luna/UPDATE.md).
+**Upgrading from 1.0.6 or earlier?** Back up and install 1.0.12 manually once. Then use **Settings → Software update** to check, defer installation, skip a version or disable automatic updates. The updater verifies the Ed25519 signature on the GitHub Releases manifest and the SHA-256 digest of each download. For Luna, keep the original `LUNA_HOME` and follow the [CLI guide](luna/UPDATE.md).
 
 **电脑和 Luna 都有记录？** 先[只读对账](luna/CUTOVER.md)，确认保留哪些记录，再让电脑接收云端更新。没有共享文件夹时，可用已授权的私有通道[按次中转加密包](luna/RELAY.md)。只完成配对，文件还没有传过去。
 
@@ -30,13 +30,13 @@ Luna now lists the correct command for the primary ledger, `sync primary`. Windo
 
 | 平台 / Platform | 下载 / Download | 使用说明 / Getting started |
 | --- | --- | --- |
-| Windows x64 | [安装包 / Installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/Housekeeper-1.0.11-Windows-x64.exe) | 预览模式提供模拟资料 · Try sample records in Demo mode |
-| Mac · Apple 芯片 / Apple silicon | [arm64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/Housekeeper-1.0.11-macOS-arm64.dmg) | 拖到「应用程序」 · Drag into Applications |
-| Mac · Intel | [x64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/Housekeeper-1.0.11-macOS-x64.dmg) | 在「关于本机」确认芯片 · Check About This Mac |
-| Linux x64 · AI 助手 / AI assistant | [Luna ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/Housekeeper-1.0.11-Luna-Linux-x64.zip) | Node.js 24 · [中文](luna/README.md) / [English](luna/README.md#english-quick-start) |
-| Chrome · 可选 / Optional | [Card Offers 2.1.0.11](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/Card-Offers-2.1.0.11.zip) | [加载解压后的插件 / Load unpacked](extension/README.md) |
+| Windows x64 | [安装包 / Installer](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/Housekeeper-1.0.12-Windows-x64.exe) | 预览模式提供模拟资料 · Try sample records in Demo mode |
+| Mac · Apple 芯片 / Apple silicon | [arm64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/Housekeeper-1.0.12-macOS-arm64.dmg) | 拖到「应用程序」 · Drag into Applications |
+| Mac · Intel | [x64 DMG](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/Housekeeper-1.0.12-macOS-x64.dmg) | 在「关于本机」确认芯片 · Check About This Mac |
+| Linux x64 · AI 助手 / AI assistant | [Luna ZIP](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/Housekeeper-1.0.12-Luna-Linux-x64.zip) | Node.js 24 · [中文](luna/README.md) / [English](luna/README.md#english-quick-start) |
+| Chrome · 可选 / Optional | [Card Offers 2.1.0.12](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/Card-Offers-2.1.0.12.zip) | [加载解压后的插件 / Load unpacked](extension/README.md) |
 
-[完整源码 / Source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/Housekeeper-1.0.11-source.zip) · [插件源码 / Extension source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/Card-Offers-2.1.0.11-source.zip) · [SHA-256](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.11/SHA256SUMS.txt) · [更新说明 / Release notes](docs/releases/v1.0.11.md)
+[完整源码 / Source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/Housekeeper-1.0.12-source.zip) · [插件源码 / Extension source](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/Card-Offers-2.1.0.12-source.zip) · [SHA-256](https://github.com/chenyu199522-byte/housekeeper/releases/download/v1.0.12/SHA256SUMS.txt) · [更新说明 / Release notes](docs/releases/v1.0.12.md)
 
 桌面版支持简体中文和英文。Windows 安装包未签名，Mac 使用临时签名，尚无 Developer ID 签名和 Apple 公证。升级前请先备份并核对下载文件，保留系统安全设置。
 
@@ -152,8 +152,8 @@ Track deposit requirements, deadlines and payouts. Confirm terms and eligibility
 
 Organize merchant offers in a Chrome side panel, export them and confirm the matching card in Housekeeper before importing. Supported U.S. pages include selected views from Chase, American Express, Bank of America, Citi, Wells Fargo and U.S. Bank. Actions vary by provider.
 
-**插件 2.1.0.11 的操作界面为中文，右侧是英文说明译图。**<br>
-**Card Offers 2.1.0.11 uses Chinese controls. The English panels are translations for reference.**
+**插件 2.1.0.12 的操作界面为中文，右侧是英文说明译图。**<br>
+**Card Offers 2.1.0.12 uses Chinese controls. The English panels are translations for reference.**
 
 | 中文 · 商家优惠 | English translation · Merchant offers |
 | --- | --- |
@@ -175,9 +175,9 @@ Organize merchant offers in a Chrome side panel, export them and confirm the mat
 
 Send either request to Dot, Moose or another assistant with command access. Dot was tested on Debian with sample data. Moose has not been independently tested. Scheduled reminders require platform support. Luna does not sign in to banks or initiate payments.
 
-> 请在你有权限操作的 Linux x64 电脑上部署个人管家 Luna。先检查 Node.js 24、命令执行权限和持久私有存储。从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.11 下载 Luna ZIP 和 SHA256SUMS.txt，核对后解压。运行 `node luna.cjs guide`，用独立模拟资料执行 `node guide-acceptance.cjs`。先问我要新建还是从桌面迁入。迁入时读 DESKTOP-IMPORT.md，在空目录先做离线预览，等我确认，不执行 init。新建时确认资料目录、时区和币种后再初始化并读回。先别开同步、外部备份或主动通知。
+> 请在你有权限操作的 Linux x64 电脑上部署个人管家 Luna。先检查 Node.js 24、命令执行权限和持久私有存储。从 https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.12 下载 Luna ZIP 和 SHA256SUMS.txt，核对后解压。运行 `node luna.cjs guide`，用独立模拟资料执行 `node guide-acceptance.cjs`。先问我要新建还是从桌面迁入。迁入时读 DESKTOP-IMPORT.md，在空目录先做离线预览，等我确认，不执行 init。新建时确认资料目录、时区和币种后再初始化并读回。先别开同步、外部备份或主动通知。
 
-> Set up Housekeeper Luna on a Linux x64 computer you have permission to use. Check for Node.js 24, command access and private persistent storage. Get the Luna ZIP and SHA256SUMS.txt from https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.11 and verify the checksum before extracting. Run `node luna.cjs guide`, then `node guide-acceptance.cjs` with isolated sample data. Ask whether to start fresh or migrate. For migration, read DESKTOP-IMPORT.md, preview offline with an empty destination, skip `init` and wait for my confirmation. For a new profile, confirm my data directory, time zone and currency before initialization. Read back the result. Leave sync, external uploads and notifications off.
+> Set up Housekeeper Luna on a Linux x64 computer you have permission to use. Check for Node.js 24, command access and private persistent storage. Get the Luna ZIP and SHA256SUMS.txt from https://github.com/chenyu199522-byte/housekeeper/releases/tag/v1.0.12 and verify the checksum before extracting. Run `node luna.cjs guide`, then `node guide-acceptance.cjs` with isolated sample data. Ask whether to start fresh or migrate. For migration, read DESKTOP-IMPORT.md, preview offline with an empty destination, skip `init` and wait for my confirmation. For a new profile, confirm my data directory, time zone and currency before initialization. Read back the result. Leave sync, external uploads and notifications off.
 
 **已经在桌面记过账？** 从「设置 → 自动备份与同步 → 文件夹备份」导出当前用户的完整 JSON。按[迁移指南](luna/DESKTOP-IMPORT.md)预览，确认后迁入全新私有目录。不要先执行 `init`。在记新账前核对原记录、金额和备份。只更新桌面版可以跳过迁移。
 

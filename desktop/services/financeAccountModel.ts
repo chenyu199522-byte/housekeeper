@@ -224,7 +224,8 @@ export function totalAccountLiabilities(user: User, rows: Transaction[], debts: 
 
 export function creditBillState(snapshot: BankAccountSnapshot, today: string) {
   const bill = snapshot.statement;
-  const remaining = bill?.status === 'paid' ? 0 : bill?.remainingDueCents;
+  const remaining = bill?.status === 'paid' && bill.remainingDueCents == null ? 0 : bill?.remainingDueCents;
+  const hasCredit = remaining != null && remaining < 0;
   const days = bill?.dueDate
     ? Math.round((Date.parse(bill.dueDate + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000)
     : null;
@@ -234,17 +235,18 @@ export function creditBillState(snapshot: BankAccountSnapshot, today: string) {
   const confirmedAt = bill?.status === 'paid' ? bill.statusUpdatedAt : remaining != null ? bill?.remainingDueUpdatedAt : bill?.statusUpdatedAt;
   const verifiedToday = !!confirmedAt && sourceFresh && localDateKey(new Date(confirmedAt)) >= today;
   const overdue = days !== null && days < 0 && remaining != null && remaining > 0 && verifiedToday;
-  const tone = paid ? 'paid' : overdue ? 'overdue' : days !== null && days >= 0 && days <= 7 ? 'near' : 'normal';
+  const tone = hasCredit ? 'normal' : paid ? 'paid' : overdue ? 'overdue' : days !== null && days >= 0 && days <= 7 ? 'near' : 'normal';
   let label = '账单待获取';
   if (bill) {
-    if (paid) label = verifiedToday ? '本期已结清' : '上次账单已结清';
+    if (hasCredit) label = '银行剩余应还为负';
+    else if (paid) label = verifiedToday ? '本期已结清' : '上次账单已结清';
     else if (overdue) label = '已逾期 ' + Math.abs(days!) + ' 天';
     else if (days !== null && days < 0) label = '到期已过 · 待核实还款';
     else if (days === 0) label = '今天到期';
     else if (days !== null) label = '还剩 ' + days + ' 天';
     else label = '到期日待获取';
   }
-  return { bill, remaining, days, paid, tone, label, confirmedAt };
+  return { bill, remaining, hasCredit, days, paid, tone, label, confirmedAt };
 }
 
 // A manually entered bill is tied to one due date. Avoid assigning it to
@@ -258,11 +260,15 @@ export function creditStatementSummary(account: FinanceAssetAccount, bank: Retur
   const credit = account.accountType === 'credit';
   const reliable = accountSyncState(account, bank).status === 'success';
   const bills = credit && reliable ? bank!.snapshots.map(s => creditBillState(s, today)) : [];
-  const complete = bills.length > 0 && bills.every(b => b.remaining != null);
-  const bankDue = complete ? bills.reduce((sum, b) => sum + (b.remaining ?? 0), 0) : null;
-  const first = bills.filter(b => !b.paid && b.bill?.dueDate)
+  // Signed credits belong only to the reporting source. Preserve them in
+  // bills without turning them into a payment or netting them against debt.
+  const payable = bills.filter(b => !b.hasCredit);
+  const onlyCredits = bills.length > 0 && !payable.length;
+  const complete = payable.length > 0 && payable.every(b => b.remaining != null);
+  const bankDue = complete ? payable.reduce((sum, b) => sum + (b.remaining ?? 0), 0) : null;
+  const first = payable.filter(b => !b.paid && b.bill?.dueDate)
     .sort((a, b) => a.bill!.dueDate!.localeCompare(b.bill!.dueDate!))[0];
-  const date = first?.bill?.dueDate || (bankDue !== 0 ? account.manualCardValues?.dueDate : undefined);
+  const date = first?.bill?.dueDate || (!onlyCredits && bankDue !== 0 ? account.manualCardValues?.dueDate : undefined);
   const manual = account.manualStatement;
   const manualDue = credit && manual && manual.dueDate === date && (!bank || reliable) &&
     statementDateForEntry(account, bank, account.manualCardValues?.dueDate) === date &&
@@ -271,8 +277,8 @@ export function creditStatementSummary(account: FinanceAssetAccount, bank: Retur
   const reminder = account.repaymentDay ? '每月 ' + account.repaymentDay + ' 日提醒' : '';
   const billNote = !reliable && bank ? '同步待核实'
     : manualDue !== null ? (manualDue > 0 && date! < today ? '手填 · 到期待核实' : '手填账单')
-    : due === 0 ? bills[0].label : first?.label || reminder || bills[0]?.label || '账单待补';
-  return { bills, due, date, billNote, billSource: bankDue !== null ? 'bank' : manualDue !== null ? 'manual' : 'unknown' };
+    : onlyCredits ? bills[0].label : due === 0 ? payable[0].label : first?.label || reminder || payable[0]?.label || '账单待补';
+  return { bills, due, date, billNote, billSource: bankDue !== null || onlyCredits ? 'bank' : manualDue !== null ? 'manual' : 'unknown' };
 }
 
 export function applyManualCardPatch(account: FinanceAssetAccount, patch: FinanceManualCardPatch, user: User, rows: Transaction[]) {

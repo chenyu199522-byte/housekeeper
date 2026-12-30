@@ -2,6 +2,7 @@ import type {Transaction, User} from '../types';
 import {prepareBankClassification} from './bankClassificationRules';
 import {bankRecordIdentityHold,emptyBankState,type BankImportDetail,type BankImportState,type BankRecord} from './bankImportState';
 import {bankLedgerId} from './bankLedgerIndex';
+import {verifiedReconnectBinding} from './bankReconnectPosting';
 import {legacySourceKeys} from './bankLegacyIdentity';
 import {matchesOriginalTransaction,sourceKey,validSourceDate} from './bankSourceAdapter';
 
@@ -193,7 +194,7 @@ export function bankReviewDiagnostics(user:User,ledger:readonly Transaction[],sc
       return row('sourceEvidence','导入回执与当前流水不能唯一对应','先按原键核实原始导入批次与变更记录。');
 
     // This is a local rule indication only. No replay and no counterpart search or implied link.
-    const current=classify(s,{binding});
+    const current=classify(s,{binding:verifiedReconnectBinding(state,r)||binding});
     if(current.ruleId&&['expense','income','preserve','link-wage'].includes(current.action)){
       evidence.push('当前命中精确规则，尚未验证历史回放条件');
       return row('historicalRule','已有精确规则，历史来源仍保留','按原键单独试跑，确认结果和防重复检查后再处理。');

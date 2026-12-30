@@ -36,14 +36,26 @@ export function stageBankRecheck(user:User, rows:Transaction[], plans:FinanceRec
   const keys=new Set([s.key,...legacySourceKeys(s)]);
   const related=(id?:string)=>rows.filter(t=>t.userId===user.id&&(t.id===id||keys.has(t.sourceId)||t.statementLines?.some(l=>keys.has(l.key))));
   const readWeekly=(entryId:string)=>weekly?.userId===user.id?weekly.weeklyCardIncome.filter(e=>e.id===entryId):[];
-  const oldState=r.state, original=r.recheckTicket?.previous.applied||r.applied;
+  const oldState=r.state, original=r.recheckTicket?.previous?.applied||r.applied;
   let delta=0;
   if(d.action==='undo-return-to-review'){
     const t=r.recheckTicket;
-    if(!t||r.state!=='review'||r.manualReviewFingerprint!==d.expectedFingerprint||r.resolution?.action!=='return-to-review'||
+    if(!t?.previous||r.state!=='review'||r.manualReviewFingerprint!==d.expectedFingerprint||r.resolution?.action!=='return-to-review'||
       t.sourceFingerprint!==d.expectedFingerprint||r.applied||r.transactionId)throw Error('原核对已变化，无法恢复');
     const saved=t.previous.applied, linked=related(saved?.id);
-    if(saved&&d.transactionId!==saved.id)throw Error('原账目 ID 不匹配');
+    if(!saved&&(t.previous.transactionId||t.keptRow))throw Error('缺少原账目，无法恢复');
+    if(saved){
+      const line=saved.statementLines?.[0];
+      if(saved.userId!==user.id||!saved.id||saved.id!==t.previous.transactionId||d.transactionId!==saved.id||
+         saved.statementLines?.length!==1||!line||line.key!==s.key||line.accountId!==d.expectedAccountId||
+         line.amountCents!==s.cents||(line.fingerprint!==bankSourceFingerprint(s)&&(!r.priorProjection||line.fingerprint!==r.priorProjection))||
+         (t.keptRow?!equal({...saved,statementLines:[]},t.keptRow):
+           saved.sourceType!=='statement_import'||saved.sourceId!==s.key||Math.round(saved.amount*100)!==s.cents))
+        throw Error('原账目、所属资料或来源不匹配，无法恢复');
+      // Transaction IDs are global. Only the exact row retained during unlinking may occupy this ID.
+      if(rows.some(row=>row.id===saved.id&&(!t.keptRow||row!==linked[0])))
+        throw Error('账目编号已被占用，无法恢复');
+    }
     if(t.keptRow?linked.length!==1||!equal(linked[0],t.keptRow):linked.length!==0)throw Error('账目已新增、改动或重新关联，无法恢复');
     if(t.previous.weeklyCardIncomeLink){
       const id=t.previous.weeklyCardIncomeLink.entryId;
@@ -70,7 +82,7 @@ export function stageBankRecheck(user:User, rows:Transaction[], plans:FinanceRec
     if(row||r.applied||r.transactionId){
       if(linked.length!==1||!r.applied||row.id!==r.transactionId||d.transactionId!==row.id||!equal(row,r.applied)||
         row.statementLines?.length!==1||row.statementLines[0].key!==s.key||row.statementLines[0].accountId!==d.expectedAccountId||
-        row.statementLines[0].fingerprint!==bankSourceFingerprint(s)||row.statementLines[0].amountCents!==s.cents||
+        (row.statementLines[0].fingerprint!==bankSourceFingerprint(s)&&(!r.priorProjection||row.statementLines[0].fingerprint!==r.priorProjection))||row.statementLines[0].amountCents!==s.cents||
         plans.some(p=>p.expenseLinks?.some(l=>l.transactionId===row.id))||user.transactionDisplay?.some(o=>o.transactionId===row.id)||
         state.records.some(o=>o!==r&&o.transactionId===row.id))throw Error('存在合并、其他引用或原账有变化，无法独立解开该笔');
       if(row.sourceId===s.key&&row.sourceType==='statement_import'){

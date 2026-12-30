@@ -1,5 +1,5 @@
 import type {FinanceRecurring,User} from '../types';
-import {matchesOriginalTransaction,type SourceTransaction} from './bankSourceAdapter';
+import {financeCategory,matchesOriginalTransaction,type SourceTransaction} from './bankSourceAdapter';
 import {PERSONAL_PROJECT} from './financeCategories';
 
 const dining = new Set([
@@ -19,7 +19,7 @@ export function nonPurchase(s:SourceTransaction) {
 
 function purchaseType(s:SourceTransaction) {
   if (s.kind!=='expense'||s.direction!=='outflow'||typeof s.raw.merchant_name!=='string'||!s.raw.merchant_name.trim()||nonPurchase(s)||
-      !confidence.has(String(s.raw.personal_finance_category_confidence_level).toUpperCase())) return;
+      !confidence.has(String(financeCategory(s.raw,'confidence_level')).toUpperCase())) return;
   if (dining.has(s.category)) return 'dining';
   if (s.category===autoServices) return wash.test(String(s.raw.name)+' '+String(s.raw.merchant_name))?'wash':'vehicle';
 }

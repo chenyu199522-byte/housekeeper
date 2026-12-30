@@ -5,8 +5,9 @@ import { currentFinanceUser, profileEntries, readCollection, financeChanged } fr
 import { storageSetBatch, flushStorage } from './storage';
 import { parseBankSnapshot } from './financeBankSync';
 import { bankSpendingPreview } from './financeBankSpending';
-import { matchesOriginalTransaction, parseFinancesExport, sourceKey, type SourceBatch } from './bankSourceAdapter';
+import { financeCategory, matchesOriginalTransaction, parseFinancesExport, sourceKey, validSourceDate, type SourceBatch, type SourceTransaction } from './bankSourceAdapter';
 import { bankSettlement } from './bankSettlement';
+import { bankFetchCheckpoint, bankFetchPlan } from './bankFetchPlan';
 import { classificationAnchor } from './bankClassificationRules';
 import { prepareBankReview, type BankReviewDecision } from './bankReview';
 import { rewardEvidence } from './bankRewardReceipts';
@@ -147,11 +148,12 @@ async function overview(user:User, ledger:Transaction[], plans:FinanceRecurring[
     const row=r.transactionId?lines.get(r.transactionId):undefined;
     return {sourceAccountId:r.source.accountId,sourceId:r.source.id,pendingId:r.source.pendingId,
       kind:r.source.kind,confirmedKind:r.classificationOverride?.kind,resolution:r.resolution,
-      evidenceDigest:r.state==='review'||r.resolution?.action==='ignore'||r.classificationOverride
+      evidenceDigest:r.state==='review'||r.resolution?.action==='ignore'||r.classificationOverride||!r.source.pending&&r.source.postedDate
         ?await hash([user.id,r.source]):undefined,
       state:r.state,observedAt:r.observedAt,date:r.source.date,postedDate:r.source.postedDate,
       amountCents:r.source.cents,direction:r.source.direction,description:r.source.description,sourceCategory:r.source.category,
       reason:r.reason,reviewCause:r.reviewCause,ledgerId:row?.id,category:row?.category,projectId:row?.projectId,
+      ledgerDate:row?.date,ledgerDescription:row?.description,ledgerPostedDate:row?.assetDate,ledgerType:row?.type,
       ledgerAmountCents:row?Math.round(row.amount*100):undefined,refundFor:refundIds.get(r.key)};
   }))};
 }
@@ -179,11 +181,95 @@ function changeRule(user:User,state:BankImportState,sourceId:string,raw:Body) {
   return {previous:before[0],rule};
 }
 
+function checkRisk(state:BankImportState,s:SourceTransaction) {
+  // A credit or reversal may link back to this debit even when the debit
+  // itself contains no reference. Never clear either side via a shortcut.
+  const references=['refund_of_transaction_id','reversal_of_transaction_id','original_transaction_id'];
+  check(!references.some(k=>s.raw[k])&&!state.records.some(r=>r.source.accountId===s.accountId&&
+    references.some(k=>r.source.raw[k]===s.id||s.pendingId&&r.source.raw[k]===s.pendingId))&&
+    !['is_refund','is_reversal','is_disputed','disputed','chargeback','fraud','is_fraud','risk_flag','risk_hold'].some(k=>s.raw[k])&&
+    !/refund|reversal|reversed|chargeback|dispute|fraud|退款|冲正|撤销|拒付|争议|欺诈/i.test(
+      [s.raw.name,s.raw.merchant_name,financeCategory(s.raw,'primary'),s.category].join(' ')),
+    '涉及退款、冲正或风险标记，须单独核对。');
+}
+
+// A correction identifies an existing local posting from its exact, privately
+// read source. Never accept the caller's own account, amount or ledger pointers.
+async function verifiedPosting(user:User,localId:string,sourceId:string,id:unknown,digest:unknown) {
+  bankId(id);
+  const key=sourceKey(sourceId,text(id)),state=user.bankImport!;
+  const bindings=state.bindings.filter(b=>b.sourceAccountId===sourceId);
+  const records=state.records.filter(r=>r.key===key||r.source.accountId===sourceId&&r.source.id===id);
+  const [record]=records;
+  check(bindings.length===1&&bindings[0].accountId===localId&&!bindings[0].canonicalSourceAccountId&&
+    records.length===1&&record.key===key&&record.source.key===key&&record.source.accountId===sourceId&&
+    record.source.id===id&&!record.source.pending&&record.source.postedDate&&record.source.cents>0&&
+    !bankRecordIdentityHold(state,record)&&matchesOriginalTransaction(record.source)&&
+    digest===await hash([user.id,record.source]),'请核对唯一绑定、正式流水及原始凭据摘要。');
+  return record;
+}
+
 async function decision(user:User,ledger:Transaction[],localId:string,sourceId:string,raw:Body) {
   const action=raw.action;
+  const fields=['requestId','sourceId','action','reason'];
+  if(action==='confirm-distinct'||action==='mark-duplicate'||action==='undo-duplicate'||action==='edit-bank-entry'||action==='undo-bank-edit'){
+    const extra=action==='confirm-distinct'?['confirmedKind','category','projectId']:
+      action==='mark-duplicate'?['counterpartSourceId','counterpartEvidenceDigest']:
+      action==='edit-bank-entry'?['category','projectId','businessDate','description','ledgerCents','ledgerType']:[];
+    allowed(raw,[...fields,'evidenceDigest',...extra]);
+    const record=await verifiedPosting(user,localId,sourceId,raw.sourceId,raw.evidenceDigest);
+    const s=record.source;
+    const input:BankReviewDecision={key:record.key,action,reason:text(raw.reason),expectedAccountId:localId,
+      expectedAmountCents:s.cents,expectedFingerprint:classificationAnchor(s).fingerprint};
+    if(action==='confirm-distinct'){
+      const kind=s.direction==='inflow'?'income':'expense';
+      checkRisk(user.bankImport!,s);
+      check(raw.confirmedKind===kind&&!nonPurchase(s)&&s.kind!=='transfer'&&s.kind!=='settlement'&&
+        [s.raw.name,s.raw.merchant_name].some(x=>typeof x==='string'&&x.trim())&&
+        !/transfer|repayment|cash advance|转账|还款/i.test([s.raw.name,s.raw.merchant_name,s.category].join(' ')),
+        '请核对本人确认的独立收支方向和原始性质。');
+      input.confirmedKind=kind;
+      input.category=text(raw.category);
+      input.projectId=text(raw.projectId);
+    }else if(action==='mark-duplicate'){
+      const other=await verifiedPosting(user,localId,sourceId,raw.counterpartSourceId,raw.counterpartEvidenceDigest);
+      checkRisk(user.bankImport!,s);
+      checkRisk(user.bankImport!,other.source);
+      check(other.key!==record.key&&other.state==='applied'&&other.transactionId,'必须指定另一笔已入账的原流水。');
+      input.counterpartKey=other.key;
+      input.counterpartFingerprint=classificationAnchor(other.source).fingerprint;
+      if(record.transactionId)input.transactionId=record.transactionId;
+    }else if(action==='edit-bank-entry'){
+      if('businessDate' in raw){
+        input.businessDate=text(raw.businessDate);
+        check(validSourceDate(input.businessDate),'请提供有效的业务日期（YYYY-MM-DD）。');
+      }
+      if('description' in raw){
+        input.description=text(raw.description);
+        check(input.description.length<=120,'商家或说明不能超过 120 个字符。');
+      }
+      if('category' in raw)input.category=text(raw.category);
+      if('projectId' in raw)input.projectId=text(raw.projectId);
+      if('ledgerCents' in raw){
+        check(typeof raw.ledgerCents==='number'&&Number.isSafeInteger(raw.ledgerCents)&&raw.ledgerCents>0,
+          '账本金额须为正整数美分。');
+        input.ledgerCents=raw.ledgerCents;
+      }
+      if('ledgerType' in raw){
+        check(raw.ledgerType==='income'||raw.ledgerType==='expense','请核实个人账本收支方向。');
+        check(record.applied?.type===raw.ledgerType||input.category&&input.projectId,'更正收支方向时须同时指定类别和项目。');
+        input.ledgerType=raw.ledgerType;
+      }
+      check(input.businessDate||input.description||input.category||input.projectId||input.ledgerCents||input.ledgerType,'请指定要更正的账本字段。');
+    }else if(action==='undo-bank-edit'){
+      const history=record.receiptChanges||[],undone=new Set(history.map(h=>h.undoes));
+      const latest=history.filter((event,i)=>event.action!=='undo-bank-edit'&&!undone.has(i)).at(-1);
+      check(latest?.action==='edit-bank-entry','请核对最近一笔可撤销的个人账本更正。');
+    }
+    return input;
+  }
   check(action==='ignore'||action==='apply'||action==='link'||action==='correct-expense-category'||action==='undo-expense-correction',
     '不支持此核对操作 / Unsupported decision.');
-  const fields=['requestId','sourceId','action','reason'];
   const cycle=action==='ignore';
   const purchase=action==='apply'&&'confirmedKind' in raw;
   if(cycle)allowed(raw,[...fields,'confirmedCycle','evidenceDigest']);
@@ -213,15 +299,7 @@ async function decision(user:User,ledger:Transaction[],localId:string,sourceId:s
       '仅可处理无关联、无冲突的待分类正式流水。');
     check(matchesOriginalTransaction(s)&&[s.raw.name,s.raw.merchant_name].some(x=>typeof x==='string'&&x.trim())&&
       raw.evidenceDigest===await hash([user.id,s]),'原始凭据不足或已变化，请重新核对。');
-    // A credit or reversal may link back to this debit even when the debit
-    // itself contains no reference. Never clear either side via a shortcut.
-    const references=['refund_of_transaction_id','reversal_of_transaction_id','original_transaction_id'];
-    check(!references.some(k=>s.raw[k])&&!state.records.some(r=>r.source.accountId===sourceId&&
-      references.some(k=>r.source.raw[k]===s.id||s.pendingId&&r.source.raw[k]===s.pendingId))&&
-      !['is_refund','is_reversal','is_disputed','disputed','chargeback','fraud','is_fraud','risk_flag','risk_hold'].some(k=>s.raw[k])&&
-      !/refund|reversal|reversed|chargeback|dispute|fraud|退款|冲正|撤销|拒付|争议|欺诈/i.test(
-        [s.raw.name,s.raw.merchant_name,s.raw.personal_finance_category_primary,s.category].join(' ')),
-      '涉及退款、冲正或风险标记，须单独核对。');
+    checkRisk(state,s);
     if(cycle){
       check(raw.confirmedCycle===true&&(s.kind==='unknown'||s.kind==='transfer'||
         s.kind==='expense'&&s.direction==='outflow'&&!nonPurchase(s)),
@@ -274,7 +352,7 @@ export async function lunaBankFile(userId:string,opt:Options) {
   const target=user.financeAccounts?.find(a=>a.id===accountId);
   if(op==='status'){
     check(!accountId||target,'没有找到目标账户。');
-    return {persisted:true,...await overview(user,ledger,plans,accountId)};
+    return {persisted:true,fetchPlan:bankFetchPlan(user.bankImport||emptyBankState(),new Date(),accountId),...await overview(user,ledger,plans,accountId)};
   }
   check(/^(?:rules-|review-)?(?:preview|commit)$/.test(op),'Unsupported bank operation.');
   check(accountId&&sourceAccountId&&target&&target.active&&!target.deleted,'请指定本人正在使用的账户。');
@@ -312,6 +390,7 @@ export async function lunaBankFile(userId:string,opt:Options) {
     check(!prepared.details.some(d=>protectedKeys.has(d.key)&&['added','updated'].includes(d.ledgerEffect||'')),
       '分类规则与退款、转账、还款或其他特殊凭据冲突，已暂停整批写入。请核对分类规则。');
     const settlement=bankSettlement(user.bankImport,prepared.state,prepared.details,batch.coverage.complete);
+    prepared.state.fetchProgress=bankFetchCheckpoint(prepared.state,batch,prepared.result,true);
     next={...next,bankImport:prepared.state,financeAccounts:prepared.financeAccounts};
     rows=prepared.rows;
     ledgerAdded=settlement.actualAdded;
@@ -376,7 +455,13 @@ export async function lunaBankFile(userId:string,opt:Options) {
   const portableSources=rows.flatMap(row=>row.userId===userId&&!existingIds.has(row.id)&&
     row.sourceType==='statement_import'&&row.sourceId&&row.id===bankLedgerId(userId,row.sourceId)
       ? [row.sourceId] : []);
-  (next.bankImport.controlJobs??=[]).push({id,digest:planDigest,at:new Date().toISOString(),
+  const at=new Date().toISOString();
+  if(mode==='review'&&typeof body.sourceId==='string'){
+    const reviewed=next.bankImport.records.find(r=>r.key===sourceKey(sourceAccountId,body.sourceId as string));
+    const event=body.action==='edit-bank-entry'||body.action==='undo-bank-edit'?reviewed?.receiptChanges?.at(-1):reviewed?.duplicateHistory?.at(-1);
+    if(event&&event.action===body.action){event.at=at;event.requestId=id;}
+  }
+  (next.bankImport.controlJobs??=[]).push({id,digest:planDigest,at,
     result:{request,baseRevision,portableSources} satisfies FileReceipt});
   await storageSetBatch([...profileEntries(next),['chronos_transactions',JSON.stringify(rows)]]);
   financeChanged();

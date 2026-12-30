@@ -87,6 +87,25 @@ function installBankImportIPC({ipcMain,getWindow,root,appVersion,externalAllowed
     const saved=await readBusinessBackup(root,evidence.fileName);await verifyBackup(saved);
     if(saved.integrity.digest!==evidence.digest)throw new Error('原导入备份已变化');return true;
   });
+  ipcMain.handle('katanos:bankImportReadPriorState',async(event,{userId,evidence})=>{
+    authorize(event);
+    if(!userId||activeProfile!==userId||!evidence?.digest)throw Error('核对原始银行资料归属失败');
+    let saved;
+    try{
+      saved=await readBusinessBackup(root,evidence.fileName);
+      if(saved?.scope!=='all'||saved.schemaVersion!=='2.0'||saved.backupFormatVersion!==1||
+         saved.integrity?.algorithm!=='SHA-256'||saved.integrity.digest!==evidence.digest)throw Error('旧分类依据校验失败');
+      await (await import('./backup-format.mjs')).verifyBackup(saved);
+    }catch{
+      if(activeProfile!==userId)throw Error('银行资料已切换');
+      return null; // A missing historical snapshot must never prevent an unrelated new import.
+    }
+    if(activeProfile!==userId)throw Error('银行资料已切换');
+    const profiles=saved.data.users.filter(p=>p.id===userId);
+    if(profiles.length!==1)throw Error('原资料不唯一');
+    const state=profiles[0].bankImport;
+    return {records:state?.records||[],bindings:state?.bindings||[],rows:saved.data.transactions.filter(r=>r.userId===userId)};
+  });
   ipcMain.handle('katanos:bankImportReadBackupRows',async(event,input)=>{
     authorize(event);
     const {evidence,userId,transactionIds}=input||{};

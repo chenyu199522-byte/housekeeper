@@ -31,14 +31,25 @@ export function sourceCents(amount:unknown) {
   return Number(cents);
 }
 
-function normalizeTransaction(t:any,accountId:string,id:string,key:string):SourceTransaction {
+/** Both Finances projections are supported. Never edit the provider's original record. */
+export function financeCategory(raw:Record<string,unknown>,field:'primary'|'detailed'|'confidence_level') {
+  const group=raw.personal_finance_category;
+  const nested=group && typeof group==='object'?(group as Record<string,unknown>)[field]:undefined;
+  const flat=raw['personal_finance_category_'+field];
+  if(flat!=null&&nested!=null&&flat!==nested)throw Error('来源分类字段不一致，请核对原始流水');
+  const value=flat??nested;
+  if(value!=null&&typeof value!=='string')throw Error('无效的来源分类');
+  return value as string|undefined;
+}
+function normalizeTransaction(t:any,accountId:string,id:string,key:string,oldProjection=false):SourceTransaction {
     if(t.iso_currency_code!=='USD')throw new Error('当前自动导入仅接受 USD，其他币种须单独核对');
     const cents=sourceCents(t.amount);
     if(t.normalized_amount!=null&&(sourceCents(t.normalized_amount)!==cents||t.normalized_amount!==-t.amount))throw new Error('来源金额方向矛盾');
     const posted=t.posted_datetime;
     if(posted!=null&&(!date(String(posted).slice(0,10))||(String(posted).length>10&&!Number.isFinite(Date.parse(posted)))))throw new Error('来源入账日期无效');
-    const category=typeof t.personal_finance_category_detailed==='string'?t.personal_finance_category_detailed:'';
-    const primary=String(t.personal_finance_category_primary||'');
+    const category=(oldProjection?t.personal_finance_category_detailed:financeCategory(t,'detailed'))||'';
+    const primary=(oldProjection?t.personal_finance_category_primary:financeCategory(t,'primary'))||'';
+    if(!oldProjection)financeCategory(t,'confidence_level');
     const description=String(t.merchant_name||t.name||'未提供说明');
     const settlement=/\b(?:uber|lyft)\b/i.test(String(t.name||'')+' '+description)&&t.amount<0;
     const transfer=primary==='transfers'||!!t.transfer_transaction_id||!!t.transfer_to_account_id;
@@ -50,15 +61,20 @@ function normalizeTransaction(t:any,accountId:string,id:string,key:string):Sourc
 }
 
 /** Re-read saved evidence through the same normalizer used by incoming bank files. */
-export function matchesOriginalTransaction(source:SourceTransaction) {
+export function normalizedSavedSource(source:SourceTransaction):SourceTransaction|undefined {
   try {
     const raw=source.raw;
-    if (!raw || hasBankTestMarker(raw) || !date(raw.date) || typeof raw.pending !== 'boolean' || raw.amount===0) return false;
+    if (!raw || hasBankTestMarker(raw) || !date(raw.date) || typeof raw.pending !== 'boolean' || raw.amount===0) return;
     const account=required(raw.account_id,'账户'), id=required(raw.transaction_id,'交易编号');
     const parsed=normalizeTransaction(raw,account,id,sourceKey(account,id));
-    return (Object.keys(parsed) as (keyof SourceTransaction)[]).every(k=>k==='raw'||parsed[k]===source[k])
-      && parsed.id!==parsed.pendingId;
-  } catch { return false; }
+    const exact=(candidate:SourceTransaction)=>(Object.keys(candidate) as (keyof SourceTransaction)[]).every(k=>k==='raw'||candidate[k]===source[k]);
+    if(parsed.id===parsed.pendingId)return;
+    if(exact(parsed)||exact(normalizeTransaction(raw,account,id,sourceKey(account,id),true)))return parsed;
+  } catch { return; }
+}
+export function matchesOriginalTransaction(source:SourceTransaction){
+  const normalized=normalizedSavedSource(source);
+  return !!normalized && normalized.category===source.category && normalized.kind===source.kind;
 }
 
 /** Adapter for the original DOT export supplied on 2026-10-19. No ledger writes. */

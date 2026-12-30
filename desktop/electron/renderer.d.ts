@@ -78,6 +78,7 @@ declare global {
       bankImportScan:(userId:string)=>Promise<any[]>;
       bankImportBackup:(input:{key:string;payload:unknown})=>Promise<{fileName:string;digest:string}>;
       bankImportVerifyBackup:(evidence:{fileName:string;digest:string})=>Promise<boolean>;
+      bankImportReadPriorState?:(input:{evidence:{fileName:string;digest:string};userId:string})=>Promise<import('../services/bankProjectionRepair').PriorEvidence|null>;
       bankImportReadBackupRows:(input:{evidence:{fileName:string;digest:string};userId:string;transactionIds:string[]})=>Promise<{fileName:string;digest:string;rows:import('../types').Transaction[]}>;
       bankImportOpenFolder:()=>Promise<void>;
       bankImportReply:(input:{id:string;result?:unknown;error?:string})=>Promise<void>;

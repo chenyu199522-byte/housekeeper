@@ -45,6 +45,7 @@ const bankChanges = {
   'settle-pending':'消费暂记转正',
   apply:'确认入账', link:'关联账目', ignore:'忽略', 'correct-account':'更正账户', 'apply-saved-rule':'按已存规则入账',
   'transfer-pair':'关联本人转账', 'internal-pair':'内部划转', 'payout-group':'合并结算', 'correct-total':'更正总额',
+  'confirm-distinct':'确认为独立交易','mark-duplicate':'排除重复交易','undo-duplicate':'撤回去重',
   'restore-links':'恢复关联', 'reopen-expense':'重开支出', 'correct-expense-category':'更正支出分类',
   'undo-expense-correction':'撤回更正', 'link-weekly-card':'关联工作入卡', 'confirm-weekly-card':'确认工作入卡',
   'undo-confirm-weekly-card':'撤回入卡确认', 'return-to-review':'转回待核对', 'undo-return-to-review':'撤回待核对调整',

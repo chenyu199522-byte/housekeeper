@@ -1,9 +1,11 @@
 import type {User,Transaction} from '../types';
 import {db} from './db';
+import {prepareProjectionRepair} from './bankProjectionRepair';
 import {replayedBankResult} from '../electron/bank-replay.mjs';
 import {trialSelectedSources,validateTrial} from './bankRuleTrial';
 import {bankReviewDiagnostics} from './bankReviewDiagnostics';
 import {BANK_RUN_EVENT,bankRunStatus} from './bankRunStatus';
+import {bankFetchCheckpoint,bankFetchPlan,bankFetchSettings,validBankFetchSettings,type BankFetchSettings} from './bankFetchPlan';
 import {bankInventory,bankSettlement} from './bankSettlement';
 import {financeWrite} from './financeWriteQueue';
 import {flushPendingEdits} from './pendingEdits';
@@ -11,6 +13,7 @@ import {storageSetBatch,flushStorage} from './storage';
 import {currentFinanceUser,profileEntries,readCollection,financeChanged} from './financeCatalog';
 import {parseFinancesExport,type SourceBatch} from './bankSourceAdapter';
 import {legacyIdentityIndex} from './bankLegacyIdentity';
+import {isDuplicateAction} from './bankDuplicate';
 import {isRecheckAction} from './bankRecheck';
 import {isRewardAction,rewardEvidence} from './bankRewardReceipts';
 import type {FinanceRecurring} from '../types';
@@ -29,9 +32,9 @@ import {includesWeeklyDepositLink,weeklyDepositPlanDigest} from './bankWeeklyDep
 import {bankAssistantCapabilities,queryBankRecords} from './bankRecordsQuery';
 import {queryUberCardDeposits} from './bankUberCardDeposit';
 
-const needsMaintenanceDigest=(action:string)=>action==='settle-pending'||action==='apply-saved-rule'||isReceiptAction(action)||isRewardAction(action)||isRecheckAction(action);
+const needsMaintenanceDigest=(action:string)=>isDuplicateAction(action)||action==='settle-pending'||action==='apply-saved-rule'||isReceiptAction(action)||isRewardAction(action)||isRecheckAction(action);
 function receiptPlans(user:User, decisions:BankReviewDecision[]) {
-  return decisions.some(d=>d?.action==='settle-pending'||isReceiptAction(d?.action)||isRecheckAction(d?.action))?readCollection<FinanceRecurring>('chronos_finance_recurring').filter(p=>p.userId===user.id):[];
+  return decisions.some(d=>d?.action==='settle-pending'||isDuplicateAction(d?.action)||isReceiptAction(d?.action)||isRecheckAction(d?.action))?readCollection<FinanceRecurring>('chronos_finance_recurring').filter(p=>p.userId===user.id):[];
 }
 async function receiptPlanDigest(user:User, decisions:BankReviewDecision[], revision:string,raw?:unknown) {
   const rewards=decisions.some(d=>isRewardAction(d?.action)||d?.action==='apply-saved-rule')?rewardEvidence(user.id):undefined;
@@ -85,7 +88,10 @@ export async function commitBankBatch(userId:string,key:string,batch:SourceBatch
       if(decision.action==='apply'&&['transfer','settlement','unknown'].includes(record.source.kind))
         throw new Error('请先核对资金性质，不能通过通用入口新增收支。');
     }
-    const prepared=reconcileBankBatch(user,ledger,batch,decision,weekly,rewardEvidence(userId),undefined,readCollection<FinanceRecurring>('chronos_finance_recurring'));
+    const migrated=decision?user:await prepareProjectionRepair(user,ledger);
+    const prepared=reconcileBankBatch(migrated??user,ledger,batch,decision,weekly,rewardEvidence(userId),undefined,readCollection<FinanceRecurring>('chronos_finance_recurring'));
+    if(!migrated)prepared.result.projectionRepairUnavailable=true;
+    else if(user!==migrated)prepared.result.restoredProjections=migrated.bankImport!.projectionRepair!.restored.length;
     const deposits=prepared.result.uberDeposits && depositVersion(weekly);
     const evidence=await native.bankImportBackup({key,payload:db.createFullBackupPayload()});
     await native.bankImportVerifyBackup(evidence);
@@ -93,13 +99,14 @@ export async function commitBankBatch(userId:string,key:string,batch:SourceBatch
       throw new Error('备份期间工作入卡资料已变化，请重试原银行批次');
     const settlement=bankSettlement(user.bankImport,prepared.state,prepared.details,batch.coverage.complete);
     const result={...prepared.result,backup:evidence,details:prepared.details,coverage:batch.coverage,settlement};
+    prepared.state.fetchProgress=bankFetchCheckpoint(prepared.state,decision?undefined:batch,result);
     prepared.state.jobs.push({key,at:new Date().toISOString(),result});
     await storageSetBatch([...profileEntries({...user,bankImport:prepared.state,financeAccounts:prepared.financeAccounts}),['chronos_transactions',JSON.stringify(prepared.rows)]]);
     financeChanged();await flushStorage();await native.saveSnapshot(db.createFullBackupPayload());return result;
   });
 }
 
-export interface BankSettings {enabled:boolean;bindings:BankBinding[];accounts:BankImportState['accounts'];rules?:BankRule[];}
+export interface BankSettings {enabled:boolean;bindings:BankBinding[];accounts:BankImportState['accounts'];rules?:BankRule[];fetchSettings?:BankFetchSettings;}
 function retainedBankSettings(user:User,input:BankSettings):BankSettings {
   if(!Array.isArray(input.bindings))return input;
   const previous=user.bankImport?.bindings||[];
@@ -110,12 +117,13 @@ function retainedBankSettings(user:User,input:BankSettings):BankSettings {
 }
 export async function bankConfigRevision(user:User) {
   const state=user.bankImport||emptyBankState();
-  const bytes=new TextEncoder().encode(JSON.stringify([user.id,state.enabled,state.autoDiscover,state.bindings,state.accounts,state.rules,state.classification,user.financeAccounts,user.financeCategoryDefinitions,user.financeProjects]));
+  const bytes=new TextEncoder().encode(JSON.stringify([user.id,state.enabled,state.autoDiscover,state.bindings,state.accounts,state.rules,state.classification,user.financeAccounts,user.financeCategoryDefinitions,user.financeProjects,bankFetchSettings(state)]));
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
 }
 export function validateBankSettings(user:User,input:BankSettings) {
     const state=user.bankImport||emptyBankState();
     if(typeof input.enabled!=='boolean'||!Array.isArray(input.bindings)||!Array.isArray(input.accounts))throw new Error('导入配置格式无效');
+    if(input.fetchSettings!==undefined&&!validBankFetchSettings(input.fetchSettings))throw new Error('请填写 1 至 365 的整数天数，并选择是否每月对账。');
     if(input.accounts.length>1000||new Set(input.accounts.map(a=>a.id)).size!==input.accounts.length)throw new Error('来源账户重复或过多');
     const sourceIds=new Set();
     for(const b of input.bindings){
@@ -163,8 +171,9 @@ export async function configureBankImport(userId:string,input:BankSettings,contr
       evidence=await window.katanos.bankImportBackup({key:control.digest,payload:db.createFullBackupPayload()});
       await window.katanos.bankImportVerifyBackup(evidence);
     }
-    const next={...state,enabled:input.enabled,bindings:input.bindings,accounts:input.accounts,rules:input.rules??state.rules};
-    const outcome={enabled:next.enabled,bindings:next.bindings,rules:next.rules,backup:evidence};
+    const next={...state,enabled:input.enabled,bindings:input.bindings,accounts:input.accounts,rules:input.rules??state.rules,
+      fetchSettings:input.fetchSettings??bankFetchSettings(state),fetchProgress:bankFetchCheckpoint(state)};
+    const outcome={enabled:next.enabled,bindings:next.bindings,rules:next.rules,fetchSettings:next.fetchSettings,backup:evidence};
     if(control)next.controlJobs=[...(state.controlJobs||[]),{id:control.id,digest:control.digest,at:new Date().toISOString(),result:outcome}];
     await storageSetBatch(profileEntries({...user,bankImport:next,financeAccounts:bankSourceCoverage(user.financeAccounts||[],next.bindings)}));financeChanged();return outcome;
   });
@@ -242,7 +251,7 @@ export async function handleBankControl(userId:string,command:any,digest:string)
   if(command.action==='status'){
     const native=await window.katanos?.bankImportStatus?.();
     const reviewDiagnostics=bankReviewDiagnostics(user,readCollection<Transaction>('chronos_transactions')).summary;
-    return {userId,capabilities:bankAssistantCapabilities,revision:await bankConfigRevision(user),enabled:state.enabled,
+    return {userId,fetchPlan:bankFetchPlan(state),capabilities:bankAssistantCapabilities,revision:await bankConfigRevision(user),enabled:state.enabled,
     reviewDiagnostics,run:bankRunStatus(state,native,navigator.onLine!==false),
     autoDiscover:state.autoDiscover===true,accountSync:state.accountSync,localAccounts:user.financeAccounts,sourceAccounts:state.accounts,bindings:state.bindings,rules:state.rules,
     categories:user.financeCategoryDefinitions,projects:user.financeProjects,
@@ -251,14 +260,18 @@ export async function handleBankControl(userId:string,command:any,digest:string)
   if(['preview','configure'].includes(command.action)){
     const batch=parseFinancesExport(payload.raw);
     const accounts=[...new Map([...state.accounts,...batch.accounts].map(a=>[a.id,a])).values()];
-    const input:BankSettings={enabled:payload.enabled,bindings:payload.bindings,accounts,...(payload.rules!==undefined?{rules:payload.rules}:{})};
+    const input:BankSettings={enabled:payload.enabled,bindings:payload.bindings,accounts,...(payload.rules!==undefined?{rules:payload.rules}:{}),
+      fetchSettings:payload.fetchSettings===undefined?bankFetchSettings(state):payload.fetchSettings};
     validateBankSettings(user,input);
     input.bindings=retainedBankSettings(user,input).bindings;
     if(command.action==='preview'){
       const rows=readCollection<Transaction>('chronos_transactions');
-      const prepared=reconcileBankBatch({...user,bankImport:{...state,...input}},rows,batch,undefined,readBankWeeklyCardLedger(userId),rewardEvidence(userId),undefined,readCollection<FinanceRecurring>('chronos_finance_recurring')),findLegacy=legacyIdentityIndex(user,rows);
+      const migrated=await prepareProjectionRepair(user,rows);
+      const prepared=reconcileBankBatch({...user,bankImport:{...(migrated??user).bankImport!,...input}},rows,batch,undefined,readBankWeeklyCardLedger(userId),rewardEvidence(userId),undefined,readCollection<FinanceRecurring>('chronos_finance_recurring')),findLegacy=legacyIdentityIndex(user,rows);
+      if(!migrated)prepared.result.projectionRepairUnavailable=true;
+      else if(user!==migrated)prepared.result.restoredProjections=migrated.bankImport!.projectionRepair!.restored.length;
       const historicalExamples=batch.transactions.flatMap(source=>findLegacy(source).flatMap(c=>c.lines.map(({row,line})=>({key:source.key,sourceAccountId:source.accountId,sourceCategory:source.category,direction:source.direction,transactionId:row.id,category:row.category,projectId:row.projectId,localAccountId:line.accountId,amountCents:line.amountCents,date:line.date}))));
-      return {revision:await bankConfigRevision(user),enabled:input.enabled,bindings:input.bindings,rules:input.rules||state.rules,counts:prepared.result,projectedSettlement:bankSettlement(user.bankImport,prepared.state,prepared.details,batch.coverage.complete),details:prepared.details,historicalExamples,ledgerChanged:false};
+      return {revision:await bankConfigRevision(user),enabled:input.enabled,bindings:input.bindings,rules:input.rules||state.rules,fetchSettings:input.fetchSettings,counts:prepared.result,projectedSettlement:bankSettlement(user.bankImport,prepared.state,prepared.details,batch.coverage.complete),details:prepared.details,historicalExamples,ledgerChanged:false};
     }
     if(typeof payload.expectedRevision!=='string')throw new Error('保存前必须读取配置版本并预览');
     return configureBankImport(userId,input,{id:command.id,digest,expectedRevision:payload.expectedRevision});
@@ -339,6 +352,10 @@ export async function commitBankReview(userId:string,decisions:BankReviewDecisio
        inventory:bankInventory(prepared.state),ledgerChanged:true} : {})};
   const committedAt=new Date().toISOString();
   for(const change of prepared.result.changes){
+    if(isDuplicateAction(change.action)){
+      const event=prepared.state.records.find(r=>r.key===change.key)?.duplicateHistory?.at(-1);
+      if(event){event.at=committedAt;event.requestId=control.id;}
+    }
     if(isReceiptAction(change.action)){
       const item=prepared.state.records.find(r=>r.key===change.key)?.receiptChanges?.at(-1);
       if(item){item.at=committedAt;item.requestId=control.id;}

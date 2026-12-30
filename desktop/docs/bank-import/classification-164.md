@@ -2,6 +2,71 @@
 
 公开版从 1.0.0 独立编号。迁移旧脚本时，先用 `bank status` 核实当前资料和所需能力，再为公开版命令设置 `--min-version 1.0.0`。遇到 `app_too_old` 时停止提交并核实目标安装、版本和能力，禁止自动降低或移除最低版本要求。
 
+## 授权助手逐笔纠错 · 1.0.12
+
+已获账本管理授权的助手可直接处理明确的日常账务、修改错误判断及撤销。已说清楚的业务事实沿用原指示。只有归属、资金性质或多笔关联仍有歧义时，才问能区分它们的那一项。授权仅在用户选定的资料内有效。仅向主账投递一次，离线先保留原请求。保留原始银行记录、正常写入备份、操作历史和防重复。单笔纠正不改变其他商家的默认规则。
+
+### Windows 与 Mac 的实际步骤
+
+下文 `bank` 前均加上本机助手入口。Windows 在 PowerShell 用 `& $hk`，Mac 用 `node "$hk"`。只在用户私有目录放 JSON，模板中的名称及摘要须用读回值替换。
+
+1. 先运行 `bank status --min-version 1.0.12`，确认版本、选中的资料和能力。按下方拉取范围取完整原件，执行 `bank preview --user ID --file preview.json`。沿用已有的 `sourceFile`、账户绑定和规则。检查 `counts`、`details` 及 `projectedSettlement`。明确只改一笔时跳过全批投递。
+2. 日常导入只投递同一完整原件一次，查原批次的 `bank result`、`ledgerStatus` 和 `settlement`。预览和排队只说明已检查或已送达。先读回有争议的来源，避免对已被自动转正的流水再次新增。只要账已存在就沿用原交易编号。
+3. `bank records-query --user ID --file source-key.json` 的文件为 `{"filter":{"key":"精确来源键"}}`。分别查每笔，只接受唯一命中。从记录复制 `key`、`expectedFingerprint`、`accountId`（本地账户）、`amountCents`（正整数分）。查原文时在 filter 中加 `includeRaw:true`，原文仅在本机核对。指纹含原始信息，不要外发。
+4. 用下表构造 `decisions`。执行 `bank review-preview --user ID --file review.json`。核对返回的 `changes` 与预计净变化。例子只把一笔个人消费改到实际业务日，金额仍按银行原始分值核对。
+
+```json
+{"decisions":[{"action":"edit-bank-entry","key":"SOURCE_KEY","expectedFingerprint":"EXACT_FINGERPRINT","expectedAccountId":"LOCAL_ACCOUNT_ID","expectedAmountCents":1530,"businessDate":"2026-05-03","reason":"收据显示消费发生在前一天"}]}
+```
+
+5. 复制同一份 JSON，顶层加入 `expectedRevision`（取预览的 `revision`）与 `planDigest`（原样复制返回值，如有），用 `bank review-commit --user ID --file commit.json` 提交。核对返回的备份凭据和变更，再按原键查 `state`、`transactionId`、`duplicateOf`、`duplicateHistory`、`receiptEdits` 以及 `query` 的 transactions 原行。超时或中断先查 `bank receipt`、原批次结果和原交易，未知时不要换新编号重记。版本、来源、分摊或原账有变化时重新读取并预览。重叠拉取预期新增为 0。
+
+| 情况 | 操作及附加字段 | 核对结果 |
+| --- | --- | --- |
+| 同额却确实为不同交易 | `confirm-distinct`，加 `confirmedKind`（income 或 expense）、`category`、`projectId`，收入可加 `incomeType`。取当前资料的有效分类和项目 ID | 只处理无账、已正式过账、身份清楚的独立收支。原先另一笔保留 |
+| 已知性质但银行标成转账等 | 先核对实际流向，符合逐笔核对条件时用 `apply` 加 `confirmedKind` 和分类、项目。已有工资或手工账优先关联，资金循环按已有 `ignore` 规则处理 | 不自动推断对端、税务性质或奖金资格 |
+| 实际一笔出现两次 | `mark-duplicate` 的 key 为多余项，`counterpartKey` 和 `counterpartFingerprint` 取保留项。多余项已入账才附它的 `transactionId` | 同一来源账户、同方向、同额、独立正式来源。保留项须是完整已记的单笔账。多余项原文保留，最多撤下一条重复账 |
+| 排除有误 | `undo-duplicate`，只用多余项的当前精确字段和理由 | 已入账的恢复原行和原编号，待核对的回到原状态。保留项不变 |
+| 改日期、商家、分类、项目、金额或方向 | `edit-bank-entry`，按需加 `businessDate`、`description`、`category`、`projectId`、`ledgerCents`、`ledgerType`、`entryIncomeType`。改金额或方向同时明确分类和项目 | 只改个人账本，保留银行日期、原金额和方向。分摊、合并或已有复杂关联须先核对原关系 |
+| 撤销逐笔编辑 | `undo-bank-edit` | 恢复最近一次仍有效的更正前状态。不会删除操作历史 |
+
+同一原始账户中，银行明确给出唯一 `pending_transaction_id` 且前后证据一致时，软件沿用前身关系处理过账。未分类的收款仍需按已知业务性质记入。多重后继、跨账户、退款风险、已有冲突或仅金额相似时保留原账。检查 `pendingReplaced` 及实际账面净增，同一来源的暂记与正式金额只能计一次。
+
+### 老版本分类恢复
+
+原始 `personal_finance_category` 内的 primary、detailed、confidence_level 和同值扁平字段都可读取。保留银行原文，字段互相矛盾时按来源错误处理。桌面端首次符合条件的普通批次用上次导入前的自动备份核实既有处置、绑定、银行证据和原账。预览看 `counts.restoredProjections`，提交后查实际结果。恢复计数包含已入账状态及有证据的旧排除状态，不增加账本金额。出现 `projectionRepairUnavailable` 时缺少可靠旧备份，新导入仍可进行，无法证实的历史项继续待核对。实际已发生的金额、归属或身份变化不靠这项迁移解决。
+
+## Desktop corrections
+
+An authorized assistant can resolve distinct posted entries, exclude a proven duplicate, undo the exclusion and edit or undo ledger details. Query by exact source key, pin the local account, original cents and fingerprint, preview, commit with the returned revision and plan digest, then verify the ledger and both sources. A matching amount alone never proves a duplicate. Keep provider data private. The effective business date and ledger amount may differ from the original bank evidence. Reuse existing instructions for clear entries. Check ambiguous ownership or conflicting evidence with the owner.
+
+## 银行拉取范围（1.0.12）
+
+先核对当前资料与所选设备。桌面端读取原生 `bank status` 回执中的 `result.fetchPlan`，Luna 读取 `node luna.cjs bank status --user "$profile" [--account "$local"]` 的 `fetchPlan`。状态只读，建议范围仅影响下一次向来源查询的日期。原定时任务、启用开关、资料权限和本机历史查询保持原样。状态和待查编号仅在本机授权范围使用。
+
+- `timeZone` 为 `America/Los_Angeles`。用 `startDate` 和 `endDate` 按原银行 `date` 查询，两端都包含，取完全部页。保留原始来源、账户、交易、抓取时间与真实覆盖范围。每次提交一个完整连续区间，仍走原预览、导入、回执、读回流程。
+- `reason=initial` 时从可恢复的最早历史或绑定起始日读取。没有可靠界线时 `startDate=null`，取来源允许的全部历史，不能自行改为今天或最近七天。实际原始导出必须包含有效的起止日期。
+- `reason=rolling` 默认含加州今天共 7 天。`reason=catch_up` 从上次完整覆盖日 `lastCompleteDate` 起向前保留同样天数的重叠，再连续补到今天。多个来源按当前参与完整查询的来源组中进度最慢的一方计算。历史绑定保留用于月度对账。日常范围不会早于 `historyStartDate`。
+- `reason=monthly` 从 `historyStartDate` 重查到今天。每个加州自然月完成一次全历史覆盖后恢复日常范围。以已提交、完整且成功的来源覆盖为准，保留待核对或待入账项。预览、人工逐笔核对、失败、不完整分页、缺席账户和仅更新余额不会单独推进该来源的拉取进度。
+- `olderPending` 按原始来源账户和银行编号去重，列出主区间前需要补查的 `{sourceAccountId,transactionId,date}`。已有同来源唯一明确正式后继的本机待核对项保留原状态，跳过外查。对名单中的每一项，在同一来源账户按 `transaction_id` 及 `pending_transaction_id` 精确补查。仅在新发现明确正式后继、本机尚未保存且原始 `date` 早于主区间时，把本次连续区间的起点扩到最早所需日期，重新取完整导出。不要拼接查询结果或改写覆盖范围。找不到对应项时保留原暂计，继续日常范围。不得凭金额、商户、日期、查无结果推断对应或结清。
+
+桌面端在「银行自动导入 → 账户与设置 → 银行拉取范围」调整日常回看天数（1–365 的整数）及每月对账，按「保存设置」生效。原 `preview` 与 `configure` 也可带 `fetchSettings`，例如 `{"windowDays":14,"monthlyReconciliation":true}`，省略则保留已有设置。该设置不会自动登录银行、启动新任务或删减历史。
+
+## Bank import range
+
+Read `result.fetchPlan` on the desktop or `fetchPlan` in Luna bank status before fetching. Use the inclusive Pacific calendar dates and complete pagination. A null initial start means all available history. Daily imports default to seven days including today. After missed dates, the range overlaps the last complete import. The first complete monthly reconciliation covers the original history. Check `olderPending` separately by exact account and transaction ID, including the bank's pending reference. Widen this run’s single continuous export only for a newly confirmed out-of-range posting absent from the local records. Leave unresolved holds untouched. Local history remains searchable in full.
+
+### 信用卡账单与负余额
+
+原生导入直接接收 `credit_statement`。银行给出的 `statement_balance`、`minimum_due` 和 `remaining_due` 独立保存为带符号的整数分。账单总额为正、最低还款额为负且未提供剩余应还时，账户仍可同步。保留原始字段，不把负值改成零，不推算剩余应还、已还清或收支。
+
+- 同一账期省略金额字段时保留原观察值。显式 `null` 清除对应值，数字 `0` 代表银行明确报告为零。换期不继承上期金额。状态为 `null` 时按未知处理，原始数据仍保留。
+- 若银行明确报告 `remaining_due` 为负，明细展示原值，汇总不生成负的还款义务，也不抵减其他来源的应还。仅有这类来源时，助手 `accounts` 返回 `billSource=bank`、`remainingDueCents=null`，`billNote` 说明银行原值为负。缺少剩余应还且没有其他有效依据时，来源为 `unknown`。
+- 金额类型错误、超过两位小数、非有限数、金额溢出、负信用额度及相互矛盾的状态仍会报告错误。例如已结清却仍有正的剩余应还，或未结清却剩余应还为负。保留上次有效快照，后续有效抓取可更新原卡。
+- 用现有 `preview` 检查 `counts.accountSync.issues`，或用 `accounts-preview` 检查快照。按正常流程导入后，用 `status` 的 `localAccounts[].bankSnapshots[].statement` 逐来源核对 `minimumDueCents`、`remainingDueCents` 和 `statementBalanceCents`。提交前不要补零、改符号或另建交易。
+
+合成回归测试位于 `desktop/services/financeBankStatement.test.tsx`，覆盖助手和银行控制处理函数、导入提交、读回、重叠抓取、同批重放、无效后恢复及明细展开。测试使用隔离浏览器存储，模拟桌面备份与快照调用。
+
 ## 指定暂记转正
 
 普通自动导入监听本机 bank-import/inbox。bank preview 仅读取原件，未投递时正式账不会变化。完整批次按既有流程投递后应查 bank result 的 ledgerStatus 和 settlement，再查询对应来源键、transactions 及 bankSpending 核对转正。若只授权指定流水，不要投递整个文件。

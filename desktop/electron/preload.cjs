@@ -127,6 +127,7 @@ contextBridge.exposeInMainWorld('katanos', {
   bankImportScan:userId=>ipcRenderer.invoke('katanos:bankImportScan',userId),
   bankImportBackup:payload=>ipcRenderer.invoke('katanos:bankImportBackup',payload),
   bankImportVerifyBackup:evidence=>ipcRenderer.invoke('katanos:bankImportVerifyBackup',evidence),
+  bankImportReadPriorState:input=>ipcRenderer.invoke('katanos:bankImportReadPriorState',input),
   bankImportReadBackupRows:input=>ipcRenderer.invoke('katanos:bankImportReadBackupRows',input),
   bankImportOpenFolder:()=>ipcRenderer.invoke('katanos:bankImportOpenFolder'),
   bankImportReply:payload=>ipcRenderer.invoke('katanos:bankImportReply',payload),

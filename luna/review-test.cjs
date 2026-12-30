@@ -189,7 +189,90 @@ function test(home){
   assert.equal(find('store-5',replay).state,'review');
   run(args('review-preview'),{...r2,decisions:decisions.slice(0,4)},true);
   assert.deepEqual(transactions(),rowsBefore);
-  console.log({ok:true,calls,added:1,ignored:6,expenseCycles:5,replay:0,posted:4169});
+  // Individually authorized corrections. Every commit above and below is a
+  // separate CLI process with a real backup, readback and a zero-write replay.
+  const correction=(action,sourceId,requestId,extra={})=>({
+    action,sourceId,requestId,evidenceDigest:find(sourceId,replay).evidenceDigest,
+    reason:'Verified owner correction '+requestId,...extra,
+  });
+  const keep=find('buy',replay);
+  const mark=correction('mark-duplicate','duplicate','exclude-open',{
+    counterpartSourceId:'buy',counterpartEvidenceDigest:keep.evidenceDigest});
+  const undo=correction('undo-duplicate','duplicate','restore-open');
+  const distinct=correction('confirm-distinct','duplicate','independent',{
+    confirmedKind:'expense',category:'food',projectId:'project:personal'});
+  const fail=data=>run(args('review-preview'),data,true);
+  fail({...mark,counterpartEvidenceDigest:mark.evidenceDigest});
+  fail({...mark,transactionId:keep.ledgerId});
+  fail({...mark,counterpartSourceId:'posted',counterpartEvidenceDigest:find('posted',replay).evidenceDigest});
+  fail({...distinct,confirmedKind:'income'});
+  fail({...distinct,evidenceDigest:keep.evidenceDigest});
+  fail({...distinct,amountCents:1200});
+  for(const sourceId of ['risk-0','risk-5','risk-8','blank','repay','cycle'])
+    fail({...distinct,sourceId,evidenceDigest:find(sourceId,replay).evidenceDigest});
+  const {requestId,...item}=distinct;
+  fail({requestId,decisions:[item]});
+  run(args('review-preview',other),distinct,true);
+  assert.equal(find('duplicate',commit(mark,'review-')).state,'ignored');
+  assert.equal(find('duplicate',commit(undo,'review-')).state,'review');
+  const independent=commit(distinct,'review-'),second=find('duplicate',independent);
+  assert.equal(independent.ledgerAdded,1);
+  assert.equal(independent.summary.linkedExpenseCents,6569);
+  assert(second.ledgerId&&second.ledgerId!==keep.ledgerId);
+  const excluded=commit({...mark,requestId:'exclude-applied'},'review-');
+  assert.equal(excluded.summary.linkedExpenseCents,5369);
+  assert.equal(find('duplicate',excluded).ledgerId,undefined);
+  assert.equal(find('buy',excluded).ledgerId,keep.ledgerId);
+  const restored=commit({...undo,requestId:'restore-applied'},'review-');
+  assert.equal(find('duplicate',restored).ledgerId,second.ledgerId);
+  assert.equal(restored.summary.linkedExpenseCents,6569);
+  const edit=correction('edit-bank-entry','buy','correct-date',{
+    businessDate:'2025-03-04',description:'Owner label',category:'other',projectId:'project:personal'});
+  for(const invalid of [{businessDate:'2025-02-29'},{description:'x'.repeat(121)},{postedDate:'2025-03-04'},
+    {transactionId:second.ledgerId},{evidenceDigest:second.evidenceDigest}])fail({...edit,...invalid});
+  const edited=commit(edit,'review-');
+  assert.equal(edited.ledgerAdded,0);
+  assert.equal(edited.ledgerUpdated,1);
+  const final=status(),corrected=find('buy',final);
+  assert.equal(corrected.ledgerId,keep.ledgerId);
+  assert.equal(corrected.ledgerDate,edit.businessDate);
+  assert.equal(corrected.ledgerDescription,edit.description);
+  assert.equal(corrected.category,edit.category);
+  for(const key of ['amountCents','date','postedDate','description','ledgerPostedDate','evidenceDigest'])
+    assert.equal(corrected[key],keep[key]);
+  assert.equal(final.fetchPlan.windowDays,7);
+  assert.equal(final.fetchPlan.timeZone,'America/Los_Angeles');
+  assert.equal(final.fetchPlan.lastCompleteDate,'2025-03-31');
+  const overlap=commit(batch(6,[raw,rows[5]]));
+  assert.equal(overlap.ledgerAdded,0);
+  assert.equal(find('buy',overlap).ledgerDate,edit.businessDate);
+  assert.equal(find('duplicate',overlap).ledgerId,second.ledgerId);
+  assert.equal(transactions().length,3);
+  const saved=profile().bankImport.records;
+  assert.equal(saved.find(r=>r.source.id==='buy').receiptChanges.at(-1).requestId,edited.receiptId);
+  assert.equal(saved.find(r=>r.source.id==='duplicate').duplicateHistory.at(-1).requestId,restored.receiptId);
+  const adjust=correction('edit-bank-entry','buy','personal-adjustment',{
+    ledgerType:'income',ledgerCents:1305,category:'other',projectId:'project:personal'});
+  const undoAdjustment=correction('undo-bank-edit','buy','undo-adjustment');
+  for(const invalid of [{ledgerCents:0},{ledgerCents:-990},{ledgerCents:1.5},{ledgerCents:'125'},
+    {ledgerType:'other'},{category:undefined},{projectId:undefined}])fail({...adjust,...invalid});
+  fail({...undoAdjustment,transactionId:keep.ledgerId});
+  const adjusted=find('buy',commit(adjust,'review-'));
+  assert.equal(adjusted.ledgerId,keep.ledgerId);
+  assert.equal(adjusted.ledgerType,'income');
+  assert.equal(adjusted.ledgerAmountCents,1305);
+  for(const key of ['amountCents','direction','date','postedDate','description','ledgerPostedDate','evidenceDigest'])
+    assert.equal(adjusted[key],keep[key]);
+  const reimport=commit(batch(7,[raw,rows[5]]));
+  assert.equal(reimport.ledgerAdded,0);
+  assert.equal(find('buy',reimport).ledgerAmountCents,1305);
+  assert.equal(find('buy',reimport).ledgerType,'income');
+  const original=find('buy',commit(undoAdjustment,'review-'));
+  for(const key of ['ledgerId','ledgerDate','ledgerType','ledgerAmountCents','category','ledgerDescription','evidenceDigest'])
+    assert.equal(original[key],corrected[key]);
+  assert.equal(profile().bankImport.records.find(r=>r.source.id==='buy').receiptChanges.at(-1).action,'undo-bank-edit');
+  assert.equal(transactions().length,3);
+  console.log({ok:true,calls,added:2,ignored:6,expenseCycles:5,replay:0,posted:4169,corrections:8});
 }
 const parent=fs.realpathSync.native(os.tmpdir());
 const directory=fs.mkdtempSync(path.join(parent,'luna-file-'));

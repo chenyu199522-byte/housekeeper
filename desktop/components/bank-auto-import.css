@@ -8,3 +8,9 @@
 .bank-auto-detail ul{padding-inline-start:18px;list-style:disc}
 .bank-auto-detail li,.bank-auto-detail code{overflow-wrap:anywhere}
 .bank-uber-status{margin-top:10px;gap:4px}
+.bank-fetch-controls{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
+.bank-auto .bank-fetch-controls label:not(.bank-auto-switch){display:flex;align-items:center;gap:10px}
+.bank-fetch-controls label{min-height:32px;font-size:13px}
+.bank-fetch-controls input[type=number]{width:6em;min-height:32px;border:1px solid var(--hk-line);border-radius:8px;background:var(--hk-field);color:inherit;padding:4px 8px;font-variant-numeric:tabular-nums}
+.bank-fetch-controls input:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.bank-fetch-controls .bank-auto-switch{cursor:pointer}
