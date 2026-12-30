@@ -152,9 +152,11 @@ async function restorePage(page,dir) {
   const click=locator=>locator.first().evaluate(button=>button.click());
   await click(page.locator('.hk-sidebar-footer .hk-shell-control'));
   await click(page.locator('.hk-settings-rail nav button').filter({hasText:/自动备份|Auto Backup/i}));
-  const panel=page.locator('.hk-fb');
+  // Only full backups accept JSON. The finance-only picker accepts .hkfin.
+  const picker='input[type=file][accept*="application/json"]';
+  const panel=page.locator('.hk-fb').filter({has:page.locator(picker)});
   const protectedTest=process.env.HK_PROTECTED_TEST==='1';
-  await panel.locator('input[type=file]').setInputFiles({name:filename,mimeType:'application/json',
+  await panel.locator(picker).setInputFiles({name:filename,mimeType:'application/json',
     buffer:protectedTest?await fs.readFile(path.resolve(dir,'protected',filename)):buffer});
   if(protectedTest) {
     const dialog=page.locator('dialog[open].hk-backup-password');
