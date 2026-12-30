@@ -10,6 +10,8 @@ Once you’ve set up your jobs and habits, your assistant can log both shifts, r
 
 ## Download 1.0.12
 
+On Windows and Mac, open **Settings → Automatic backup and sync** to export an encrypted finance file. You can review balances in a read-only snapshot or include transactions and preview a merge before confirming it. You choose how to transfer the file.
+
 Housekeeper now suggests a daily bank import range, follows explicit bank posting references and lets authorized assistants correct a duplicate decision or edit ledger details. See the [desktop guide](desktop/docs/bank-import/classification-164.md) or [Luna guide](luna/BANK.md).
 
 **On 1.0.7 through 1.0.11?** Open **Settings → Software update**. Pick your primary ledger in cross-device sync settings or ask Dot to switch the same [account preference](luna/SYNC.md). Before pairing, you can select **Prefer this device**.
