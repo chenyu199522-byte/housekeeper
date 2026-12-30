@@ -130,6 +130,7 @@ export interface ReminderBoardSettings {
 }
 
 export interface User {
+  financeLite?: import('./services/financeLiteMerge').LiteState;
   financeModules?: Partial<Record<'tax' | 'planner' | 'points', { revision: number; data: unknown }>>;
   displayDensity?: import('./services/displayDensity').DisplayDensity;
   workIncome?: import('./services/workIncome').WorkState;
@@ -306,6 +307,8 @@ export type FinanceManualCardPatch = {
 } & { limitCents?: number | null; remainingDueCents?: number | null };
 
 export interface FinanceAssetAccount {
+  liteAsOf?: string | null;
+  liteDue?: {due:number|null;dueDate:string|null};
   /** Standalone card promoted to a manual ledger on its first explicit expense. */
   originalWalletCardId?: string;
   /** New bank discoveries require a wallet decision. Unrelated to ledger acceptance. */
@@ -340,6 +343,8 @@ export interface FinanceAssetAccount {
 }
 
 export interface FinanceAccountTransfer {
+  liteSourceId?:string;
+  liteManual?:boolean;
   id: string;
   fromAccountId: string;
   toAccountId: string;
@@ -357,6 +362,8 @@ export interface FinanceAccountTransfer {
 export type IncomeClass = 'labor' | 'extra' | 'unclassified';
 export type IncomeType = 'uber' | 'salary' | 'other_labor' | 'bank_reward' | 'cashback' | 'interest' | 'investment' | 'promotion' | 'other_extra';
 export interface Transaction {
+  liteNote?:string;
+  liteOrigin?:{source:'work'|'bank'|'manual'|'other';sourceId:string|null;status:'posted'|'pending'|'unknown';refund:boolean;previewOnly?:boolean;refundForId?:string|null};
   /** Bank posting lines linked to one expense; the expense itself is counted once. */
   statementLines?: StatementLine[];
   assetAccountId?: string;

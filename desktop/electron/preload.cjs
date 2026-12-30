@@ -137,6 +137,7 @@ contextBridge.exposeInMainWorld('katanos', {
   exportUbFile: (content, format) => ipcRenderer.invoke('katanos:exportUbFile', content, format),
   saveSnapshot: (payload, options) => ipcRenderer.invoke('katanos:saveSnapshot', payload, options),
   saveBackgroundSnapshot: payload => ipcRenderer.invoke('katanos:saveSnapshot', payload, {background:true, encoding:'json-collections'}),
+  saveFinanceLite:bytes=>ipcRenderer.invoke('katanos:saveFinanceLite',bytes),
   exportBankRewardsCsv: (content, suggestedName) => ipcRenderer.invoke('katanos:exportBankRewardsCsv', content, suggestedName),
   exportAIReading: (payload) => ipcRenderer.invoke('katanos:exportAIReading', payload),
   exportSnapshot: (payload, suggestedName) =>

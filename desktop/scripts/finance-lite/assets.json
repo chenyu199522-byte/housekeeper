@@ -1,0 +1,74 @@
+{
+  "format": "housekeeper.finance",
+  "version": 1,
+  "ledgerId": "fl1_00000000000000000000000000000064",
+  "streamId": "a0000000-0000-4000-8000-0000000003e8",
+  "batchId": "a0000000-0000-4000-8000-0000000007d1",
+  "mode": "full",
+  "scope": "assets",
+  "baseVersion": 0,
+  "targetVersion": 1,
+  "exportedAt": "2026-01-15T10:30:00-08:00",
+  "records": [
+    {
+      "kind": "account",
+      "id": "fl1_00000000000000000000000000000001",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000001",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "杉林借记卡",
+        "kind": "debit",
+        "currency": "USD",
+        "balance": 142089,
+        "debt": null,
+        "due": null,
+        "limit": null,
+        "dueDate": null,
+        "asOf": "2026-01-15T10:30:00-08:00",
+        "active": true
+      }
+    },
+    {
+      "kind": "account",
+      "id": "fl1_00000000000000000000000000000002",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000002",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "水岸信用卡",
+        "kind": "credit",
+        "currency": "USD",
+        "balance": null,
+        "debt": 3511,
+        "due": 2500,
+        "limit": 300000,
+        "dueDate": "2026-02-01",
+        "asOf": "2026-01-15T10:30:00-08:00",
+        "active": true
+      }
+    },
+    {
+      "kind": "account",
+      "id": "fl1_00000000000000000000000000000003",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000003",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "未更新的储蓄账户",
+        "kind": "debit",
+        "currency": "USD",
+        "balance": null,
+        "debt": null,
+        "due": null,
+        "limit": null,
+        "dueDate": null,
+        "asOf": null,
+        "active": true
+      }
+    }
+  ]
+}

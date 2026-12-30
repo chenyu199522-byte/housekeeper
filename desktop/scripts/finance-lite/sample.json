@@ -1,0 +1,281 @@
+{
+  "format": "housekeeper.finance",
+  "version": 1,
+  "ledgerId": "fl1_00000000000000000000000000000064",
+  "streamId": "a0000000-0000-4000-8000-0000000003e8",
+  "batchId": "a0000000-0000-4000-8000-0000000007d0",
+  "mode": "full",
+  "scope": "ledger",
+  "baseVersion": 0,
+  "targetVersion": 1,
+  "exportedAt": "2026-01-15T10:30:00-08:00",
+  "records": [
+    {
+      "kind": "account",
+      "id": "fl1_00000000000000000000000000000001",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000001",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "杉林借记卡",
+        "kind": "debit",
+        "currency": "USD",
+        "balance": 142089,
+        "debt": null,
+        "due": null,
+        "limit": null,
+        "dueDate": null,
+        "asOf": "2026-01-15T10:30:00-08:00",
+        "active": true
+      }
+    },
+    {
+      "kind": "account",
+      "id": "fl1_00000000000000000000000000000002",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000002",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "水岸信用卡",
+        "kind": "credit",
+        "currency": "USD",
+        "balance": null,
+        "debt": 3511,
+        "due": 2500,
+        "limit": 300000,
+        "dueDate": "2026-02-01",
+        "asOf": "2026-01-15T10:30:00-08:00",
+        "active": true
+      }
+    },
+    {
+      "kind": "account",
+      "id": "fl1_00000000000000000000000000000003",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000003",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "未更新的储蓄账户",
+        "kind": "debit",
+        "currency": "USD",
+        "balance": null,
+        "debt": null,
+        "due": null,
+        "limit": null,
+        "dueDate": null,
+        "asOf": null,
+        "active": true
+      }
+    },
+    {
+      "kind": "category",
+      "id": "fl1_00000000000000000000000000000004",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000004",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "餐食",
+        "active": true
+      }
+    },
+    {
+      "kind": "category",
+      "id": "fl1_00000000000000000000000000000005",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000005",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "name": "薪资到账",
+        "active": true
+      }
+    },
+    {
+      "kind": "transaction",
+      "id": "fl1_00000000000000000000000000000006",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000006",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "type": "expense",
+        "currency": "USD",
+        "cents": 1250,
+        "date": "2026-01-12",
+        "postedDate": "2026-01-13",
+        "merchant": "杉林面包店",
+        "note": "午餐",
+        "accountId": "fl1_00000000000000000000000000000002",
+        "categoryId": "fl1_00000000000000000000000000000004",
+        "status": "posted",
+        "source": "manual",
+        "sourceId": null,
+        "splits": [],
+        "previewOnly": false,
+        "refundForId": null
+      }
+    },
+    {
+      "kind": "transaction",
+      "id": "fl1_00000000000000000000000000000007",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000007",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "type": "expense",
+        "currency": "USD",
+        "cents": 1250,
+        "date": "2026-01-12",
+        "postedDate": "2026-01-13",
+        "merchant": "湖边简餐",
+        "note": "同额，不同收据",
+        "accountId": "fl1_00000000000000000000000000000002",
+        "categoryId": "fl1_00000000000000000000000000000004",
+        "status": "posted",
+        "source": "manual",
+        "sourceId": null,
+        "splits": [],
+        "previewOnly": false,
+        "refundForId": null
+      }
+    },
+    {
+      "kind": "transaction",
+      "id": "fl1_00000000000000000000000000000008",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000008",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "type": "income",
+        "currency": "USD",
+        "cents": 52345,
+        "date": "2026-01-12",
+        "postedDate": "2026-01-13",
+        "merchant": "示例工作入账",
+        "note": "",
+        "accountId": "fl1_00000000000000000000000000000001",
+        "categoryId": "fl1_00000000000000000000000000000005",
+        "status": "posted",
+        "source": "work",
+        "sourceId": "fl1_0000000000000000000000000000006c",
+        "splits": [],
+        "previewOnly": false,
+        "refundForId": null
+      }
+    },
+    {
+      "kind": "transaction",
+      "id": "fl1_00000000000000000000000000000009",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-000000000009",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "type": "expense",
+        "currency": "USD",
+        "cents": 1600,
+        "date": "2026-01-12",
+        "postedDate": null,
+        "merchant": "柳树小馆",
+        "note": "两张卡拆分",
+        "accountId": null,
+        "categoryId": "fl1_00000000000000000000000000000004",
+        "status": "posted",
+        "source": "bank",
+        "sourceId": "fl1_0000000000000000000000000000006d",
+        "splits": [
+          {
+            "id": "fl1_000000000000000000000000000000c9",
+            "cents": 1100,
+            "date": "2026-01-12",
+            "accountId": "fl1_00000000000000000000000000000001"
+          },
+          {
+            "id": "fl1_000000000000000000000000000000ca",
+            "cents": 500,
+            "date": "2026-01-13",
+            "accountId": "fl1_00000000000000000000000000000002"
+          }
+        ],
+        "previewOnly": false,
+        "refundForId": null
+      }
+    },
+    {
+      "kind": "transaction",
+      "id": "fl1_0000000000000000000000000000000a",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-00000000000a",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "type": "refund",
+        "currency": "USD",
+        "cents": 220,
+        "date": "2026-01-12",
+        "postedDate": "2026-01-13",
+        "merchant": "湖边简餐",
+        "note": "部分退款，来源只读",
+        "accountId": "fl1_00000000000000000000000000000002",
+        "categoryId": "fl1_00000000000000000000000000000004",
+        "status": "posted",
+        "source": "bank",
+        "sourceId": "fl1_0000000000000000000000000000006e",
+        "splits": [],
+        "previewOnly": true,
+        "refundForId": "fl1_00000000000000000000000000000007"
+      }
+    },
+    {
+      "kind": "transaction",
+      "id": "fl1_0000000000000000000000000000000b",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-00000000000b",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "type": "expense",
+        "currency": "USD",
+        "cents": 350,
+        "date": "2026-01-12",
+        "postedDate": null,
+        "merchant": "青松茶屋",
+        "note": "授权中",
+        "accountId": "fl1_00000000000000000000000000000002",
+        "categoryId": "fl1_00000000000000000000000000000004",
+        "status": "pending",
+        "source": "bank",
+        "sourceId": "fl1_0000000000000000000000000000006f",
+        "splits": [],
+        "previewOnly": true,
+        "refundForId": null
+      }
+    },
+    {
+      "kind": "transfer",
+      "id": "fl1_0000000000000000000000000000000c",
+      "op": "put",
+      "version": "a0000000-0000-4000-8000-00000000000c",
+      "baseVersion": null,
+      "changedAt": "2026-01-15T10:30:00-08:00",
+      "data": {
+        "currency": "USD",
+        "cents": 3000,
+        "date": "2026-01-14",
+        "fromId": "fl1_00000000000000000000000000000001",
+        "toId": "fl1_00000000000000000000000000000002",
+        "fromDate": "2026-01-14",
+        "toDate": "2026-01-15",
+        "note": "还款",
+        "source": "manual",
+        "sourceId": null
+      }
+    }
+  ]
+}

@@ -225,7 +225,8 @@ export default function FinanceTransactionLedger({rows,plans=noPlans,displayOver
       </span>
     </div>
     <dl className="ledger-detail-fields">
-      {detailDisplay && detail.statementLines?.[0] && <>
+      {detail.liteNote && <div><dt>备注</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{detail.liteNote}</dd></div>}
+      {detailDisplay && !detail.liteOrigin && detail.statementLines?.[0] && <>
         <div><dt>银行原始商户</dt><dd>{detail.statementLines[0].merchant || detail.description}</dd></div>
         <div><dt>银行来源编号</dt><dd>{detail.statementLines[0].key}</dd></div></>}
       <div><dt>日期</dt><dd><time dateTime={detail.date.slice(0,10)}>{detail.date.slice(0,10)}</time></dd></div>
@@ -234,7 +235,7 @@ export default function FinanceTransactionLedger({rows,plans=noPlans,displayOver
         <div><dt>收入分类</dt><dd>{incomeLabel(detail)}</dd></div>}
       <div><dt>归属项目</dt><dd>{projectName(detail.projectId)}</dd></div>
       {detailStatus && <div><dt>状态</dt><dd>{bankSpendingLabels[detailStatus]}（仅用于支出统计，不修改正式账本）</dd></div>}
-      <div><dt>来源</dt><dd>{detailStatus ? '银行流水' : detail.repaymentDebtId ? '债务还款' : legacyRepayment(detail) ? '旧还款 · 未关联债务' : detail.type === 'expense' && detail.ubDailyExpense ? '工作收入 · 每日记录' : sourceLabel(detail)}</dd></div>
+      <div><dt>来源</dt><dd>{detail.liteOrigin?.source==='work'?'工作收入 · 财务精简包':detail.liteOrigin?.source==='bank'?'银行流水 · 财务精简包':detailStatus ? '银行流水' : detail.repaymentDebtId ? '债务还款' : legacyRepayment(detail) ? '旧还款 · 未关联债务' : detail.type === 'expense' && detail.ubDailyExpense ? '工作收入 · 每日记录' : sourceLabel(detail)}</dd></div>
       {!!detail.tags?.length && <div><dt>标签</dt><dd>{detail.tags.map(tag=>'#'+tag).join(' · ')}</dd></div>}
     </dl>
     {choices.length>0 && <React.Fragment key={detail.id+'|'+(detailDisplay?.name||'')+'|'+(detailDisplay?.icon||'')}>

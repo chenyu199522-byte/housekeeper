@@ -418,6 +418,18 @@ export const storageSetBatch = (entries: Array<[string, string]>): Promise<void>
   return track(persist(entries.map(([key, value]): Change => [key, value])));
 };
 
+/** Compare inside the existing physical write queue. A failed merge can restore
+ * missing keys as missing, without overwriting a later unrelated edit. */
+export function storageCheckedBatch(entries:ReadonlyArray<readonly [string,string|null,string|null]>) {
+  const changes=entries.map(([key,expected,value])=>({key,expected,value}));
+  return track(enqueue(async()=>{
+    if(!ready&&initPromise)await initPromise;
+    if(changes.some(({key,expected})=>!key||key.startsWith(partPrefix)||storageGetRaw(key)!==expected))
+      throw Error('预览后资料已变化，请先重新预览');
+    await commitEntries(changes.map(({key,value})=>[key,value]));
+  }));
+}
+
 function writeRaw(key: string, value: string | null) {
   // Record the outcome before removing the job from the close barrier. Legacy callers
   // have no promise to await, so a failed edit remains pending until a successful retry.

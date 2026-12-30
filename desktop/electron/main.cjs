@@ -578,6 +578,25 @@ ipcMain.handle('katanos:saveSnapshot', async (event, payload, options) => {
   return reference ? {path:getAppDir(), reference} : {path:getAppDir()};
 });
 
+ipcMain.handle('katanos:saveFinanceLite',async(event,bytes)=>{
+  requireUnlocked();
+  if(!(bytes instanceof Uint8Array)||bytes.length<64||bytes.length>17*1024*1024+64||
+    Buffer.from(bytes.subarray(0,5)).toString('hex')!=='484b464c01'||
+    Buffer.from(bytes.subarray(16,20)).readUInt32BE()!==bytes.length-64)throw Error('Invalid finance package');
+  const {canceled,filePath}=await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender),{
+    title:nativeText('导出财务精简包','Export finance package'),
+    defaultPath:'Housekeeper-'+new Date().toISOString().replace(/[:.]/g,'-')+'.hkfin',
+    filters:[{name:'Housekeeper',extensions:['hkfin']}],
+  });
+  if(canceled||!filePath)return false;
+  requireUnlocked();
+  if(path.extname(filePath).toLowerCase()!=='.hkfin')throw Error('请选择 .hkfin 文件名');
+  // A failed or cancelled write cannot replace the last good file or advance the cursor.
+  const out=await fs.open(filePath,'wx',0o600);
+  try{await out.writeFile(bytes);await out.sync();}finally{await out.close();}
+  return true;
+});
+
 ipcMain.handle('katanos:exportBankRewardsCsv', async (_event, content, suggestedName) => {
   if (typeof content !== 'string' || Buffer.byteLength(content, 'utf8') > 20 * 1024 * 1024) throw new Error(nativeText('CSV 内容无效或超过 20 MB。', 'CSV content is invalid or larger than 20 MB.'));
   const name = path.basename(String(suggestedName || nativeText('银行奖励.csv', 'bank-rewards.csv'))).replace(/[^\p{L}\p{N}._-]/gu, '_');

@@ -1,0 +1,25 @@
+{
+  "format": "housekeeper.finance",
+  "version": 1,
+  "ledgerId": "fl1_00000000000000000000000000000064",
+  "streamId": "a0000000-0000-4000-8000-0000000003e9",
+  "batchId": "a0000000-0000-4000-8000-0000000007d2",
+  "mode": "delta",
+  "scope": "ledger",
+  "baseVersion": 1,
+  "targetVersion": 2,
+  "exportedAt": "2026-01-16T19:00:00Z",
+  "records": [
+    {
+      "kind": "transaction",
+      "id": "fl1_00000000000000000000000000000006",
+      "op": "put",
+      "baseVersion": "a0000000-0000-4000-8000-000000000006",
+      "version": "a0000000-0000-4000-8000-00000000025e",
+      "changedAt": "2026-01-16T19:00:00Z",
+      "data": {
+        "note": "补记餐费"
+      }
+    }
+  ]
+}

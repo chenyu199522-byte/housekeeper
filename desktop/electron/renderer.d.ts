@@ -88,6 +88,7 @@ declare global {
       exportUbFile: (content: string, format: "csv" | "json") => Promise<{ canceled?: boolean; path?: string }>;
       saveSnapshot: (payload: unknown, options?: { background: true }) => Promise<{ path?: string }>;
       saveBackgroundSnapshot?: (payload: unknown) => Promise<{ path?: string; reference?: string }>;
+      saveFinanceLite?:(bytes:Uint8Array)=>Promise<boolean>;
       exportBankRewardsCsv: (content: string, suggestedName: string) => Promise<{ canceled?: boolean; path?: string }>;
       exportAIReading?: (payload: unknown) => Promise<import('../services/backup').AIExportResult>;
       exportSnapshot: (

@@ -56,6 +56,7 @@ const AppearancePicker = lazy(() => import('./AppearancePicker'));
 const StorageUsagePanel = lazy(() => import('./StorageUsagePanel'));
 const FolderBackupPanel = lazy(() => import('./FolderBackupPanel'));
 const DeviceSyncPanel = lazy(() => import('./DeviceSyncPanel'));
+const FinanceLitePanel = lazy(() => import('./FinanceLitePanel'));
 const EmojiGlyph = lazy(() => import('./EmojiGlyph'));
 const EmojiPicker = lazy(() => import('./EmojiPicker'));
 const FinanceCatalogManager = lazy(() => import('./FinanceCatalogManager'));
@@ -1369,6 +1370,8 @@ const Layout: React.FC<LayoutProps> = ({
                                         </div>
 
                                         <DeviceSyncPanel key={'sync-'+user.id} lang={lang} userId={user.id}
+                                            locked={!!(protection?.locked || protection?.migrating || protection?.damaged)} />
+                                        <FinanceLitePanel lang={lang} userId={user.id}
                                             locked={!!(protection?.locked || protection?.migrating || protection?.damaged)} />
                                         <StorageUsagePanel />
                                         <FolderBackupPanel key={user.id} lang={lang} userId={user.id}
