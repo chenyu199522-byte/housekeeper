@@ -12,6 +12,9 @@ import {parseFinancesExport} from '../bankSourceAdapter';
 import {lunaBankFile} from '../lunaBankFile';
 import {stageImportedRewards} from './payouts';
 import {db} from '../db';
+import {buildAssetFlow} from '../assetFlow';
+import {projectIncome} from '../taxIncome';
+import {yearRows} from '../taxAnnual';
 
 const day='2025-05-20',at=day+'T17:00:00Z',owner='owner';
 const acct={account_id:'feed',institution_name:'Local Bank',name:'Local Card',type:'credit'};
@@ -102,6 +105,49 @@ describe('extra income',()=>{
     expect(again).toMatchObject({added:0,updated:0,review:0,skipped:1});
     expect(rewardEvidence(owner)).toEqual(stored);
     await expect(rewardRepository.revokeTask(owner,'t1')).rejects.toThrow();
+  });
+  it.each([false,true])('matches a manual receipt four days late without counting its gross amount twice (quarterly=%s)',quarterly=>{
+    const u=profile(),cost=quarterly?49:80,gross=quarterly?288.40:82,net=quarterly?23940:200;
+    u.bankImport!.rules=[{sourceAccountId:'feed',sourceCategory:'dining_drinks_restaurants',direction:'outflow',category:'meal',projectId:'project:personal'},
+      {sourceAccountId:'feed',sourceCategory:'income_other',direction:'inflow',category:'meal',projectId:'project:personal'}];
+    const dates={payoutDate:'2025-05-16',receivedOn:day,qualified:true,feeCents:0};
+    const s=rewards([task({...dates,kind:quarterly?'subscription':'resale',expectedCents:quarterly?25000:8200,
+      costDate:day,costKeyword:'Metro Store',costAccountId:'card',costCents:cost*100})]);
+    if(quarterly){
+      s.offers[0].settlementMode='quarterly';
+      s.tasks!.push(task({...dates,id:'t2',kind:'cashback',expectedCents:3840,purchaseCents:128000,costCents:null}));
+    }
+    reconcileTasks(s,u,[]);
+    expect(stage(s,[row('wrong',-gross,'Unrelated Merchant')],u).next).toBeUndefined();
+    expect(stage(s,[row('wrong',-gross+1)],u).next).toBeUndefined();
+    expect(stage(s,[row('a',-gross),row('b',-gross)],u).next).toBeUndefined();
+    const items=[row('purchase',cost,'Metro Store'),row('payment',-gross)];
+    const first=stage(s,items,u),saved=first.next!;
+    expect(saved.tasks!.map(t=>t.links!.find(l=>l.role==='payout')?.cents)).toEqual(quarterly?[25000,3840]:[8200]);
+    expect(saved.entries).toEqual(s.entries);
+    const again=stage(saved,items,first.updated,true,first.prepared.rows);
+    expect(again.next).toBeUndefined();
+    expect(again.prepared.result).toMatchObject({added:0,updated:0,skipped:2});
+    for(const {prepared,updated} of [first,again]){
+      const start='2025-01-01';
+      expect(buildAssetFlow(updated,prepared.rows,[],saved,start,day,day,'year',[])).toMatchObject({incomeTotal:net,expenseTotal:0,net});
+      const {income}=projectIncome(updated,prepared.rows,saved,start,day);
+      expect(yearRows(income,[],'2025').reduce((n,r)=>n+r.value,0)).toBe(net);
+    }
+  });
+  it('keeps quarterly batches distinct and does not guess conflicting actual dates',()=>{
+    const state=(secondPlan:string,secondDate?:string)=>{
+      const s=rewards([task({payoutDate:'2025-05-16',receivedOn:day}),
+        task({id:'t2',payoutDate:secondPlan,receivedOn:secondDate,expectedCents:1200,costCents:0,feeCents:0})]);
+      s.offers[0].settlementMode='quarterly';
+      reconcileTasks(s,profile(),[]);
+      return s;
+    };
+    const payment=[row('quarter',-76)];
+    expect(stage(state('2025-05-15',day),payment).next).toBeUndefined();
+    expect(stage(state('2025-05-16','2025-05-19'),payment).next).toBeUndefined();
+    expect(stage(state('2025-05-16'),[row()]).next).toBeUndefined();
+    expect(stage(state('2025-05-16'),payment).next?.tasks?.map(t=>t.receivedOn)).toEqual([day,day]);
   });
   it('stages one batch, confirms a quarterly group and does not invent a second ledger payment',async()=>{
     const s=rewards([task(),task({id:'t2',kind:'cashback',qualified:true,expectedCents:1200,costCents:null,feeCents:0})]);

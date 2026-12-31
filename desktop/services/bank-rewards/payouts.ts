@@ -21,7 +21,7 @@ const hasSignal=(key:string)=>key.length>=3&&!/^(?:ach|bonus|bank|cash ?back|tra
 
 function claims(state:RewardState,user:User,today:string){
   const queue:Claim[]=[];
-  const grouped=new Map<string,Claim>();
+  const grouped=new Map<string,{claim:Claim;actualDays:Set<string>}>();
   const used=new Set(user.bankImport?.records.flatMap(r=>r.rewardReceipt?[r.rewardReceipt.entryId]:[]));
   const linked=new Set(state.tasks?.map(t=>t.entryId).filter(Boolean));
   for(const o of state.offers){
@@ -53,19 +53,29 @@ function claims(state:RewardState,user:User,today:string){
       }
       const view=taskView(t,today);
       if(t.links?.some(l=>l.role==='payout')||!(view.awaitingPayment||t.receivedOn))continue;
-      const amount=t.receivedCents??t.expectedCents,day=t.payoutDate||t.receivedOn,acct=t.payoutAccountId||accountId;
+      const amount=t.receivedCents??t.expectedCents,day=t.receivedOn||t.payoutDate,acct=t.payoutAccountId||accountId;
       if(!amount||!day||!acct||view.netCents===null)continue;
       const key=keyword(o,t);
-      const groupKey=JSON.stringify([o.id,day,acct,key]);
+      // Keep the planned batch identity even when a delayed payment was confirmed by hand.
+      const groupKey=JSON.stringify([o.id,t.payoutDate||null,t.payoutDate?null:day,acct,key]);
       const group=o.settlementMode==='quarterly'&&grouped.get(groupKey);
       if(group){
-        group.ids.push(t.id);group.cents+=amount;group.parts.push(amount);
-        if(t.startedOn>group.earliest)group.earliest=t.startedOn;
+        const {claim,actualDays}=group;
+        claim.ids.push(t.id);claim.cents+=amount;claim.parts.push(amount);
+        if(t.startedOn>claim.earliest)claim.earliest=t.startedOn;
+        if(t.receivedOn)actualDays.add(t.receivedOn);
       }else{
         const claim:Claim={...common,accountId:acct,keyword:key,target:'task',ids:[t.id],parts:[amount],cents:amount,day,earliest:t.startedOn};
-        queue.push(claim);grouped.set(groupKey,claim);
+        if(o.settlementMode==='quarterly')grouped.set(groupKey,{claim,actualDays:new Set(t.receivedOn?[t.receivedOn]:[])});
+        else queue.push(claim);
       }
     }
+  }
+  for(const {claim,actualDays} of grouped.values()){
+    // Inconsistent confirmed dates need review. Never claim an arbitrary subset.
+    if(actualDays.size>1)continue;
+    if(actualDays.size)claim.day=[...actualDays][0];
+    queue.push(claim);
   }
   return queue.filter(c=>isISO(c.day)&&hasSignal(c.keyword)&&validPayoutAccount(user,c.accountId));
 }
