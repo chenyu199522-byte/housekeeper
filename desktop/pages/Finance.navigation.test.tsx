@@ -24,7 +24,7 @@ it('opens asset flow on ordinary entry and re-entry, preserving targeted navigat
   const labels=()=>Array.from(page.container.querySelectorAll('.finance-button-row [data-finance-button]'),el=>el.textContent)
   expect(labels()).toEqual(['资产','支出明细','积分活动'])
   page.rerender(<Finance user={{...user,showFinancePlanning:true,bankRewardsName:undefined}}/>)
-  expect(labels()).toEqual(['资产','支出明细','自助餐','规划'])
+  expect(labels()).toEqual(['资产','支出明细','额外收益','规划'])
   fireEvent.click(page.container.querySelector('[data-finance-button=planning]')!)
   page.rerender(<Finance user={user}/>)
   expect(labels()).toEqual(['资产','支出明细','积分活动'])

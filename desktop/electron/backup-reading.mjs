@@ -123,7 +123,7 @@ export function buildAIReading(payload, labels, options = {}) {
     modules:Object.entries(MODULE_PATHS).map(([name,paths])=>({name,collections:paths})),
     dashboard:'总览页面已移除，历史布局、番茄钟和天气设置继续保留，相关位置见extras。实时钟表、在线天气、历史今日与每日引言不是完整离线业务记录，不伪造快照。',
     units:{financial:'按各所属users[].currency读取；未设置时标为未知，不混合不同货币求和',ub:'金额USD；里程mi；工时分钟',cents:'以Cents结尾的金额字段除100'},
-    accountingRules:['已入账收支按transactions统计一次。金羊毛bankRewards是独立的活动记录，不是银行到账凭据，不自动入账；仅当账单证实或用户主动手工记账时录入财务。','UB totalIncome已含baseIncome、tipIncome、bonusIncome；income为兼容副本；weeklyCumulative和settlements不额外增加收入。','UB费用来自关联财务流水，保留originalCurrency/originalAmount/exchangeRate；旧UB成本表用于历史核对，不重复求和。','财务概览支出包含扣费日落在期间内的必需订阅，仅加尚未被确认交易覆盖的金额。预算与目标是计划，转账和信用卡还款不算新收入。','users[].assistantEntries 是助手录入操作回执；changes[].before/after 是撤销用的历史快照，不是另一份当前业务记录，不得计入收支、任务数量或工作收入。当前状态仅以各业务集合为准。','本地业务日期保留原值，时间戳不强制改成UTC日期。'],
+    accountingRules:['已入账收支按transactions统计一次。额外收益bankRewards是独立的活动记录，不是银行到账凭据，不自动入账；仅当账单证实或用户主动手工记账时录入财务。','UB totalIncome已含baseIncome、tipIncome、bonusIncome；income为兼容副本；weeklyCumulative和settlements不额外增加收入。','UB费用来自关联财务流水，保留originalCurrency/originalAmount/exchangeRate；旧UB成本表用于历史核对，不重复求和。','财务概览支出包含扣费日落在期间内的必需订阅，仅加尚未被确认交易覆盖的金额。预算与目标是计划，转账和信用卡还款不算新收入。','users[].assistantEntries 是助手录入操作回执；changes[].before/after 是撤销用的历史快照，不是另一份当前业务记录，不得计入收支、任务数量或工作收入。当前状态仅以各业务集合为准。','本地业务日期保留原值，时间戳不强制改成UTC日期。'],
     relationships:{
       'users[].financeAccounts / financeAccountTransfers / financeReminders':'资产账户、内部转账、待处理财务提醒；保留全部嵌套字段',
       'users[].assistantEntries':'助手录入批次、重放校验和撤销回执；嵌套 changes.before/after 仅为历史证据，不参与当前财务/工作收入/提醒等统计。undoneAt 表示该批次已撤销，不能把回执当作仍有效的录入。',
@@ -131,7 +131,7 @@ export function buildAIReading(payload, labels, options = {}) {
       'transactions[].sourceType + sourceId':'uber_daily关联同userId的ubLedger.daily.id；bank_reward仅为历史来源线索；可能指向同userId的bankRewards.accounts.id，已停止同步，不保证金额或记录仍匹配',
       'transactions[].ubDailyExpense':'关联UB每日费用，原始收入/成本只统计一次',
       'ubLedger[].vehicles / daily / settlements':'车辆与每日工作、结算；使用同userId及vehicleId关联，日id可能在不同用户间重复',
-      'bankRewards[].offers / accounts / ddEvents / rules':'金羊毛活动、参与账户、直接存款记录与资格规则；同用户内按offerId/accountId关联，活动金额不自动并入财务',
+      'bankRewards[].offers / accounts / ddEvents / rules / tasks / entries':'额外收益活动、兼职和净收益明细、参与账户、直接存款记录与资格规则；同用户内按offerId/accountId关联，活动金额不自动并入财务',
       'bankRewards[].offers[].activityType / activityStatus':'one_time或缺省为一次性银行活动；long_term为长期活动，active/paused/ended分别为持续/暂停/结束',
       'bankRewards[].entries[]':'长期活动逐笔明细；按offerId关联平台及币种。amountCents为整数分；earning收益可为负，deposit存入、withdrawal提取均为正数。累计收益仅加earning，存提不算收益，不能推算平台余额；全部记录独立于财务transactions',
       'bankRewards[].accounts[].syncIncome / incomeCurrency / exchangeRate':'历史兼容字段，已停止用于财务同步；即使syncIncome为true也不代表已入账',

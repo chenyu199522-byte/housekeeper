@@ -130,7 +130,7 @@ const financeAliases: Partial<Record<SearchKind, readonly string[]>> = {
   account: ['资产', '资产管理', '我的卡夹'],
   transaction: ['概览', '财务概览', '支出明细'],
   subscription: ['支出明细'],
-  reward: ['金羊毛', defaultBankRewardsName, '开户奖励'],
+  reward: ['金羊毛', '自助餐', defaultBankRewardsName, '开户奖励'],
 };
 export function searchRecords(index: SearchResult[], query: string, limit = 40): SearchResult[] {
   const {term, words, matchesArchive} = searchQuery(query);

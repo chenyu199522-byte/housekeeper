@@ -17,7 +17,7 @@ const finance={
     'bankImport','financeReminderDismissals','transactionDisplay','financeCategories','uberProjectId','uberExchangeRate','currency'],
   receiptModules:['accounts','transactions','categories','projects','reminders','transfers','subscriptions','budgets',
     'goals','debts','workIncome','payroll','workExpenses','weeklyCardIncome','vehicles','settlements','rewardOffers',
-    'rewardRules','rewardAccounts','rewardDd','rewardEntries','cardPlans','cardInquiries','cardHistory','taxAnnual',
+    'rewardRules','rewardAccounts','rewardDd','rewardEntries','rewardTasks','cardPlans','cardInquiries','cardHistory','taxAnnual',
     'pointAccounts','pointRedemptions','cardFlow','flowNodes'],
 }
 const journal={collections:['journal'],profileRows:['journalMoods','assistantEntries'],fields:[],receiptModules:['journal']}

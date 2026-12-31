@@ -28,7 +28,7 @@ const modules = {
   timeUsageStatus:'作息状态', workIncome:'工作收入', workExpenses:'工作费用', vehicles:'车辆',
   weeklyCardIncome:'工作入卡', settlements:'工作结算', archivedSettlements:'归档结算', maintenance:'保养',
   tires:'轮胎', insurance:'保险', registrations:'登记', healthcareSubsidies:'医疗补贴',
-  rewardOffers:'金羊毛活动', rewardAccounts:'金羊毛账户', rewardDd:'直存', rewardEntries:'活动明细',
+  rewardOffers:'额外收益活动', rewardAccounts:'奖励账户', rewardDd:'直存', rewardEntries:'活动明细', rewardTasks:'活动任务',
   financeRecurring:'订阅', financeAccounts:'资产账户', financeBudgets:'预算', financeDebts:'债务',
   financeGoals:'目标', financeAccountTransfers:'转账', financeProjects:'财务项目', financeCategoryDefinitions:'财务分类',
   financeReminders:'提醒', ubLedger:'工作与作息', bankRewards:'金羊毛',
@@ -97,11 +97,11 @@ function changedRow(op:RecordView,unit:string) {
   const verb=lookup(actions,op.action)||(!op.after&&op.before?'移除':!op.before&&op.after?'恢复':'调整');
   const titleField=lookup({books:'title',checklists:'title',events:'title',habits:'title',countdowns:'title',
     projects:'name',categories:'name',accounts:'name',goals:'name',debts:'name',flowNodes:'name',
-    rewardOffers:'bankName',rewardEntries:'title',vehicles:'model'},op.module);
+    rewardOffers:'bankName',rewardEntries:'title',rewardTasks:'title',vehicles:'model'},op.module);
   const suffix=op.module==='rewardOffers'?title(row.productName,op.id):'';
   const dateText=date(row.date)||date(row.start)||date(row.openedOn)||date(row.nextDate)||date(row.paidOn);
   const symbols=currency(row.currency)||(['workIncome','weeklyCardIncome','settlements','workExpenses'].includes(op.module)?'USD':
-    ['rewardOffers','rewardAccounts','rewardEntries','rewardDd'].includes(op.module)?'':unit);
+    ['rewardOffers','rewardAccounts','rewardEntries','rewardTasks','rewardDd'].includes(op.module)?'':unit);
   const amount=(r:RecordView)=>cents(r.amountCents??r.bonusCents??r.bonusReceivedCents,symbols)||
     money(r.amount??r.totalIncome??r.targetAmount??r.balance,symbols);
   const current=amount(row),old=op.before&&amount(op.before);

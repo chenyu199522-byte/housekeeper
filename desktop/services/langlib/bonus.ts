@@ -1,5 +1,6 @@
 // UI labels for bank bonuses, wallet controls and related financial tools. DD means direct deposit.
 export const bonus: Record<string,string> = {
+  "额外收益": "Extra earnings",
   "自助餐": "Bank Bonuses",
   "一次性活动": "One-time bonuses",
   "一次性活动状态": "One-time bonus status",

@@ -4,15 +4,32 @@ import {classificationAnchor} from './bankClassificationRules';
 import type {BankReviewDecision} from './bankReview';
 import type {SourceTransaction} from './bankSourceAdapter';
 import {readCollection} from './financeCatalog';
+import {rewardSourceId} from './bank-rewards/tasks';
 
-export type RewardEvidence = Pick<RewardState,'userId'|'offers'|'entries'>;
+export type RewardEvidence = Pick<RewardState,'userId'|'offers'|'entries'|'tasks'> & Partial<Pick<RewardState,'accounts'>>;
 export interface RewardReceipt {
+  allocation?:{target:'task'|'entry'|'bank';ids:string[]};
   entryId:string;
   offerId:string;
   accountId:string;
   fingerprint:string;
   entryDate:string;
   cents:number;
+}
+export function validRewardAllocation(receipt:RewardReceipt,evidence:RewardEvidence|undefined,userId:string,key:string){
+  const a=receipt.allocation,ref=rewardSourceId(key);
+  const offer=evidence?.offers.find(o=>o.id===receipt.offerId&&o.userId===userId);
+  if(!a||!offer||evidence?.userId!==userId||!a.ids.length||new Set(a.ids).size!==a.ids.length)return false;
+  if(a.target==='task'){
+    const rows=evidence.tasks?.filter(t=>a.ids.includes(t.id)&&t.userId===userId&&t.offerId===offer.id)||[];
+    return rows.length===a.ids.length&&rows.every(t=>t.receivedOn&&t.status==='completed'&&
+      t.links?.some(l=>l.role==='payout'&&l.transactionId===ref&&l.cents===t.receivedCents))&&
+      rows.reduce((n,t)=>n+(t.receivedCents||0),0)===receipt.cents;
+  }
+  if(a.target==='bank')return !!evidence.accounts?.some(r=>r.offerId===offer.id&&r.userId===userId&&r.id===a.ids[0]&&
+    r.payoutTransactionId===ref&&r.bonusReceivedOn&&r.bonusReceivedCents===receipt.cents);
+  return !!evidence.entries?.some(e=>e.offerId===offer.id&&e.userId===userId&&e.id===a.ids[0]&&
+    e.payoutTransactionId===ref&&e.kind==='earning'&&e.amountCents===receipt.cents);
 }
 export function rewardEvidence(userId:string) {
   const states=readCollection<RewardState>('chronos_bank_rewards').filter(s=>s.userId===userId);
@@ -23,8 +40,9 @@ export function indexRewardEvidence(evidence:RewardEvidence|undefined,userId:str
   const byDay=new Map<string,RewardReceipt[]>();
   if(evidence?.userId!==userId)return byDay;
   const offers=new Set(evidence.offers.filter(o=>o.userId===userId&&o.activityType==='long_term').map(o=>o.id));
+  const derived=new Set(evidence.tasks?.filter(t=>t.userId===userId&&t.links?.some(l=>l.role==='payout')).map(t=>t.entryId));
   for(const e of evidence.entries||[]){
-    if(e.userId!==userId||e.kind!=='earning'||e.amountCents<=0||!offers.has(e.offerId))continue;
+    if(e.userId!==userId||e.kind!=='earning'||e.amountCents<=0||!offers.has(e.offerId)||e.payoutTransactionId||derived.has(e.id))continue;
     const key=e.date+'/'+e.amountCents, rows=byDay.get(key)||[];
     rows.push({entryId:e.id,offerId:e.offerId,entryDate:e.date,cents:e.amountCents,accountId:'',fingerprint:''});
     byDay.set(key,rows);
@@ -63,7 +81,9 @@ export function stageRewardReceipt(user:User,rows:Transaction[],d:BankReviewDeci
       s.kind==='transfer'||s.kind==='settlement'||s.kind==='interest')throw Error('原文缺少可核对的奖励标识，保留待核对或按本人转账处理');
     const choices=possibleRewardReceipts(indexRewardEvidence(rewards,user.id),s);
     const selected=choices.filter(e=>e.entryId===d.rewardEntryId&&e.offerId===d.rewardOfferId);
-    if(selected.length!==1||state.records.some(o=>o.rewardReceipt?.entryId===d.rewardEntryId))
+    if(selected.length!==1||state.records.some(o=>o.rewardReceipt?.entryId===d.rewardEntryId)||
+      rewards?.entries?.some(e=>e.id===d.rewardEntryId&&e.payoutTransactionId)||
+      rewards?.tasks?.some(t=>t.entryId===d.rewardEntryId&&t.links?.some(l=>l.role==='payout')))
       throw Error('请提供唯一的已有长期收益 ID，不能复用已绑定收益');
     r.rewardReceipt={...selected[0],accountId:d.expectedAccountId!,fingerprint:d.expectedFingerprint!};
     r.state='applied';delete r.manualReviewFingerprint;

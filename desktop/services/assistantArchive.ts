@@ -1,6 +1,6 @@
 /** Local archive. Raw contents belong to the full backup, not the assistant's record index. */
 export const archivableModules=new Set(['todos','checklists','events','journal','books','habits','archives','countdowns','reminders',
-  'transactions','subscriptions','budgets','goals','debts','rewardDd','rewardEntries']);
+  'transactions','subscriptions','budgets','goals','debts','rewardDd','rewardEntries','rewardTasks']);
 export interface ArchivedItem {
   rewardParent?:{offerId:string;currency:string};
   id:string; userId:string; module:string; recordId:string; archivedAt:string; reason:string; record:Record<string,any>;

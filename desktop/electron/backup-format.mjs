@@ -5,7 +5,7 @@ import {requirePlainProfile} from './profile-storage.mjs';
 export const COLLECTIONS = {
   users: '个人资料与全部设置', events: '日程与重复规则', todos: '待办', checklists: '清单',
   transactions: '财务流水', financeBudgets: '预算', financeGoals: '目标', financeDebts: '债务',
-  financeRecurring: '长期订阅', bankRewards: '金羊毛活动记录', ubLedger: '工作收入', habits: '习惯',
+  financeRecurring: '长期订阅', bankRewards: '额外收益活动记录', ubLedger: '工作收入', habits: '习惯',
   journal: '日记', books: '书架', archives: '人物档案', archiveCatalogs: '档案类别与分组',
   contacts: '旧联系人兼容数据', vault: '旧加密资料兼容数据',
 };
@@ -75,7 +75,7 @@ export function readingGuide(payload) {
       'data.users[].financeCategoryDefinitions / financeProjects': '财务类别与项目名称，按稳定 ID 关联流水',
       'data.users[].pageAppearance / moduleOrder': '布局、字号、模块排序；其他偏好也保存在 users',
       'data.ubLedger[].daily': '逐日运营记录；累计收入、周统计设置与车辆信息保存在同一 UB 状态',
-      'data.bankRewards[]': '金羊毛一次性/长期活动、参与账户、直接存款和规则，以及entries完整逐笔收益/存入/提取；earning才计收益，存提独立，不自动计入财务',
+      'data.bankRewards[]': '额外收益开户/长期活动及兼职 tasks、参与账户、直接存款和规则，以及entries完整逐笔收益/存入/提取；earning才计收益，存提独立，不自动计入财务',
       'data.archives[]': '姓名 name、电话 phone、邮箱 email、简介 description；category/groupId 对照 archiveCatalogs',
       extras: '天气位置与本地界面偏好',
     },
@@ -84,7 +84,7 @@ export function readingGuide(payload) {
       'YYYY-MM-DD 是电脑本地业务日期，不转换为 UTC；带时区的时间戳保留原时区。',
       '财务 Transaction.amount 使用主货币单位；以 Cents 结尾的字段使用分。UB 金额按其原始字段单位读取。',
       '财务概览按financeRecurring的扣费日计入本期应付费用。expenseLinks和历史自动交易来源用于抵扣对应期次。交易明细、账户余额以原transactions为准。',
-      '财务是统一账本。金羊毛仅记录活动和自行登记的奖励，不能据此认定银行入账或生成收入。UB每日收入不能与关联流水重复求和，周结算不是新增收入。',
+      '财务是统一账本。额外收益记录活动和自行登记的奖励，不能据此认定银行入账或生成收入。UB每日收入不能与关联流水重复求和，周结算不是新增收入。',
       '信用卡期初值按可用额度；信用额度不计现金资产，负债为额度减当前可用额度，最低为零。',
       '嵌入 data: 图片随文件保存；http(s) 外部图片只保存原链接，网站原文件不在本备份中。',
       '登录哈希和旧加密资料原样保留用于恢复。API 密钥仅沿用本机同一资料的设置，换电脑需重新填写。登录会话不备份。',

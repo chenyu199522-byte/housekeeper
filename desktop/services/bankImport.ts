@@ -16,6 +16,7 @@ import {legacyIdentityIndex} from './bankLegacyIdentity';
 import {isDuplicateAction} from './bankDuplicate';
 import {isRecheckAction} from './bankRecheck';
 import {isRewardAction,rewardEvidence} from './bankRewardReceipts';
+import {stageImportedRewards,rewardBatchEntries,releaseRewardAllocation} from './bank-rewards/payouts';
 import type {FinanceRecurring} from '../types';
 import {isReceiptAction} from './bankReceiptMaintenance';
 import {isOwnTransferAction} from './bankOwnTransfer';
@@ -39,7 +40,8 @@ function receiptPlans(user:User, decisions:BankReviewDecision[]) {
 async function receiptPlanDigest(user:User, decisions:BankReviewDecision[], revision:string,raw?:unknown) {
   const rewards=decisions.some(d=>isRewardAction(d?.action)||d?.action==='apply-saved-rule')?rewardEvidence(user.id):undefined;
   const deposits=decisions.some(d=>isRecheckAction(d?.action)||d?.action==='apply-saved-rule')?readBankWeeklyCardLedger(user.id)?.weeklyCardIncome:undefined;
-  const bytes=new TextEncoder().encode(JSON.stringify([...(decisions.some(d=>d.action==='settle-pending')?[raw]:[]),revision,decisions,receiptPlans(user,decisions),deposits,rewards?.entries,rewards?.offers.map(o=>[o.id,o.userId,o.activityType])]));
+  const bytes=new TextEncoder().encode(JSON.stringify([...(decisions.some(d=>d.action==='settle-pending')?[raw]:[]),revision,decisions,receiptPlans(user,decisions),deposits,rewards?.entries,rewards?.offers.map(o=>[o.id,o.userId,o.activityType]),
+    ...(rewards&&decisions.some(d=>isRewardAction(d.action))?[rewards.tasks,rewards.accounts]:[])]));
   const hash=await crypto.subtle.digest('SHA-256',bytes);
   return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
 }
@@ -90,6 +92,7 @@ export async function commitBankBatch(userId:string,key:string,batch:SourceBatch
     }
     const migrated=decision?user:await prepareProjectionRepair(user,ledger);
     const prepared=reconcileBankBatch(migrated??user,ledger,batch,decision,weekly,rewardEvidence(userId),undefined,readCollection<FinanceRecurring>('chronos_finance_recurring'));
+    const rewards=stageImportedRewards(user,prepared,batch,rewardEvidence(userId));
     if(!migrated)prepared.result.projectionRepairUnavailable=true;
     else if(user!==migrated)prepared.result.restoredProjections=migrated.bankImport!.projectionRepair!.restored.length;
     const deposits=prepared.result.uberDeposits && depositVersion(weekly);
@@ -101,7 +104,8 @@ export async function commitBankBatch(userId:string,key:string,batch:SourceBatch
     const result={...prepared.result,backup:evidence,details:prepared.details,coverage:batch.coverage,settlement};
     prepared.state.fetchProgress=bankFetchCheckpoint(prepared.state,decision?undefined:batch,result);
     prepared.state.jobs.push({key,at:new Date().toISOString(),result});
-    await storageSetBatch([...profileEntries({...user,bankImport:prepared.state,financeAccounts:prepared.financeAccounts}),['chronos_transactions',JSON.stringify(prepared.rows)]]);
+    await storageSetBatch([...profileEntries({...user,bankImport:prepared.state,financeAccounts:prepared.financeAccounts}),['chronos_transactions',JSON.stringify(prepared.rows)],...rewardBatchEntries(rewards)]);
+    if(rewards)window.dispatchEvent(new CustomEvent('katanos:bank-rewards-changed'));
     financeChanged();await flushStorage();await native.saveSnapshot(db.createFullBackupPayload());return result;
   });
 }
@@ -268,6 +272,7 @@ export async function handleBankControl(userId:string,command:any,digest:string)
       const rows=readCollection<Transaction>('chronos_transactions');
       const migrated=await prepareProjectionRepair(user,rows);
       const prepared=reconcileBankBatch({...user,bankImport:{...(migrated??user).bankImport!,...input}},rows,batch,undefined,readBankWeeklyCardLedger(userId),rewardEvidence(userId),undefined,readCollection<FinanceRecurring>('chronos_finance_recurring')),findLegacy=legacyIdentityIndex(user,rows);
+      stageImportedRewards(user,prepared,batch,rewardEvidence(userId));
       if(!migrated)prepared.result.projectionRepairUnavailable=true;
       else if(user!==migrated)prepared.result.restoredProjections=migrated.bankImport!.projectionRepair!.restored.length;
       const historicalExamples=batch.transactions.flatMap(source=>findLegacy(source).flatMap(c=>c.lines.map(({row,line})=>({key:source.key,sourceAccountId:source.accountId,sourceCategory:source.category,direction:source.direction,transactionId:row.id,category:row.category,projectId:row.projectId,localAccountId:line.accountId,amountCents:line.amountCents,date:line.date}))));
@@ -371,7 +376,11 @@ export async function commitBankReview(userId:string,decisions:BankReviewDecisio
     if(workEntry)entries.push(workEntry);
   }
   if(!weekly)entries.push(['chronos_transactions',JSON.stringify(prepared.rows)]);
+  const released=decisions[0]?.action==='unlink-existing-reward'?
+    releaseRewardAllocation(user,decisions[0].key,rewardEvidence(userId)):undefined;
+  entries.push(...rewardBatchEntries(released));
   await storageSetBatch(entries);
+  if(released)window.dispatchEvent(new CustomEvent('katanos:bank-rewards-changed'));
   financeChanged();
   if(prepared.weeklyCardIncomePatch)window.dispatchEvent(new CustomEvent(UB_EVENT));
   try{

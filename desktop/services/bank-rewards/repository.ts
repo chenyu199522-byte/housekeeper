@@ -1,8 +1,12 @@
 import { db } from "../db";
 import { financeWrite } from "../financeWriteQueue";
+import {currentFinanceUser,readCollection} from '../financeCatalog';
+import type {Transaction} from '../../types';
+import {reconcileTasks,taskView,validPayoutAccount} from './tasks';
 import {
   emptyState,
   type RewardState,
+  type RewardTask,
   type ActivityEntry,
   type RewardOffer,
   type RewardAccount,
@@ -23,7 +27,14 @@ export const rewardRepository = {
   ): Promise<RewardState> {
     return financeWrite(async () => {
       const state = this.read(userId);
+      const previous = structuredClone(state);
       change(state);
+      if (state.tasks?.length||previous.tasks?.length||state.offers.some(o=>o.payoutAccountId)) {
+        const owner=currentFinanceUser(userId);
+        for (const o of state.offers) if(o.payoutAccountId&&o.payoutAccountId!==previous.offers.find(p=>p.id===o.id)?.payoutAccountId&&
+          !validPayoutAccount(owner,o.payoutAccountId))throw Error('请指定本资料有效收款账户。');
+        reconcileTasks(state,owner,readCollection<Transaction>('chronos_transactions'),previous);
+      }
       validateState(state);
       await db.bankRewards.commit(state);
       window.dispatchEvent(new CustomEvent("katanos:bank-rewards-changed"));
@@ -78,6 +89,54 @@ export const rewardRepository = {
           offerId: offer.id,
         })),
       ];
+    });
+  },
+  saveTask(userId:string,input:RewardTask) {
+    return this.mutate(userId,s=>{
+      const tasks=s.tasks??=[],old=tasks.find(t=>t.id===input.id);
+      if(input.id&&(!old||old.offerId!==input.offerId||old.updatedAt!==input.updatedAt))
+        throw Error('兼职项目已变化，请重新打开。');
+      const time=now();
+      const next={...structuredClone(input),id:old?.id||id(),createdAt:old?.createdAt||time,updatedAt:time,userId};
+      const excluded=new Set([...(old?.excludedIds||[]),...(next.excludedIds||[])]);
+      for(const l of old?.links||[])excluded.add(l.transactionId);
+      for(const l of next.links||[])excluded.delete(l.transactionId);
+      if(excluded.size)next.excludedIds=[...excluded];
+      if(old)Object.assign(old,next);else tasks.push(next);
+    });
+  },
+  deleteTask(userId:string,taskId:string){
+    return this.mutate(userId,s=>{
+      const t=s.tasks?.find(t=>t.id===taskId);
+      if(!t)throw Error('项目不存在。');
+      if(t.receivedOn||t.links?.length)throw Error('请先撤销到账或解除流水关联。');
+      s.tasks=s.tasks!.filter(t=>t.id!==taskId);
+    });
+  },
+  confirmTask(userId:string,taskId:string|string[],date=todayISO()){
+    return this.mutate(userId,s=>{
+      const ids=Array.isArray(taskId)?taskId:[taskId];
+      const tasks=s.tasks?.filter(t=>ids.includes(t.id))||[];
+      if(!ids.length||tasks.length!==ids.length)throw Error('项目不存在或重复选择。');
+      const first=tasks[0],o=s.offers.find(o=>o.id===first.offerId);
+      if(!o||o.archived)throw Error('项目平台不存在或已归档。');
+      const stamp=now();
+      for(const t of tasks){
+        const v=taskView(t,date);
+        if(v.received||t.status!=='active'||!t.expectedCents)throw Error('请确认项目尚未到账且已填写金额。');
+        if(tasks.length>1&&(!v.awaitingPayment||first.offerId!==t.offerId||!first.payoutDate||
+          first.payoutDate!==t.payoutDate||o.settlementMode!=='quarterly'||
+          (t.payoutAccountId||o.payoutAccountId)!==(first.payoutAccountId||o.payoutAccountId)))
+          throw Error('仅可合并同平台、同收款账户和同一结算日的待收项目。');
+        t.receivedOn=date;t.receivedCents=t.expectedCents;t.updatedAt=stamp;
+      }
+    });
+  },
+  revokeTask(userId:string,taskId:string){
+    return this.mutate(userId,s=>{
+      const t=s.tasks?.find(t=>t.id===taskId);
+      if(!t?.receivedOn||t.links?.some(l=>l.role==='payout'))throw Error('仅可撤销未关联银行收款的手工到账。');
+      delete t.receivedCents;delete t.receivedOn;delete t.entryId;t.status='active';t.updatedAt=now();
     });
   },
   saveEntry(userId: string, input: ActivityEntry) {
@@ -270,6 +329,7 @@ export const rewardRepository = {
       s.ddEvents = s.ddEvents.filter((e) => !accounts.has(e.accountId));
       s.rules = s.rules.filter((r) => r.offerId !== offerId);
       if (s.entries) s.entries = s.entries.filter(e => e.offerId !== offerId);
+      if (s.tasks) s.tasks=s.tasks.filter(t=>t.offerId!==offerId);
     });
   },
   deleteAccount(userId: string, accountId: string) {

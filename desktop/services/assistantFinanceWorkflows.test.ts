@@ -544,3 +544,26 @@ describe('financial workflows using isolated fixtures',()=>{
     }
   })
 })
+
+describe('Extra earnings through the external assistant',()=>{
+  it('reads and edits a paid job once, including retry and undo of the receipt',async()=>{
+    await post(create('rewardOffers',{bankName:'Example',productName:'Resale',activityType:'long_term',activityGroup:'jobs',settlementMode:'single',currency:'USD'}))
+    const [o]=await query('rewardOffers')
+    expect(o).toMatchObject({activityGroup:'jobs',settlementMode:'single'})
+    const fields={offerId:o.id,title:'Example card',kind:'resale',reference:'order-1',startedOn:today,expectedCents:8200,costCents:8000,faceValueCents:10000,stages:[]}
+    await expect(preview(create('rewardTasks',{...fields,payoutAccountId:'foreign'}))).rejects.toThrow(/账户/)
+    await post(create('rewardTasks',fields))
+    expect(await query('rewardEntries')).toHaveLength(0)
+    const [t]=await query('rewardTasks',{offerId:o.id})
+    expect(t).toMatchObject({...fields,earningCents:null})
+    await expect(preview(create('rewardTasks',fields))).rejects.toThrow()
+    await post(update('rewardTasks',t.id,{receivedOn:today,receivedCents:8200}))
+    expect(await query('rewardTasks',{id:t.id})).toMatchObject([{status:'completed',earningCents:200,receivedCents:8200}])
+    expect(await query('rewardEntries',{offerId:o.id})).toMatchObject([{amountCents:200}])
+    expect(await query('transactions')).toHaveLength(0)
+    await post(update('rewardTasks',t.id,{feeCents:50}))
+    expect(await query('rewardEntries')).toMatchObject([{amountCents:150}])
+    await post(update('rewardTasks',t.id,{status:'active',receivedOn:null,receivedCents:null}))
+    expect(await query('rewardEntries')).toHaveLength(0)
+  })
+})

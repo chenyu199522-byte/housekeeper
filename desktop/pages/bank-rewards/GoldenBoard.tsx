@@ -1,5 +1,8 @@
+import type {User} from '../../types'
+import {rewardRepository} from '../../services/bank-rewards/repository'
+import {language} from './RewardTaskLabels'
 import React,{useState,useRef,useEffect} from 'react'
-import {ChevronRight,ChevronLeft,FileText,History,PencilLine,Images,ChevronDown,ChevronUp,CalendarDays} from 'lucide-react'
+import {ChevronRight,ChevronLeft,FileText,History,PencilLine,Images,ChevronDown,ChevronUp,CalendarDays,Check,Wallet,Landmark,ListChecks} from 'lucide-react'
 import type {RewardOffer,RewardAccount,RewardState} from '../../services/bank-rewards/types'
 import {accountStatus,qualificationProgress,money,eligibility,feeProgress,countdown,rewardPayoutSchedule,payoutTermLabel,ddRequirementLabel,rewardComponentProgress,hasDdConditions,actualReceipts,hasDdConflict} from '../../services/bank-rewards/logic'
 import {BankMark,Badge} from './ui'
@@ -7,7 +10,7 @@ import ConditionProgress,{hasFeeRequirement} from './ConditionProgress'
 import {overview} from './overviewModel'
 import type {AccountAction} from './AccountPanel'
 export type Row={o:RewardOffer;a?:RewardAccount;status:ReturnType<typeof accountStatus>;e:ReturnType<typeof eligibility>;dd:ReturnType<typeof qualificationProgress>|null;safe:string|null}
-type Props={rows:Row[];allRows:Row[];currency:string;long:(offer:RewardOffer)=>void;state:RewardState;today:string;open:(r:Row,dd?:boolean)=>void;act:(mode:AccountAction,o:RewardOffer,a?:RewardAccount)=>void;actions:(o:RewardOffer,a?:RewardAccount)=>React.ReactNode;toolbar:React.ReactNode;footer:React.ReactNode;empty:React.ReactNode;resetKey:string;sort:(s:string)=>void}
+type Props={user?:User;onSaved?:(state:RewardState)=>void;editOffer?:(offer:RewardOffer)=>void;rows:Row[];allRows:Row[];currency:string;long:(offer:RewardOffer)=>void;state:RewardState;today:string;open:(r:Row,dd?:boolean)=>void;act:(mode:AccountAction,o:RewardOffer,a?:RewardAccount)=>void;actions:(o:RewardOffer,a?:RewardAccount)=>React.ReactNode;toolbar:React.ReactNode;footer:React.ReactNode;empty:React.ReactNode;resetKey:string;sort:(s:string)=>void}
 const md=(d:string)=>d.slice(5).replace('-','/')
 const display=(d:string)=>d.replaceAll('-','/')
 const fmt=(o:RewardOffer,n?:number|null)=>money(n??null,o.currency)
@@ -141,6 +144,9 @@ function Timeline({r,p}:{key?:string;r:Row;p:Props}){
 export default function GoldenBoard(p:Props){
  const {rows,today}=p
  const [selected,pick]=useState('')
+ const [details,inspect]=useState('')
+ const [confirmed,pin]=useState('')
+ const current=p.allRows.find(r=>r.o.id===confirmed)||rows.find(r=>r.o.id===details)||rows.find(r=>r.dd?.done&&r.status.key==='active'&&!r.a?.bonusReceivedOn)||rows[0]
  const board=useRef<HTMLDivElement>(null)
  React.useLayoutEffect(()=>{
    const pane=board.current, viewport=pane?.closest<HTMLElement>('#hk-main-content')
@@ -151,12 +157,12 @@ export default function GoldenBoard(p:Props){
    }
    const observer=new ResizeObserver(fit)
    observer.observe(viewport)
-   for(const element of viewport.querySelectorAll('.finance-header,.br-page-header,.br-stats'))observer.observe(element)
+   for(const element of viewport.querySelectorAll('.finance-header,.br-page-header,.gfa-stats'))observer.observe(element)
    fit()
    return ()=>observer.disconnect()
  },[])
  const list=useRef<HTMLDivElement>(null)
- useEffect(()=>{if(list.current)list.current.scrollTop=0;pick('')},[p.resetKey])
+ useEffect(()=>{if(list.current)list.current.scrollTop=0;pick('');pin('')},[p.resetKey])
  return <div ref={board} className="gf-board">
  <section className="gf-list">
  {p.toolbar}
@@ -173,12 +179,12 @@ export default function GoldenBoard(p:Props){
  const show=selected===o.id
  const conflict=hasDdConflict(o)
  const schedule=a&&dd&&!a.historyOnly&&!conflict
- const inline=schedule&&status.key==='active'&&!a.closedOn&&(!!dd.ally300||(dd.periods.length>=2&&dd.periods.length<=3))
+ const inline=schedule&&status.key==='active'&&!a.closedOn&&((!p.user&&!!dd.ally300)||(dd.periods.length>=2&&dd.periods.length<=3))
  const fee=a&&dd&&!a.historyOnly&&hasFeeRequirement(o)
  const repeat=o.repeatable&&o.repeatIntervalMonths!=null&&o.repeatAnchor?
    ({close:'关户',bonus:'到账',open:'开户'}[o.repeatAnchor]+'后 '+o.repeatIntervalMonths+' 个月'):''
- function toggle(){pick(show?'':o.id)}
- return <article key={o.id} data-testid="reward-overview-row" className="gf-card" data-picked={show} data-expanded={show||undefined}>
+ function toggle(){pin('');inspect(o.id);pick(show?'':o.id)}
+ return <article key={o.id} data-testid="reward-overview-row" className="gf-card" data-picked={p.user?current===r:show} data-expanded={show||undefined}>
  <div className="gf-grid gf-summary" onClick={toggle}>
  <button type="button" className="gf-name" aria-expanded={show} aria-label={'查看条件：'+o.bankName+' '+o.productName}>
  <BankMark name={o.bankName}/><div><b>{o.bankName}</b><small>{o.productName||o.accountType}</small></div></button>
@@ -216,7 +222,7 @@ export default function GoldenBoard(p:Props){
  </div>
  {p.footer}
  </section>
- <FundingCalendar p={p}/>
+ {p.user&&current?<BankReceipt key={current.o.id} p={p} r={current} onPaid={()=>pin(current.o.id)}/>:<FundingCalendar p={p}/>}
  </div>
 }
 
@@ -247,5 +253,70 @@ function FundingCalendar({p}:{p:Props}){
  <small>未来 30 天可释放　{cash(model.soon)}</small>
  <small>达标待到账　{cash(model.pending)}</small>
  </section>
+ </aside>
+}
+
+
+function BankReceipt({r,p,onPaid}:{r:Row;p:Props;key?:string;onPaid:()=>void}){
+ const {o,a,status,dd}=r,t=language(p.user?.language==='en')
+ const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [calendar,setCalendar]=useState(false)
+ const bound=p.user?.financeAccounts?.find(x=>x.id===o.payoutAccountId)
+ const paid=a?actualReceipts(a):[]
+ const received=status.key==='received'||!!paid.length&&status.key!=='active'
+ const payout=rewardPayoutSchedule(o,a?.openedOn,dd?.last)
+ const direct=!!(a&&dd?.done&&o.bonusCents&&status.key==='active'&&!o.cycleAnchor&&o.rewardMode!=='separate'&&!a.historyOnly&&!a.closedOn&&!paid.length)
+ const repeat=o.repeatable&&o.repeatIntervalMonths!=null&&o.repeatAnchor?
+   ({close:'关户',bonus:'到账',open:'开户'}[o.repeatAnchor]+'后 '+o.repeatIntervalMonths+' 个月'):''
+ async function confirm(){
+   if(!a||!p.onSaved||busy||!direct)return
+   setBusy(true);setError('')
+   try{
+    const state=await rewardRepository.mutate(o.userId,s=>{
+     const offer=s.offers.find(v=>v.id===o.id),account=s.accounts.find(v=>v.id===a.id&&v.offerId===o.id)
+     if(!offer||!account||offer.updatedAt!==o.updatedAt||account.updatedAt!==a.updatedAt||
+        actualReceipts(account).length||account.closedOn||offer.bonusCents!==o.bonusCents||
+        !qualificationProgress(account,offer,s,p.today).done)throw Error(t('活动已变化，请刷新后核对。','Activity changed. Refresh before confirming.'))
+     account.bonusReceivedOn=p.today;account.bonusReceivedCents=offer.bonusCents
+     offer.updatedAt=account.updatedAt=new Date().toISOString()
+    })
+    onPaid();p.onSaved(state)
+   }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+ }
+ if(calendar)return <div className="gf-rail gfa-bank-rail"><button type="button" onClick={()=>setCalendar(false)}><ChevronLeft size={15}/>{t('返回奖励明细','Back to details')}</button><FundingCalendar p={p}/></div>
+ return <aside className="gf-rail gfa-bank-rail">
+   <section className="gf-side gfa-bonus">
+     <div className="gf-between"><h2><Landmark size={17}/>{t('开户奖励明细','Bank bonus details')}</h2>
+       <button type="button" onClick={()=>setCalendar(true)}><CalendarDays size={15}/>{t('资金日历','Funds calendar')}</button>
+     </div>
+     <div className="gf-between"><div className="gf-name"><BankMark name={o.bankName}/><div><b>{o.bankName}</b><small>{a?display(a.openedOn)+' '+t('开户','opened'):o.productName}</small></div></div>
+       <Badge tone={status.tone}>{status.label}</Badge></div>
+     <div className="gfa-target">
+       <div><small>{received?t('实收奖励','Received'):t('目标奖励','Target bonus')}</small>
+         <b>{fmt(o,received?paid.reduce((n,v)=>n+v.cents,0):o.bonusCents)}</b></div>
+       <div><small>{received?t('实际到账','Received on'):payout.date&&!o.cycleAnchor&&o.rewardMode!=='separate'?payout.dateLabel:t('预计到账','Expected payout')}</small>
+         <b>{received&&a?.bonusReceivedOn?display(a.bonusReceivedOn):o.cycleAnchor||o.rewardMode==='separate'?t('分期核对','By installment'):payout.date?display(payout.date):t('待定','TBD')}</b></div>
+     </div>
+     <h3><ListChecks size={17}/>{t('条件与进度','Requirements and progress')}</h3>
+     <div className="gfa-checks">
+       {[[!!a,t('已开户','Opened')],[!!dd?.done,t('已达标','Qualified')],[received,t('已到账','Received')]].map(([done,title],i)=>
+         <span key={i} data-done={!!done}><i>{done&&<Check size={13}/>}</i>{title}</span>)}
+     </div>
+     <div className="gfa-rule"><Measure r={r} today={p.today}/></div>
+     {!!a?.minHoldDays&&<div className="gfa-rule">{t('持有期','Holding period')}<b>{a.minHoldDays}{t(' 天',' days')}</b></div>}
+     {repeat&&<div className="gfa-rule">{t('可再次领奖','Eligible again')}<b>{repeat}</b></div>}
+     <button type="button" onClick={()=>p.open(r)}>{t('查看完整条款与历史','Full terms and history')}<ChevronRight size={15}/></button>
+     <h3><Wallet size={17}/>{t('收款账户','Payout account')}</h3>
+     <button type="button" className="gfa-payout-account" onClick={()=>p.editOffer?.(o)}>
+       <b>{bound?.name||t('待设置','Not set')}</b><PencilLine size={16}/>
+     </button>
+     {error&&<p role="alert" className="br-text-red">{error}</p>}
+     {a&&!a.historyOnly&&!a.closedOn&&!o.archived&&<>
+       <button className="gfa-confirm" type="button" disabled={busy||received} onClick={direct?confirm:()=>p.act('receipt',o,a)}>
+         <Check size={17}/>{received?t('已到账','Received'):direct?t('确认到账','Confirm receipt'):t('核对实收','Review receipt')}
+       </button>
+       {direct&&<small>{t('按今天和目标奖励额确认，金额或日期不同可在更多操作中修改。','Confirm the target amount for today. Use more actions for another amount or date.')}</small>}
+     </>}
+   </section>
  </aside>
 }

@@ -100,7 +100,33 @@ description: 在这台 Windows 或 Mac 电脑的 Housekeeper 个人管家里查�
 
 新卡可在同一批次中先 `accounts/create` 指定新 ID，再连接商户。信用卡的 openingBalanceCents 表示期初可用额度，单位为分。例，额度 $3,000 且期初全额可用，creditLimitCents 和 openingBalanceCents 均填 300000。仅知道总额度时不得推算可用额度。卡片尚无已核实期初余额或可用额度时填写 `openingBalanceKnown:false, openingBalanceCents:0` 并给出建档日期。遇到账单里的新账户，优先复用银行导入绑定的本地账户。核实当天实际渠道后，可用 `cardFlow/record` 录入同一商户的多笔分配；如果已经存在银行支出凭证，从 `flowActivity` 取得其 ID，每一分笔使用同一 `bankActivityId`，金额合计到分必须与原凭证一致。只增加渠道登记，不增加收益或支出。常规使用预览、提交和批次回执。
 
-## 金羊毛的分项奖励
+## 额外收益与兼职（1.0.13）
+
+先从已授权的主账本读 `capabilities`。只对被选中的资料操作。使用 Windows 或 macOS 的助手入口，Luna 使用同版本的 `query`、`preview`、`apply` 和 `result`。金额为整数分，日期为当地 YYYY-MM-DD。平台、项目和财务收支有各自的 ID。
+
+1. 先查平台。例如 `{"module":"rewardOffers","query":"示例平台"}`。核对名称、币种、是否归档和 ID。已登记的平台用原 ID。新增平台用 `rewardOffers/create`，传 bankName、productName、currency。开户活动的 activityType 为 one_time。其余用 long_term，另设 activityGroup 为 long_term（快速记收益）或 jobs（兼职）。将已有长期平台移入兼职只更新 activityGroup，保留旧收益和存取记录。
+2. 收款账户先按 `accounts` 查询个人有效账户的 ID。如需核对银行，按 `bank status` 的 bindings 和 sourceAccounts 核实同一账户。平台的 payoutAccountId 可由具体项目覆盖。payoutKeyword 写银行摘要里有辨识度的实际名称。账户不明时留空，不凭金额代选。
+3. “今天已经赚到 8 美元”用 `rewardEntries/create`，传 offerId、kind=earning、date、amountCents=800。不需要来源、二次提现或另建普通收入。仅平台余额或尚未到账的奖励不要录成 earning。查询历史按 `rewardEntries` 加 offerId。保留原有 deposit 和 withdrawal 历史，不计收益。
+4. 兼职先查 `{"module":"rewardTasks","offerId":"平台ID"}`，按订单 reference、名称和实际交易确认是否已有记录。更新时传项目原 ID。到账前只录 expectedCents（未知用 null）和预计日期 payoutDate（可省略）。确认窗口可写 stages，日期待定用 timing=unknown，确定日期用 fixed 和 date，区间用 range、date、endDate。试用结束或返现确认都不是实收。已成交转售自动进入待到账，其他项目实际满足条件后才设 qualified=true。
+5. 转售用 resale，面值 faceValueCents，实际买价 costCents，另付手续费 feeCents，预期售价 expectedCents。优惠已经抵扣买价时不再单算。购物返现用 cashback，原订单金额 purchaseCents 只作计算依据。订阅用 subscription，costCents 为单期实付成本，periods 为期数。未确认成本时不填 0。项目还支持 referral、other。
+6. 单笔结算用 settlementMode=single。季度合并用 quarterly，同平台、同收款账户、同预计到账日且收款关键词相同的合格项目汇总核对。正式到账由原银行导入流程按绑定账户、方向、币种、关键词、日期窗口和精确金额关联。只认唯一证据，待入账或存在歧义时不代为确认。季度实收需与分摊合计相等。不同项目不可仅按金额相同合并。
+7. 已明确到账可 `rewardTasks/update` 传 receivedOn 和 receivedCents（实际回款总额）。若有精确银行凭证，links 为完整分配列表，每项含 transactionId、role（payout 或 cost）、cents。季度打款拆给多个项目须在同一批次分摊。同一买入金额不能又作费用。实际购买流水可用 costAccountId、costKeyword、costDate 匹配。只关联核实属于项目的款项。
+8. 查询原项目的 receivedOn、receivedCents、links、earningId 和 earningCents。收支流向和税表管理中心的收入只计到账净收益，按到账日归属月份和年度。已关联的回款及成本均不重复计入。原银行金额不变。净额为零不生成收益，成本未知先补资料。税表中心已有人工更正保留，按年度查 taxAnnual 的 amountCents、adjusted、changed。不要再创建第二笔财务收入或税表补录。
+9. 纠错用项目原 ID 更新成本或手续费。已有独立手工收益只有在同平台、日期、净额和身份全部核实后才指定 entryId。需撤销无银行关联的手工到账时同时传 status=active、receivedOn=null、receivedCents=null。已关联普通流水时核实后用 links=[] 解除，原交易 ID 自动进入 excludedIds，防止误关联回来。只有直接绑定原始奖励来源的项目才用银行审核 unlink-existing-reward，核对该笔及整个季度分摊后再操作，保留银行原件。超时按相同 batchId 先查 result 和项目原 ID，成功不再投递。
+
+以下是虚构示例。用实际查询得到的 ID 替换占位值。先 preview 核对新增项与旧记录，再按同一请求 apply，按回执中的项目 ID 读回。
+
+```json
+{"version":1,"batchId":"demo-job-001","operations":[{"module":"rewardTasks","action":"create","data":{"offerId":"PLATFORM_ID","title":"示例礼品卡","kind":"resale","reference":"demo-001","startedOn":"2026-01-03","faceValueCents":5000,"costCents":3600,"expectedCents":4100,"feeCents":100,"payoutDate":"2026-01-17"}}]}
+```
+
+若实际收到 4100 分，提交到账更新后应读回净收益 400 分。
+
+```json
+{"version":1,"batchId":"demo-job-paid-001","operations":[{"module":"rewardTasks","action":"update","id":"TASK_ID","data":{"receivedOn":"2026-01-17","receivedCents":4100}}]}
+```
+
+## 银行开户的分项奖励
 
 用户说想做某银行开户奖励时，先查 `rewardOffers` 和已登记的 `rewardRules`。缺条件先问具体产品、活动原文或公开链接。仅登记活动时不建立账户、不推算到账、不写收支。本人明确已开户并给出实际开户日时，新增一次性活动可在 `rewardOffers/create` 的 data 附 `opening:{openedOn,ownerConfirmed:true,name?,promoRedeemedOn?}`。这会同时登记首个活动账户，按 offerId 读回即可。已有活动按原 ID 登记 `rewardAccounts` 和已实际发生的进度。
 

@@ -1,5 +1,9 @@
 import GoldenBoard from './GoldenBoard';
-import {Columns3,PanelsTopLeft,Repeat2,BookOpen,Landmark,Coins,CalendarClock} from 'lucide-react';
+import ActivityOverview,{EarningsStats} from './ActivityOverview';
+import {activityDashboard} from './ActivityDashboard';
+import {isJobOffer} from '../../services/bank-rewards/tasks';
+import {language} from './RewardTaskLabels';
+import {Columns3,PanelsTopLeft,Repeat2,BookOpen,Landmark,BriefcaseBusiness,List} from 'lucide-react';
 import DDActivityCheck from "./DDActivityCheck";
 import AIAssistant from './AIAssistant';
 import ReferenceSites from './ReferenceSites';
@@ -9,6 +13,7 @@ import {useLocalToday} from '../../services/useLocalToday';
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Gift,
+  LayoutGrid,
   Plus,
   Sparkles,
   Link2,
@@ -18,9 +23,6 @@ import {
   ChevronLeft,
   ChevronRight,
   MoreHorizontal,
-  BarChart3,
-  Clock3,
-  CheckCircle2,
   CalendarDays,
   X,
   Archive,
@@ -46,7 +48,6 @@ import {
   eligibility,
   primaryAccount,
   safeCloseOn,
-  summary,
   money,
   todayISO,
   daysBetween,
@@ -75,6 +76,7 @@ import "./bank-rewards.css";
 import "./compact-layout.css";
 import "./references.css";
 import "./golden.css";
+import "./ActivityOverview.css";
 import { compareRewardRows, rewardColumnSorts } from '../../services/bank-rewards/sorting';
 export const columns = [
   {id:'bank', label:'机构 / 活动', width:215, priority:0},
@@ -107,10 +109,12 @@ export default function BankRewards({ user, focus, sample }: {
   const pageName = bankRewardsName(user);
   const [aiCreate,setAICreate]=useState(false);
   const [ddCheck,setDdCheck]=useState(false);
+  const english=user.language==='en',t=language(english)
+  const [selectedDay,setSelectedDay]=useState<string>()
   const [gridMode,setGridMode]=useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [state, setState] = useState(() => rewardRepository.read(user.id)),
-    [activityView,setActivityView] = useState<"one_time"|"long_term"|"guides">("one_time"),
+    [activityView,setActivityView] = useState<"overview"|"one_time"|"long_term"|"jobs"|"calendar"|"guides">("overview"),
     [filter, setFilter] = useState(window.katanos?.demoMode?"all":"active"),
     [query, setQuery] = useState(""),
     [sort, setSort] = useState("size"),
@@ -119,7 +123,7 @@ export default function BankRewards({ user, focus, sample }: {
     [pageSize, setPageSize] = useState(20),
     [editor, setEditor] = useState<RewardOffer | null>(null),
     [detail, setDetail] = useState<{ offerId: string; accountId?: string; section?: "dd" } | null>(null),
-    [longTermFocus, setLongTermFocus] = useState<{ offerId: string; nonce: number } | undefined>(),
+    [longTermFocus, setLongTermFocus] = useState<{ offerId: string; taskId?:string; nonce: number } | undefined>(),
     [menu, setMenu] = useState<string | null>(null),
     [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 }),
     [action, setAction] = useState<{
@@ -140,7 +144,7 @@ export default function BankRewards({ user, focus, sample }: {
     [importUrl, setImportUrl] = useState("");
   useEffect(() => {
     if(!sample||!window.katanos?.demoMode)return;
-    setActivityView(sample.area==="overview"?"one_time":sample.area);setDetail(null);setEditor(null);setMenu(null);
+    setActivityView(sample.area);setDetail(null);setEditor(null);setMenu(null);
   },[sample]);
   useEffect(()=>{
     if (!focus?.offerId) return;
@@ -148,7 +152,8 @@ export default function BankRewards({ user, focus, sample }: {
     if (!offer) return;
     setEditor(null);
     setAction(null);
-    setActivityView(offer.activityType || "one_time");
+    setCurrency(offer.currency);
+    setActivityView(isJobOffer(state,offer)?"jobs":offer.activityType || "one_time");
     setLongTermFocus(offer.activityType === "long_term" ? { offerId: offer.id, nonce: focus.nonce } : undefined);
     setDetail(offer.activityType === "long_term" ? null : { offerId: offer.id, accountId: focus.accountId });
   }, [focus]);
@@ -162,7 +167,7 @@ export default function BankRewards({ user, focus, sample }: {
   useEffect(() => {
     setPage(1);
   }, [query, sort, filter, currency, pageSize]);
-  const metrics = summary(state, currency, today);
+
   const data = useMemo(
     () =>
       state.offers
@@ -182,6 +187,23 @@ export default function BankRewards({ user, focus, sample }: {
         }),
     [state, today, currency],
   );
+  const dashboard=useMemo(()=>activityDashboard(data,state,today,currency,english),[data,state,today,currency,english])
+  const openOverview=(offer:RewardOffer,taskId?:string,accountId?:string)=>{
+    setCurrency(offer.currency)
+    if(offer.activityType==='long_term'){
+      setLongTermFocus({offerId:offer.id,taskId,nonce:Date.now()})
+      setActivityView(isJobOffer(state,offer)?'jobs':'long_term')
+    }else {
+      setQuery('')
+      setFilter(offer.archived?'archived':'all')
+      setGridMode(false)
+      setDetail({offerId:offer.id,accountId})
+      setActivityView('one_time')
+    }
+  }
+  const openCalendar=(day?:string)=>{setSelectedDay(day);setActivityView("calendar")}
+  const overview=activityView==="overview"||activityView==="calendar"
+  const ongoing=activityView==="long_term"||activityView==="jobs"
   const match = (row: (typeof data)[number], f: string) =>
     f === "all"
       ? !row.o.archived
@@ -362,7 +384,7 @@ export default function BankRewards({ user, focus, sample }: {
 </>;
   const renderToolbar=(
       <div className="br-toolbar">
-        <div className="br-filters" role="group" aria-label="一次性活动状态">
+        <div className="br-filters" role="group" aria-label={t('银行开户奖励状态','Bank bonus status')}>
           {filters.map(([id, label]) => (
             <button
               key={id}
@@ -486,7 +508,8 @@ export default function BankRewards({ user, focus, sample }: {
           onSaved={(s) => {
             const saved = s.offers.find(o => editor.id ? o.id === editor.id : !state.offers.some(old => old.id === o.id));
             if(saved){
-              setActivityView(saved.activityType || "one_time");
+              setCurrency(saved.currency);
+              setActivityView(isJobOffer(s,saved)?"jobs":saved.activityType || "one_time");
               if(saved.activityType==="long_term")setLongTermFocus({offerId:saved.id,nonce:Date.now()});
               else {setCurrency(saved.currency);setQuery("");setFilter(saved.archived?"archived":"all")}
             }
@@ -504,23 +527,29 @@ export default function BankRewards({ user, focus, sample }: {
       <header className="br-page-header finance-section-heading">
         <h1 className="finance-section-title"><Gift size={18} aria-hidden="true"/>{pageName}</h1>
         <div className="br-activity-types" role="group" aria-label="活动类型切换">
-          <button type="button" aria-pressed={activityView === "one_time"} onClick={()=>setActivityView("one_time")}><Landmark size={18}/>一次性活动</button>
-          <button type="button" aria-pressed={activityView === "long_term"} onClick={()=>setActivityView("long_term")}><Repeat2 size={18}/>长期活动</button>
+
+          <button type="button" aria-pressed={overview} onClick={()=>setActivityView("overview")}><LayoutGrid size={18}/>{t('全部活动','All activities')}</button>
+          <button type="button" aria-pressed={activityView === "one_time"} onClick={()=>setActivityView("one_time")}><Landmark size={18}/>{t('银行开户奖励','Bank bonuses')}</button>
+          <button type="button" aria-pressed={activityView === "long_term"} onClick={()=>setActivityView("long_term")}><Repeat2 size={18}/>{t('长期活动','Recurring')}</button>
+          <button type="button" aria-pressed={activityView === "jobs"} onClick={()=>setActivityView("jobs")}><BriefcaseBusiness size={18}/>{t('兼职','Side gigs')}</button>
         </div>
         <div className="br-actions finance-section-tools">
-          <button type="button" aria-pressed={activityView === "guides"} onClick={()=>setActivityView("guides")}><BookOpen size={15}/>论坛与指南</button>
-          {activityView === "guides" ? <button type="button" onClick={()=>setShowRules(true)}><Info size={15}/>规则</button> : <>
-            <button type="button" aria-haspopup="dialog" onClick={()=>setToolsOpen(true)}><MoreHorizontal size={16}/>活动工具</button>
-            <button type="button" className="br-primary" onClick={()=>{
-              setDetail(null);
-              const offer = emptyOffer(user.id);
-              setEditor({...offer, activityType:activityView==="long_term"?"long_term":"one_time", currency:activityView === "long_term" ? offer.currency : currency});
-            }}><Plus size={16}/>新增奖励活动</button>
-          </>}
+          {overview&&<div className="gfa-switch" role="group" aria-label={t('切换视图','View')}>
+            <button type="button" aria-pressed={activityView==='overview'} onClick={()=>setActivityView('overview')}><List size={16}/>{t('列表','List')}</button>
+            <button type="button" aria-pressed={activityView==='calendar'} onClick={()=>openCalendar()}><CalendarDays size={16}/>{t('日历','Calendar')}</button>
+          </div>}
+          <button type="button" aria-label={t('活动工具','Activity tools')} aria-haspopup="dialog" onClick={()=>setToolsOpen(true)}><MoreHorizontal size={18}/></button>
+          <button type="button" className="br-primary" onClick={()=>{
+            setDetail(null);
+            const offer=emptyOffer(user.id)
+            setEditor({...offer,activityType:ongoing?'long_term':'one_time',currency,
+              activityGroup:ongoing?(activityView==='jobs'?'jobs':'long_term'):undefined})
+          }}><Plus size={16}/>{ongoing?t('新增平台','Add platform'):activityView==='one_time'?t('新增开户奖励','Add bank bonus'):t('新增活动','Add activity')}</button>
         </div>
       </header>
       {toolsOpen && <WorkspaceDialog title="活动工具" onClose={()=>setToolsOpen(false)}>
         <div className="br-root br-workspace-tools">
+          <button type="button" onClick={()=>{setToolsOpen(false);setActivityView('guides')}}><BookOpen size={16}/>论坛与指南</button>
           <button type="button" onClick={()=>{setToolsOpen(false);setAICreate(true);}}><Sparkles size={16}/>AI 活动草稿</button>
           <button type="button" onClick={()=>{setToolsOpen(false);setShowImport(true);}}><Link2 size={16}/>导入链接</button>
           <button type="button" onClick={()=>{setToolsOpen(false);void download();}}><Download size={16}/>导出 CSV</button>
@@ -535,58 +564,18 @@ export default function BankRewards({ user, focus, sample }: {
         </p>
       )}
       <ErrorNote error={error} />
-      {activityView === 'guides' ? <ReferenceSites kind={activityView} state={state}/> : activityView === "long_term" ? <LongTermActivities user={user} state={state} today={today} focus={longTermFocus} onFocusHandled={() => setLongTermFocus(undefined)} onSaved={save} onEdit={setEditor} onDelete={o=>ask("删除该长期活动及全部收益、存入和提取明细？财务账目保持不变。",()=>rewardRepository.deleteOffer(user.id,o.id))}/> : <>
-      <div className="br-stats">
-        {[
-          {
-            label: "已到账总额",
-            value: money(metrics.total, currency),
-            caption: `共 ${metrics.receivedCount} 笔奖励已到账`,
-            tone: "teal",
-            Icon: Coins,
-          },
-          {
-            label: "进行中奖励",
-            value: metrics.activeCount+" 项",
-            caption: `潜在奖励 ${money(metrics.potential, currency)}`,
-            tone: "blue",
-            Icon: Clock3,
-          },
-          {
-            label: "已关账户",
-            value: metrics.closedCount+" 个",
-            caption: `${metrics.safeClosed} 个已达到记录的持有期`,
-            tone: "purple",
-            Icon: Landmark,
-          },
-          {
-            label: "即将可重奖",
-            value: metrics.soon+" 项",
-            caption: metrics.next
-              ? `最近 ${countdown(metrics.next, today)}`
-              : "未来 90 天暂无已知日期",
-            tone: "amber",
-            Icon: CalendarClock,
-          },
-          {
-            label: "本月到账",
-            value: money(metrics.monthTotal, currency),
-            caption: `${metrics.monthCount} 笔奖励 · ${today.slice(0, 7)}`,
-            tone: "cyan",
-            Icon: BarChart3,
-          },
-        ]
-          .map((c) => (
-          <article className={`br-stat finance-section-panel tone-${c.tone}`} key={c.label}>
-            <c.Icon className="br-stat-icon" size={23} />
-            <span>{c.label}</span>
-            <strong>{c.value}</strong>
-            <small>{c.caption}</small>
-          </article>
-        ))}
-      </div>
-      {!gridMode?<GoldenBoard rows={visible} allRows={data} currency={currency} state={state}
-         long={o=>{setActivityView("long_term");setLongTermFocus({offerId:o.id,nonce:Date.now()})}} today={today}
+
+      {activityView!=='guides'&&<EarningsStats model={dashboard} currency={currency} english={english} group={activityView==='calendar'?'overview':activityView}/>}
+      {overview ? <ActivityOverview
+          calendar={activityView==='calendar'} english={english} state={state} model={dashboard} user={user}
+          currency={currency} setCurrency={setCurrency} today={today} selectedDay={selectedDay}
+          openCalendar={openCalendar} open={openOverview}/>
+        : activityView === 'guides' ? <ReferenceSites kind={activityView} state={state}/>
+        : ongoing ? <LongTermActivities key={activityView} jobs={activityView==='jobs'} currency={currency} setCurrency={setCurrency}
+          user={user} state={state} today={today} focus={longTermFocus} onFocusHandled={() => setLongTermFocus(undefined)}
+          onSaved={save} onEdit={setEditor} onDelete={o=>ask(t("删除该平台及全部关联项目和明细？财务账目保持不变。","Delete this platform, its projects and entries? Financial transactions are preserved."),()=>rewardRepository.deleteOffer(user.id,o.id))}/> : <>
+      {!gridMode?<GoldenBoard user={user} onSaved={save} editOffer={setEditor} rows={visible} allRows={data} currency={currency} state={state}
+         long={o=>openOverview(o)} today={today}
          open={(r,dd)=>setDetail({offerId:r.o.id,accountId:r.a?.id,section:dd?"dd":undefined})}
          act={doAction} actions={renderActions} toolbar={renderToolbar} footer={renderPager} empty={emptyContent}
          sort={setSort} resetKey={JSON.stringify([query,sort,filter,currency,current,pageSize])}/>:<>
@@ -896,7 +885,7 @@ export default function BankRewards({ user, focus, sample }: {
         <Modal title={pageName + '记录规则'} onClose={() => setShowRules(false)}>
           <div className="br-rule-help">
             <p>
-              一次性活动使用实际到账金额；长期活动累计每笔收益（含负数），存入、提取另行统计，均不影响财务。统计按币种区分，保留完整明细。
+              银行开户奖励按实际到账统计。长期活动只记录已到账收益，原有存入、提取历史保留。兼职待到账包含回款本金，收益按扣除成本后的金额统计。各币种分开计算。
             </p>
             <p>
               填写 DD 次数时，按每笔金额判断；未填写次数时按累计金额判断。超过

@@ -1,7 +1,7 @@
 import type {Transaction,User,FinanceAccountTransfer,FinanceRecurring} from '../types';
 import {onlyPostingTimeChanged} from './bankProjectionRepair';
 import {overlapsPlan,purchaseCategory,verifiedPostedPurchase} from './bankPurchaseEvidence';
-import {indexRewardEvidence,possibleRewardReceipts,type RewardEvidence,type RewardReceipt} from './bankRewardReceipts';
+import {indexRewardEvidence,possibleRewardReceipts,validRewardAllocation,type RewardEvidence,type RewardReceipt} from './bankRewardReceipts';
 import type {SourceAccount,SourceBatch,SourceTransaction} from './bankSourceAdapter';
 import {sourceKey,normalizedSavedSource} from './bankSourceAdapter';
 import {syncBankAccounts, type BankAccountSyncResult} from './financeBankSync';
@@ -64,6 +64,7 @@ export interface BankRecord {
 export interface BankCounts {added:number;updated:number;skipped:number;failed:number;pending:number;review:number;}
 export type BankAccountingOutcome='added'|'updated'|'linked'|'duplicate'|'excluded'|'pending'|'identity_hold'|'failed'|'review'|'skipped';
 export interface BankImportDetail {
+  rewardLink?:{role:'cost'|'payout';target:'task'|'bank'|'entry';count:number};
   sourceStatus?: 'pending' | 'posted' | 'unknown';
   pendingReplaced?: boolean;
   historicalReview?: {priorObservedAt:string;ruleId:string;revision:number;proposedAction:string};
@@ -433,7 +434,8 @@ export function reconcileBankBatch(user:User,existing:Transaction[],batch:Source
     if(!explicit&&old&&Date.parse(batch.fetchedAt)===Date.parse(old.observedAt)&&(comparison(old.source)!==comparison(source)||old.reason==='同一抓取时间的内容矛盾，需重新抓取核对')){review('同一抓取时间的内容矛盾，需重新抓取核对');continue;}
     if(old?.rewardReceipt){
       const proof=old.rewardReceipt;
-      const entry=possibleRewardReceipts(rewardIndex,source).find(e=>e.entryId===proof.entryId&&e.offerId===proof.offerId&&e.entryDate===proof.entryDate);
+      const entry=proof.allocation?validRewardAllocation(proof,rewards,user.id,source.key):
+        possibleRewardReceipts(rewardIndex,source).find(e=>e.entryId===proof.entryId&&e.offerId===proof.offerId&&e.entryDate===proof.entryDate);
       if(explicit||!entry||proof.fingerprint!==classificationAnchor(source).fingerprint||!state.bindings.some(b=>b.sourceAccountId===source.accountId&&b.accountId===proof.accountId)){
         review('已关联活动的原始凭证或活动收益发生变化，保留待核对');continue;
       }

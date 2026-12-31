@@ -4,7 +4,7 @@ export const finance:Record<string,string>={
   '月度对账':'Monthly reconciliation','日常拉取':'Daily import','全部可用历史':'All available history',
   '请输入 1 至 365 之间的整数。':'Enter a whole number from 1 to 365.',
   '断线后自动补拉。较早的待入账流水按银行编号另查，本机历史仍可完整查询。':'After a gap, the next import covers missed dates. Older pending items are checked by bank ID. All local history remains searchable.',
-  '个人管家':'Housekeeper','财务中心':'Finance','资产管理':'Assets','资产':'Assets','财务':'Finance','概览':'Overview','规划':'Planning','支出明细':'Expenses','自助餐':'Bank Bonuses','金羊毛':'Bank Bonuses',
+  '个人管家':'Housekeeper','财务中心':'Finance','资产管理':'Assets','资产':'Assets','财务':'Finance','概览':'Overview','规划':'Planning','支出明细':'Expenses','额外收益':'Extra earnings','自助餐':'Bank Bonuses','金羊毛':'Bank Bonuses',
   '收支流向':'Cash Flow','长期订阅':'Subscriptions','订阅':'Subscriptions','添加订阅':'Add subscription','本期必需订阅':'Essential subscriptions',
   '我的卡夹':'Wallet','卡夹':'Wallet','我的卡片':'My cards','卡片':'Card','信用卡':'Credit cards','借记卡与钱包':'Debit & wallets','借记卡':'Debit card','卡片类型':'Card type','信用卡与借记卡':'Credit & debit cards',
   '全部账户':'All accounts','账户':'Account','银行账户':'Bank account','记账账户':'Ledger account','未关联记账账户':'Ready for local entries','卡片资料':'Card details','卡面与配色':'Customize cards','卡片排序':'Sort cards','编辑这张卡':'Edit card','编辑卡片':'Edit card','返回卡夹':'Back to wallet','卡片档案':'Card history','编辑资料':'Edit details','新增卡片':'Add card','添加卡片':'Add card','最佳用卡':'Best Card','归档卡片':'Archive card','卡片管理':'Manage cards',

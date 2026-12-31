@@ -1,5 +1,6 @@
 import type {FinanceAssetAccount, StatementLine, Transaction, User} from '../types';
 import type {RewardState} from './bank-rewards/types';
+import {taskView} from './bank-rewards/tasks';
 import {actualReceipts} from './bank-rewards/logic';
 import {accountCardDisplayName, walletFlowTemplates} from './cardFlowModel';
 import {getFinanceCategoryLabel} from './financeCategories';
@@ -18,13 +19,14 @@ export type TaxMeta={
 export type Matches=Record<string,'same'|'separate'>;
 export type TaxState={taxes:TaxMeta[];matches:Matches};
 export const emptyTaxState:TaxState={taxes:[],matches:{}};
-export type IncomeRewards=Pick<RewardState,'offers'|'entries'> & Partial<Pick<RewardState,'accounts'|'userId'>>;
+export type IncomeRewards=Pick<RewardState,'offers'|'entries'> & Partial<Pick<RewardState,'accounts'|'userId'|'tasks'>>;
 type Owner={brand:string;accountId?:string;accountType?:FinanceAssetAccount['accountType']};
 export interface IncomePosting {
  id:string; date:string; cents:number; name:string; owner:Owner; kind:TaxKind; branch:string; description:string;
  workPayee?:{jobId:string;name:string;client?:string};
  via?:string; route?:boolean; cashPurchase?:boolean; linked?:boolean;
  institution?:string; legacyMismatch?:boolean; receiptAccountId?:string;
+ taskId?:string;
  origin:'金羊毛'|'工作收入'|'银行利息'|'其他流水'; provenance?:Transaction['sourceType'];
 }
 export interface TaxQuestion {id:string; left:IncomePosting; right:IncomePosting; choice?:'same'|'separate'}
@@ -95,8 +97,14 @@ function markedSeparate(a:Transaction,b:Transaction){
 function projectRewards(user:User,rewards:IncomeRewards|undefined|null,ownerFor:(s:string)=>Owner,within:(d:string)=>boolean){
  const rows=new Map<string,IncomePosting>(),excluded=new Set<string>();
  const linked=new Map<string,string>();
+ // These maps reference exact, validated bank allocations. They are independent of the
+ // selected date range: a December cost may fund a January settlement.
+ const payouts=new Map<string,number>(),settledCosts=new Map<string,number>();
+ const allocate=(id:string|undefined,cents:number)=>{
+   if(id&&paid(cents))payouts.set(id,(payouts.get(id)||0)+cents);
+ };
  const legacy=new Map<string,{parts:string[];sum:number}>();
- if(!rewards||(rewards.userId&&rewards.userId!==user.id))return {rows,excluded,linked,legacy};
+ if(!rewards||(rewards.userId&&rewards.userId!==user.id))return {rows,excluded,linked,legacy,payouts,settledCosts};
  const offers=new Map(rewards.offers.filter(o=>o.userId===user.id).map(o=>[o.id,o]));
  const registered=new Map<string,{id:string;date:string;cents:number}>();
  const currency=user.currency||'USD';
@@ -107,7 +115,10 @@ function projectRewards(user:User,rewards:IncomeRewards|undefined|null,ownerFor:
    const name=o.bankName.trim()||o.productName||a.name||'银行奖励';
    const paidParts=parts.filter(p=>validDate(p.date)&&paid(p.cents));
    const evidence={parts:[] as string[],sum:paidParts.reduce((n,p)=>n+p.cents,0)};
-   if(evidence.sum&&o.currency===currency)legacy.set(a.id,evidence);
+   if(evidence.sum&&o.currency===currency){
+     legacy.set(a.id,evidence);
+     allocate(a.payoutTransactionId,evidence.sum);
+   }
    for(const part of paidParts){
      if(!within(part.date))continue;
      const k=part===a.componentReceipts?.dd?'直存奖励':part===a.componentReceipts?.deposit?'存款奖励':'开户奖励';
@@ -115,21 +126,47 @@ function projectRewards(user:User,rewards:IncomeRewards|undefined|null,ownerFor:
      if(o.currency!==currency){excluded.add(id);continue}
      evidence.parts.push(id);
      rows.set(id,{id,origin:'金羊毛',name,owner:ownerFor(name),date:part.date,cents:part.cents,
-       kind:'银行奖励',branch:'银行奖励',description:k});
+       kind:'银行奖励',branch:'银行奖励',description:k,linked:a.payoutTransactionId?true:undefined,receiptAccountId:o.payoutAccountId});
+   }
+ }
+ const tasks=new Map<string,NonNullable<IncomeRewards['tasks']>[number]>();
+ for(const t of rewards.tasks||[]){
+   const o=offers.get(t.offerId);
+   if(t.userId!==user.id||o?.activityType!=='long_term'||o.currency!==currency||
+     t.status!=='completed'||!t.receivedOn||!validDate(t.receivedOn))continue;
+   const view=taskView(t,t.receivedOn);
+   if(t.entryId)tasks.set(t.entryId,t);
+   for(const l of t.links||[]){
+     if(l.role==='payout')allocate(l.transactionId,l.cents);
+     else if(l.role==='cost'&&view.netCents!=null&&paid(l.cents))settledCosts.set(l.transactionId,l.cents);
    }
  }
  for(const e of rewards.entries||[]){
    const o=offers.get(e.offerId);
-   if(e.userId!==user.id||o?.activityType!=='long_term'||e.kind!=='earning'||!validDate(e.date)||!paid(e.amountCents))continue;
+   const task=tasks.get(e.id);
+   if(e.userId!==user.id||o?.activityType!=='long_term'||e.kind!=='earning'||!validDate(e.date)||
+     !(paid(e.amountCents)||task&&paid(-e.amountCents)))continue;
+   if(task&&(task.offerId!==o.id||task.receivedOn!==e.date||taskView(task,e.date).netCents!==e.amountCents))continue;
+   if(o.currency===currency)allocate(e.payoutTransactionId,e.amountCents);
    const id=JSON.stringify(['activity',o.id,e.id]);
    if(o.currency===currency)registered.set(JSON.stringify([o.id,e.id]),{id,date:e.date,cents:e.amountCents});
    if(!within(e.date))continue;
    if(o.currency!==currency){excluded.add(id);continue}
    const name=o.bankName.trim()||o.productName||'长期活动',owner=ownerFor(name);
+   if(task){
+     // The task owns one realized net earning. Its gross payout and its linked costs
+     // remain available in the bank history without becoming additional postings.
+     const receiptAccountId=task.payoutAccountId||o.payoutAccountId;
+     const linkedPayout=!!task.links?.some(l=>l.role==='payout');
+     rows.set(id,{id,origin:'金羊毛',name,owner,date:e.date,cents:e.amountCents,
+       kind:task.kind==='cashback'?'返现':'活动奖励',branch:'兼职净收益',description:task.title,
+       taskId:task.id,linked:linkedPayout,receiptAccountId});
+     continue;
+   }
    const label=[o.productName,e.title].join(' ');
    const kind=/利息|interest/i.test(label)?'利息':/返[现利]|cash\s*back|rebate|rakuten|乐天/i.test(owner.brand+' '+label)?'返现':'活动奖励';
    const branch=kind==='活动奖励'?'长期活动收益':kind;
-   rows.set(id,{id,origin:'金羊毛',name,owner,date:e.date,cents:e.amountCents,kind,branch,description:e.title||branch});
+   rows.set(id,{id,origin:'金羊毛',name,owner,date:e.date,cents:e.amountCents,kind,branch,description:e.title||branch,linked:e.payoutTransactionId?true:undefined,receiptAccountId:o.payoutAccountId});
  }
  for(const record of user.bankImport?.records||[]){
    const evidence=record.rewardReceipt;
@@ -140,7 +177,7 @@ function projectRewards(user:User,rewards:IncomeRewards|undefined|null,ownerFor:
    if(row)row.linked=true;
    linked.set(record.key,entry.id);
  }
- return {rows,excluded,linked,legacy};
+ return {rows,excluded,linked,legacy,payouts,settledCosts};
 }
 
 // Legacy mirrors use the reward account ID, sometimes namespaced. Never
@@ -200,6 +237,7 @@ export function projectIncome(user:User,transactions:Transaction[],rewards:Incom
    ids.add(raw.id);
    const key=keyOf(raw);
    if(ledger.has(key))continue;
+   if(raw.incomeClass!=='labor'&&activity.payouts.get(raw.id)===Math.round(raw.amount*100))continue;
    ledger.set(key,raw);
    // A work payment can be deposited in one or several bank accounts.
    // Count the original earnings, never a separate credit for the evidence.
@@ -290,7 +328,8 @@ export function projectIncome(user:User,transactions:Transaction[],rewards:Incom
  // evidence object, not its changing display ID, to enforce one-to-one pairing.
  const compared=new Set<IncomePosting>();
  for(const r of activity.rows.values()){
-   const candidate=known.get(byDay(r))?.find(k=>!compared.has(k)&&looksLikeReward(r,k));
+   // An explicitly settled project cannot absorb a separate deposit of the same amount.
+   const candidate=!r.taskId&&!r.linked&&known.get(byDay(r))?.find(k=>!compared.has(k)&&looksLikeReward(r,k));
    if(candidate){
      compared.add(candidate);
      if(reconcile(candidate,r)){
@@ -304,5 +343,5 @@ export function projectIncome(user:User,transactions:Transaction[],rewards:Incom
    }
    income.push(r);
  }
- return {income,questions,resolved,excludedCurrencyCount:activity.excluded.size};
+ return {income,questions,resolved,excludedCurrencyCount:activity.excluded.size,settledCosts:activity.settledCosts};
 }

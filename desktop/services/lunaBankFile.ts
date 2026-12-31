@@ -11,6 +11,7 @@ import { bankFetchCheckpoint, bankFetchPlan } from './bankFetchPlan';
 import { classificationAnchor } from './bankClassificationRules';
 import { prepareBankReview, type BankReviewDecision } from './bankReview';
 import { rewardEvidence } from './bankRewardReceipts';
+import {stageImportedRewards,rewardBatchEntries} from './bank-rewards/payouts';
 import { nonPurchase } from './bankPurchaseEvidence';
 import { bankLedgerId } from './bankLedgerIndex';
 import {
@@ -379,9 +380,11 @@ export async function lunaBankFile(userId:string,opt:Options) {
   if(commit)check(opt.baseRevision===baseRevision,'资料已经变化，须重新预览 / Stale bank preview.');
   let next={...user,bankImport:state},rows=ledger;
   let changes:unknown,ledgerAdded=0,ledgerUpdated=0;
+  let stagedRewards:ReturnType<typeof rewardEvidence>;
   if(mode==='file'){
     const {batch,source}=selectSource(user,state,raw,accountId,sourceAccountId);
     const prepared=reconcileBankBatch(next,ledger,batch,undefined,weekly,rewards,undefined,plans);
+    stagedRewards=stageImportedRewards(next,prepared,batch,rewards);
     check(!prepared.result.failed&&!prepared.result.accountSync?.issues.length,
       prepared.result.accountSync?.issues[0]?.message||'文件含有无法安全处理的记录，已取消整批写入。');
     // Do not let a broad category mapping turn evidence of a refund,
@@ -439,7 +442,7 @@ export async function lunaBankFile(userId:string,opt:Options) {
     }
   }
   const result=await overview(next,rows,plans,accountId);
-  const planDigest=await hash(['luna-bank-v1',baseRevision,request,next,rows,changes]);
+  const planDigest=await hash(['luna-bank-v1',baseRevision,request,next,rows,changes,...(stagedRewards?[stagedRewards]:[])]);
   const preview={account:{id:accountId,name:target.name,type:target.accountType},sourceAccountId,mode,
     receiptId:id,baseRevision,planDigest,changes,ledgerAdded,ledgerUpdated,alreadyApplied:false};
   if(!commit)return {...preview,applied:0,persisted:false,...result};
@@ -463,11 +466,12 @@ export async function lunaBankFile(userId:string,opt:Options) {
   }
   (next.bankImport.controlJobs??=[]).push({id,digest:planDigest,at,
     result:{request,baseRevision,portableSources} satisfies FileReceipt});
-  await storageSetBatch([...profileEntries(next),['chronos_transactions',JSON.stringify(rows)]]);
+  await storageSetBatch([...profileEntries(next),['chronos_transactions',JSON.stringify(rows)],...rewardBatchEntries(stagedRewards)]);
   financeChanged();
   await flushStorage();
   await native.saveSnapshot(db.createFullBackupPayload());
   const saved=currentFinanceUser(userId),savedRows=readCollection<Transaction>('chronos_transactions');
+  if(stagedRewards)check((await hash(rewardEvidence(userId)))===(await hash(stagedRewards)),'额外收益读回不一致，已回滚。');
   check((await hash([saved.bankImport,saved.financeAccounts,savedRows]))===(await hash([next.bankImport,next.financeAccounts,rows])),
     '保存后读回失败，已回滚。');
   return {...preview,applied:1,persisted:true,...await overview(saved,savedRows,plans,accountId)};

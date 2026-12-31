@@ -1,5 +1,6 @@
 import {getUSHolidays} from '../usHolidays';
 import {localDateKey} from '../localDate';
+import {validateRewardTasks} from './tasks';
 // Adapted concepts from Bank Bonus Tracker (MIT): date-only math, month clamping,
 // account history anchors and actual receipts. See THIRD_PARTY_NOTICES.md.
 import type {
@@ -720,7 +721,7 @@ export function validateOfferEdit(s:RewardState, existing:RewardOffer, next:Rewa
     throw new Error('已启用的 ALLY300 首期规则不能改回开户月起算。');
   if(next.cycleAnchor) validateAllyTerms(next);
   const accounts=s.accounts.filter(a=>a.offerId===existing.id);
-  const hasEntries=s.entries?.some(e=>e.offerId===existing.id);
+  const hasEntries=s.entries?.some(e=>e.offerId===existing.id)||s.tasks?.some(t=>t.offerId===existing.id);
   if ((existing.activityType||'one_time')!==(next.activityType||'one_time') &&
     (accounts.length || s.rules.some(r=>r.offerId===existing.id) || hasEntries))
     throw new Error('已有明细或银行规则的活动不能切换类型，请新建活动以保留历史。');
@@ -742,11 +743,12 @@ const hasExtendedTerms=(o:RewardOffer)=>
 export function validateState(s: RewardState, today = todayISO()) {
   if (s.version !== 1) throw new Error("不支持的金羊毛数据版本。");
   const ids = new Set<string>();
-  for (const item of [...s.offers, ...s.accounts, ...s.ddEvents, ...s.rules, ...(s.entries || [])]) {
+  for (const item of [...s.offers, ...s.accounts, ...s.ddEvents, ...s.rules, ...(s.entries || []),...(s.tasks||[])]) {
     if (item.userId !== s.userId || !item.id || ids.has(item.id))
       throw new Error("记录标识或用户归属无效。");
     ids.add(item.id);
   }
+  validateRewardTasks(s,today);
   for (const entry of s.entries || []) {
     const offer = s.offers.find(o => o.id === entry.offerId);
     if (!offer || offer.activityType !== "long_term") throw new Error("明细必须属于长期活动。");

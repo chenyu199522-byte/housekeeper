@@ -14,7 +14,29 @@ export type ApplicationStatus =
 export type ActivityType = "one_time" | "long_term";
 export type ActivityStatus = "active" | "paused" | "ended";
 export type EntryKind = "earning" | "deposit" | "withdrawal";
+export type TaskKind = 'subscription'|'cashback'|'referral'|'resale'|'other';
+export type TaskTiming = 'fixed'|'relative'|'range'|'unknown';
+export interface TaskStage {
+  title:string; timing:TaskTiming; date?:string; endDate?:string; afterDays?:number;
+  completedOn?:string; remindDays?:number;
+}
+export interface TaskLink {
+  transactionId:string; role:'cost'|'payout'; cents:number;
+}
+export interface RewardTask {
+  id:string; userId:string; offerId:string; title:string; kind:TaskKind;
+  faceValueCents?:number|null; reference?:string; qualified?:boolean;
+  /** Realized gross proceeds. An expected date or an offer alone cannot book income. */
+  receivedOn?:ISODate; receivedCents?:number;
+  status:'active'|'paused'|'completed'|'cancelled'; startedOn:string;
+  expectedCents:number|null; costCents?:number|null; feeCents?:number|null;
+  purchaseCents?:number|null; periods?:number; notes?:string; stages:TaskStage[];
+  payoutAccountId?:string; costAccountId?:string; payoutKeyword?:string; costKeyword?:string;
+  payoutDate?:string; costDate?:string; links?:TaskLink[]; excludedIds?:string[];
+  entryId?:string; createdAt:string; updatedAt:string;
+}
 export interface ActivityEntry {
+  payoutTransactionId?:string;
   id: string; userId: string; offerId: string; kind: EntryKind; date: ISODate;
   amountCents: number; title: string; notes: string; createdAt: string; updatedAt: string;
 }
@@ -27,6 +49,10 @@ export interface NewAccountRecord {qualifiedDirectDeposit?:boolean;id:string;kin
 export interface DepositBalance {id:string;date:ISODate;amountCents:number;note:string}
 export interface ComponentReceipt {date:ISODate;cents:number}
 export interface RewardOffer {
+  activityGroup?:'jobs'|'long_term';
+  settlementMode?:'single'|'quarterly';
+  payoutAccountId?:string;
+  payoutKeyword?:string;
   promoCode?:string;
   transactionGoal?:number|null;
   transactionMode?:'total'|'periodic';
@@ -110,6 +136,7 @@ export interface RewardOffer {
   updatedAt: string;
 }
 export interface RewardAccount {
+  payoutTransactionId?:string;
   qualifyingTransactions?:{id:string;date:ISODate;note:string}[];
   depositBalances?:DepositBalance[];
   componentReceipts?:Partial<Record<'dd'|'deposit',ComponentReceipt>>;
@@ -169,6 +196,7 @@ export interface RewardState {
   ddEvents: RewardDdEvent[];
   rules: EligibilityRule[];
   entries?: ActivityEntry[];
+  tasks?: RewardTask[];
 }
 export const emptyState = (userId: string): RewardState => ({
   version: 1,

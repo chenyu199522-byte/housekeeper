@@ -26,7 +26,7 @@ describe('shared search',()=>{
       transactions:[{id:'dinner',userId:owner.id,type:'expense',date:'2026-08-05',amount:31,category:'餐饮',description:'双人自助餐'}],
       rewards:[{...emptyOffer(owner.id),id:'promo',bankName:'Demo Bank',productName:'Checking'}]
     });
-    for(const name of ['金羊毛','自助餐','开户福利']) {
+    for(const name of ['额外收益','金羊毛','自助餐','开户福利']) {
       expect(searchRecords(rows,name+' Demo').map(row=>row.target)).toEqual([{page:'finance',rewardOfferId:'promo'}]);
     }
     expect(searchRecords(rows,'自助餐')[0].target).toEqual({page:'finance',transactionId:'dinner'});

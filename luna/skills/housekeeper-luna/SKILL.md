@@ -92,3 +92,11 @@ description: 使用 Housekeeper Luna 无界面版按用户授权管理卡片、�
 - English input works through the assistant. Use PAYROLL.md for hourly jobs and overtime. For two shifts in one day, use separate start/end times and the confirmed daily rule. Multiple Uber sessions use CONTINUITY.md. Ask about missing facts only. Confirm conflicts before committing. Read back earnings separately from posted deposits.
 
 首轮可运行随包的 `*-acceptance.cjs` 模拟脚本检查能力。不要把脚本通过当作用户真实资料已经写入、对端收到或真实通知已经发出。
+
+## 额外收益（1.0.13）
+
+先核对主账本和 capabilities。查询以 `{"query":{"module":"rewardOffers","query":"示例平台"}}` 传入，按平台 ID 查 rewardEntries 和 rewardTasks。复用原平台，长期活动移入兼职时只需将 activityGroup 改为 jobs。长期活动已到账收益用 rewardEntries 的 earning，金额用整数分，不再另记提现或普通收入。
+
+兼职用 rewardTasks。转售用 kind=resale、faceValueCents、costCents 和 expectedCents。返现用 cashback，purchaseCents 是消费基数。订阅用 subscription、costCents 和 periods。预计到账填 payoutDate，未知可省略。stages 可记录试用结束和确认区间。未到账不填实收。按正常 preview 和 commit 流程提交，超时先查原批次结果。
+
+实际到账按项目原 ID 更新 receivedOn、receivedCents。收款账户用 payoutAccountId。单独结算用 single，季度合并用 quarterly，银行流水分摊的 links 须逐笔核实 transactionId、role 和 cents，不能只凭金额匹配。查原项目的 earningCents、earningId 及关联流水。收支流向与税表中心只计净收益，已关联的回款和成本不重复记账。成本未知先补资料，保留人工更正。

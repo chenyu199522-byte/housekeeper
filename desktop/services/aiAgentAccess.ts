@@ -13,7 +13,7 @@ const groups: Record<string, string> = {
   ubLedger:
     'vehicles workIncome workExpenses weeklyCardIncome settlements archivedSettlements maintenance tires insurance registrations healthcareSubsidies timeUsage timeUsageStatus workJobs workEntries',
   finance:
-    'rewardOffers rewardRules rewardAccounts rewardDd rewardEntries transactions bankSpending subscriptions accounts projects categories reminders budgets goals debts transfers walletCards walletOfferUsage flowNodes archivedFlowNodes flowRecords archivedFlowGroups flowActivity cardFlow pointAccounts pointRedemptions cardEligibility cardHistory cardPlans cardInquiries taxAnnual',
+    'rewardOffers rewardRules rewardAccounts rewardDd rewardEntries rewardTasks transactions bankSpending subscriptions accounts projects categories reminders budgets goals debts transfers walletCards walletOfferUsage flowNodes archivedFlowNodes flowRecords archivedFlowGroups flowActivity cardFlow pointAccounts pointRedemptions cardEligibility cardHistory cardPlans cardInquiries taxAnnual',
 }
 export const agentModules = Object.fromEntries(
   Object.entries(groups).flatMap(([owner, modules]) => modules.split(' ').map((module) => [module, owner as ModuleId])),
@@ -86,4 +86,5 @@ export const agentNames: Record<string, string> = {
   rewardRules: '开户资格规则',
   rewardDd: '直存与消费进度',
   rewardEntries: '奖励明细',
+  rewardTasks: '兼职项目',
 }

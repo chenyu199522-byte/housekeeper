@@ -41,22 +41,22 @@ function View() {
   </Layout>;
 }
 it('defaults legacy and blank labels, keeping a Chinese name with internal spaces', () => {
-  expect(bankRewardsName(profile)).toBe('自助餐');
-  expect(bankRewardsName({bankRewardsName:'　 '})).toBe('自助餐');
+  expect(bankRewardsName(profile)).toBe('额外收益');
+  expect(bankRewardsName({bankRewardsName:'　 '})).toBe('额外收益');
   expect(bankRewardsName({bankRewardsName:'  开户 奖励　'})).toBe('开户 奖励');
 });
 it('previews, saves and resets the page name for this profile without updating reward records',async () => {
   const {container} = render(<View/>);
   const title = () => container.querySelector('.br-page-header h1')?.textContent;
   const click = (label:string) => fireEvent.click(screen.getAllByText(label)[0]);
-  expect(title()).toBe('自助餐');
+  expect(title()).toBe('额外收益');
   click('设置');
   click('个性化');
   // The entire tab is behind Suspense. Wait for the real form on a cold CI worker.
   const input = await screen.findByLabelText('奖励活动显示名称', {}, {timeout: 10_000});
   fireEvent.change(input,{target:{value:' 开户奖励 '}});
   expect(screen.getByLabelText('开户奖励按钮颜色')).toBeTruthy();
-  expect(title()).toBe('自助餐');
+  expect(title()).toBe('额外收益');
   expect(write).not.toHaveBeenCalled();
   click('保存更改');
   await waitFor(()=>expect(title()).toBe('开户奖励'));
@@ -64,7 +64,7 @@ it('previews, saves and resets the page name for this profile without updating r
   expect(JSON.parse(data.get('chronos_users')!)).toEqual([read(),other]);
   click('恢复默认');
   click('保存更改');
-  await waitFor(()=>expect(title()).toBe('自助餐'));
+  await waitFor(()=>expect(title()).toBe('额外收益'));
   expect(read()).toEqual(profile);
   expect(JSON.parse(data.get('chronos_users')!)).toEqual([profile,other]);
   expect(screen.queryByLabelText('规划按钮颜色')).toBeNull();

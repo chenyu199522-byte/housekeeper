@@ -49,6 +49,7 @@ import {updateSettlement} from './assistantSettlements';
 import { emptyState, emptyOffer, type RewardAccount, type RewardOffer, type RewardDdEvent, type RewardState } from './bank-rewards/types';
 import { migrateAlly300, validateState as validateRewards } from './bank-rewards/logic';
 import {checkEmptyDuplicate,prepareRewardAccount,prepareRewardOffer,validateRewardDdChange} from './assistantRewards';
+import {reconcileTasks} from './bank-rewards/tasks';
 import {accountChangeView,rewardChangeView} from './assistantQuery';
 
 type Row = Record<string, any>;
@@ -86,6 +87,16 @@ const depositBalances: Validator = v => Array.isArray(v) && v.length>0 && v.leng
 const componentReceipts: Validator = v => object(v) && Object.keys(v).length>0 &&
   Object.entries(v).every(([key,r])=>['dd','deposit'].includes(key) && object(r) &&
     Object.keys(r).every(k=>k==='date'||k==='cents') && date(r.date) && cents(r.cents) && r.cents>0);
+const taskTransactionId:Validator = v=>typeof v==='string'&&!!v.trim()&&v.length<=4096&&!/[\x00-\x1f\x7f]/.test(v);
+const taskStages:Validator = v=>Array.isArray(v)&&v.length<=200&&v.every(r=>object(r)&&
+  Object.keys(r).every(k=>['title','timing','date','endDate','afterDays','completedOn','remindDays'].includes(k))&&
+  name(r.title)&&['fixed','relative','range','unknown'].includes(r.timing)&&
+  ['date','endDate','completedOn'].every(k=>r[k]===undefined||date(r[k]))&&
+  ['afterDays','remindDays'].every(k=>r[k]===undefined||cents(r[k])));
+const taskLinks:Validator = v=>Array.isArray(v)&&v.length<=1000&&v.every(r=>object(r)&&
+  Object.keys(r).every(k=>['transactionId','role','cents'].includes(k))&&taskTransactionId(r.transactionId)&&
+  ['payout','cost'].includes(r.role)&&cents(r.cents)&&r.cents>0)&&
+  new Set(v.map(r=>r.transactionId)).size===v.length;
 const colors = oneOf('yellow', 'blue', 'green', 'pink', 'purple');
 const clock: Validator = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const nonemptyText: Validator = value => text(value) && !!value.trim();
@@ -142,6 +153,8 @@ const schemas: Record<string, {fields: Record<string, Validator>; required: stri
   vehicles:{fields:{model:name,purchaseDate:optionalDate,purchasePrice:money,purchaseOdometer:positive,initialOdometer:positive,preRecoveredAmount:money,notes:text},required:['model']},
   weeklyCardIncome:{fields:{date,platform:isWorkPlatform,amount:v=>money(v)&&v>0,accountId:name},required:['date','platform','amount']},
   rewardOffers: {fields: {
+    activityGroup:oneOf('jobs','long_term'),settlementMode:oneOf('single','quarterly'),
+    payoutAccountId:nullable(name),payoutKeyword:nullable(name),
     ddAmountMode:oneOf('total','per_deposit'),ddTargetDays:nullable(cents),cycleCreditCents:nullable(cents),
     additionalConditions:text,transactionGoal:nullable(cents),transactionMode:oneOf('total','periodic'),
     transactionCycleBasis:oneOf('opening','calendar','statement'),transactionCycleCount:nullable(cents),
@@ -158,14 +171,23 @@ const schemas: Record<string, {fields: Record<string, Validator>; required: stri
     bonusReceivedOn: nullable(date), bonusReceivedCents: nullable(cents), closedOn: nullable(date), minHoldDays: nullable(cents), notes: text, closureMethod: text, historyOnly: bool, minHoldOverride: bool, bonusNotes: text, closureNotes: text}, required: ['offerId','name','openedOn'], defaults: {bonusReceivedOn:null,bonusReceivedCents:null,closedOn:null,minHoldDays:null,notes:'',closureMethod:'',historyOnly:false,syncIncome:false,exchangeRate:null,incomeCurrency:'USD'}},
   rewardDd: {fields: {accountId: name,date,amountCents: v => cents(v) && v > 0,sourceNote:text,
     kind:oneOf('dd','debit','credit'),qualifiedDirectDeposit:bool}, required:['accountId','date','amountCents'],defaults:{sourceNote:''}},
+  rewardTasks: {fields:{
+    offerId:name,title:name,kind:oneOf('subscription','cashback','referral','resale','other'),
+    status:oneOf('active','paused','completed','cancelled'),startedOn:date,expectedCents:nullable(cents),
+    qualified:bool,receivedOn:nullable(date),receivedCents:nullable(cents),
+    costCents:nullable(cents),feeCents:nullable(cents),purchaseCents:nullable(cents),faceValueCents:nullable(cents),reference:nullable(name),periods:nullable(v=>cents(v)&&v>0),
+    notes:text,stages:taskStages,links:taskLinks,excludedIds:v=>Array.isArray(v)&&v.length<=1000&&v.every(taskTransactionId),
+    costAccountId:nullable(name),costKeyword:nullable(name),costDate:nullable(date),
+    payoutAccountId:nullable(name),payoutKeyword:nullable(name),payoutDate:nullable(date),entryId:nullable(name)
+  }, required:['offerId','title','kind','startedOn','expectedCents'],defaults:{status:'active',stages:[]}},
   rewardEntries: {fields: {offerId:name,kind:oneOf('earning','deposit','withdrawal'),date,amountCents:integer,title:text,notes:text}, required:['offerId','kind','date','amountCents'],defaults:{title:'',notes:''}},
 };
 const collectionModules = {todos:'todos',checklists:'checklists',events:'events',journal:'journal',books:'books',archives:'archives',habits:'habits',transactions:'transactions',subscriptions:'financeRecurring',budgets:'financeBudgets',goals:'financeGoals',debts:'financeDebts'};
 const profileModules = {accounts:'financeAccounts',reminders:'financeReminders',categories:'financeCategoryDefinitions',projects:'financeProjects',transfers:'financeAccountTransfers'};
-const rewardModules = {rewardOffers:'offers',rewardRules:'rules',rewardAccounts:'accounts',rewardDd:'ddEvents',rewardEntries:'entries'};
+const rewardModules = {rewardOffers:'offers',rewardRules:'rules',rewardAccounts:'accounts',rewardDd:'ddEvents',rewardEntries:'entries',rewardTasks:'tasks'};
 // Only collections covered by the assistant revision belong in its snapshot.
 const {users: _users, contacts: _contacts, vault: _vault, ...storeKeys} = COLLECTION_KEYS;
-const moduleNames = {todos:'看板便签',checklists:'清单',events:'日程',journal:'日记',books:'书架',archives:'档案',habits:'习惯',accounts:'资产卡片',reminders:'提醒事项',categories:'财务类别',projects:'财务项目',transactions:'收支',subscriptions:'长期订阅',budgets:'预算',goals:'目标',debts:'债务',workIncome:'工作收入',rewardOffers:'奖励活动',rewardRules:'开户资格规则',rewardAccounts:'奖励账户',rewardDd:'直存与消费记录',rewardEntries:'长期活动明细'};
+const moduleNames = {todos:'看板便签',checklists:'清单',events:'日程',journal:'日记',books:'书架',archives:'档案',habits:'习惯',accounts:'资产卡片',reminders:'提醒事项',categories:'财务类别',projects:'财务项目',transactions:'收支',subscriptions:'长期订阅',budgets:'预算',goals:'目标',debts:'债务',workIncome:'工作收入',rewardOffers:'奖励活动',rewardRules:'开户资格规则',rewardAccounts:'奖励账户',rewardDd:'直存与消费记录',rewardEntries:'长期活动明细',rewardTasks:'长期活动任务'};
 
 const appendFields:Record<string,Record<string,Validator>> = {
   journal:{content:nonemptyText}, books:{notes:nonemptyText},
@@ -520,7 +542,7 @@ function classifyTransaction(old:Row,data:Row,s:Snapshot):Row {
 function validateRow(module:string,row:Row,s:Snapshot,old?:Row) {
   const user=s.user,owned=(module:string)=>rowsFor(s,module).filter(r=>!r.userId||r.userId===user.id);
   if(old && ((module==='rewardDd' && old.accountId!==row.accountId) ||
-    (['rewardEntries','rewardAccounts','rewardRules'].includes(module) && old.offerId!==row.offerId))) throw Error('不能把已有奖励明细或账户移到其他活动或账户。');
+    (['rewardEntries','rewardAccounts','rewardRules','rewardTasks'].includes(module) && old.offerId!==row.offerId))) throw Error('不能把已有奖励明细或账户移到其他活动或账户。');
   if(['transactions','subscriptions','budgets'].includes(module)) {
     if(!user.financeCategoryDefinitions?.some(c=>c.id===row.category)) throw new Error('财务类别 ID 不存在。');
     if(row.projectId&&!user.financeProjects?.some(p=>p.id===row.projectId)) throw new Error('财务项目 ID 不存在。');
@@ -574,6 +596,8 @@ function validateRow(module:string,row:Row,s:Snapshot,old?:Row) {
   return row;
 }
 function duplicateCandidate(module:string,row:Row,other:Row):boolean {
+  if(module==='rewardTasks') return ['offerId','title','kind','startedOn','expectedCents','purchaseCents','costCents','faceValueCents','reference','notes','costAccountId','payoutAccountId']
+    .every(k=>(row[k]??'')===(other[k]??''));
   if(module==='rewardDd'&&(row.kind??'dd')!==(other.kind??'dd')) return false;
   if(module==='archives'||module==='reminders') return !!duplicateReason(module,row,other);
   if(module==='books') return duplicateBookKey(row)===duplicateBookKey(other);
@@ -614,8 +638,7 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
   const rewardsWillChange=batch.operations.some(op=>Object.hasOwn(rewardModules,op.module));
   if(rewardsWillChange && s.collections.bankRewards.filter(r=>r.userId===s.user.id).length>1)
     throw Error('此资料的奖励档案重复，请先核对。');
-  const linkedRewards=rewardsWillChange&&s.user.bankImport?.records.some(r=>r.rewardReceipt);
-  const initialRewards=linkedRewards||batch.operations.some(op=>op.module==='rewardOffers'&&op.action==='update')
+  const initialRewards=rewardsWillChange
     ?s.collections.bankRewards.find(r=>r.userId===s.user.id):undefined;
   const originalRewards=initialRewards?clone(initialRewards):undefined;
   let workChanged=false, skipped=0;
@@ -912,7 +935,7 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
           r.userId===s.user.id && legacySubscriptionOrigin(r as Transaction)?.planId===id)))
           throw new Error('订阅仍关联历史扣款，请先核对原关联。');
         if(op.module==='events' && target?.recurrence) throw new Error('重复日程需按系列范围在日程中核对。');
-        const isReward=op.module==='rewardDd'||op.module==='rewardEntries';
+        const isReward=op.module==='rewardDd'||op.module==='rewardEntries'||op.module==='rewardTasks';
         const parent=isReward && target?rewardParent(s.collections.bankRewards.find(r=>r.userId===s.user.id) as ReturnType<typeof emptyState>,op.module,target):undefined;
         if(op.action==='archive') {
           if(!old || archived) throw new Error('原记录已变化或已经归档。');
@@ -979,6 +1002,27 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
     const owned=!!collectionModules[op.module]||!!rewardModules[op.module];
     const patch=updatedFields(op,old,`assistant:${batch.batchId}:item:${index+1}`);
     let row:Row={...(op.module==='rewardOffers'?emptyOffer(s.user.id):clone(schemas[op.module].defaults||{})),...old,...patch,id,...(owned?{userId:s.user.id}:{})};
+    if(op.module==='rewardOffers'||op.module==='rewardTasks'){
+      for(const field of ['payoutAccountId','payoutKeyword','costAccountId']){
+        if(row[field]===null)delete row[field];
+        if(field!=='payoutKeyword'&&patch[field]&&!s.user.financeAccounts?.some(a=>a.id===patch[field]&&a.active&&!a.deleted))
+          throw Error('收付款账户不属于当前资料或不可用。');
+      }
+      if(op.module==='rewardOffers'&&row.activityType!=='long_term'&&(row.activityGroup||row.settlementMode))
+        throw Error('请选择长期活动或兼职平台。');
+    }
+    if(op.module==='rewardTasks'){
+      for(const field of ['receivedOn','receivedCents','periods','reference','costAccountId','costKeyword','costDate','payoutAccountId','payoutKeyword','payoutDate','entryId'])
+        if(row[field]===null)delete row[field];
+      if(patch.links!==undefined){
+        // Unlinking must survive subsequent auto-matching, including later imports of the same row.
+        const incoming=new Set<string>(row.links.map(link=>link.transactionId));
+        const blocked=new Set<string>(row.excludedIds??[]);
+        for(const prior of old?.links??[])if(!incoming.has(prior.transactionId))blocked.add(prior.transactionId);
+        for(const transactionId of incoming)blocked.delete(transactionId);
+        row.excludedIds=[...blocked];
+      }
+    }
     if(op.module==='transactions'&&patch.walletCardId!==undefined){
       const target=resolveWalletExpense(s.user,patch.walletCardId,row.date,'wallet:'+batchDigest+':'+(index+1));
       row.assetAccountId=target.accountId;
@@ -1051,8 +1095,8 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
     }
     if(op.module==='transfers'&&old&&!Object.hasOwn(patch,'distinctBankReceiptKeys')&&
       ['fromAccountId','toAccountId','amountCents','date'].some(field=>old[field]!==row[field]))delete row.distinctBankReceiptKeys;
-    if(!patch.cycleAnchor&&['todos','checklists','habits','archives','transactions','rewardOffers','rewardAccounts','rewardEntries'].includes(op.module)) row.createdAt=old?.createdAt||timestamp;
-    if(['checklists','archives','transactions','rewardOffers','rewardAccounts','rewardEntries'].includes(op.module)) row.updatedAt=timestamp;
+    if(!patch.cycleAnchor&&['todos','checklists','habits','archives','transactions','rewardOffers','rewardAccounts','rewardEntries','rewardTasks'].includes(op.module)) row.createdAt=old?.createdAt||timestamp;
+    if(['checklists','archives','transactions','rewardOffers','rewardAccounts','rewardEntries','rewardTasks'].includes(op.module)) row.updatedAt=timestamp;
     if(op.module==='books') row.addedAt=old?.addedAt||timestamp;
     if(['categories','projects'].includes(op.module)) row.order=old?.order??rows.length;
     if(op.module==='todos'&&!old) {row.x=op.data.x??(32+(index%4)*260);row.y=op.data.y??(32+Math.floor(index/4)*260);}
@@ -1100,7 +1144,7 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
         patch.walletProduct=walletView(s.user,profileNodeId(id),localDateKey()).product;
     }
     if(op.module==='countdowns'&&row.pinned) for(const other of rows) if(other!==row&&other.pinned) other.pinned=false;
-    const view=(record:Row)=>op.module==='rewardOffers'||op.module==='rewardAccounts'
+    const view=(record:Row)=>op.module==='rewardOffers'||op.module==='rewardAccounts'||op.module==='rewardTasks'
       ?{...rewardChangeView(op.module,record,patch),...(patch.opening&&{opening:clone(patch.opening)})}:op.module==='accounts'
         ?{...accountChangeView(s.user,s.collections.transactions as Transaction[],record as FinanceAssetAccount),
           ...(!old&&patch.walletProduct&&{walletProduct:patch.walletProduct}),...(!old&&patch.opened&&{opened:patch.opened})}:clone(record);
@@ -1108,8 +1152,20 @@ function applyBatch(s:Snapshot,batch:Batch,timestamp:string,batchDigest:string,r
   }
   const rewards=s.collections.bankRewards.find(r=>r.userId===s.user.id);
   if(rewards) {
+    if(rewardsWillChange&&(rewards.tasks?.length||originalRewards?.tasks?.length)){
+      // Resolve allocations once across the entire batch. A split payout need not balance mid-batch.
+      reconcileTasks(rewards as RewardState,s.user,s.collections.transactions as Transaction[],originalRewards as RewardState|undefined);
+      for(const op of operations){
+        if(op.module!=='rewardTasks'||op.action==='archive')continue;
+        const task=rewards.tasks?.find(t=>t.userId===s.user.id&&t.id===op.id);
+        if(!task)throw Error('活动任务未能读回，请重新核对。');
+        const earning=rewards.entries?.find(e=>e.userId===s.user.id&&e.offerId===task.offerId&&e.id===(task.entryId??'reward-task:'+task.id));
+        op.after={...rewardChangeView('rewardTasks',task,{}),...(op.action==='restore'?{archived:false}:{}),
+          earningId:earning?.id??null,earningCents:earning?.amountCents??null};
+      }
+    }
     validateRewards(rewards as any);
-    if(linkedRewards) protectLinkedRewardChanges(s.user.bankImport,originalRewards as ReturnType<typeof emptyState>,rewards as ReturnType<typeof emptyState>);
+    if(rewardsWillChange) protectLinkedRewardChanges(s.user.bankImport,originalRewards as ReturnType<typeof emptyState>,rewards as ReturnType<typeof emptyState>);
   }
   if(workChanged) {
     const state=s.collections.ubLedger.find(r=>r.userId===s.user.id) as any;
@@ -1411,7 +1467,7 @@ function undoSummary(receipt:AssistantEntryReceipt) {
   // in a backup. Only identify rows that actually changed, with scoped accounting fields.
   const nested:Record<string,Record<string,string>>={
     ubLedger:{vehicles:'vehicles',daily:'workIncome',weeklyCardIncome:'weeklyCardIncome',settlements:'settlements'},
-    bankRewards:{offers:'rewardOffers',rules:'rewardRules',accounts:'rewardAccounts',entries:'rewardEntries',ddEvents:'rewardDd'},
+    bankRewards:{offers:'rewardOffers',rules:'rewardRules',accounts:'rewardAccounts',entries:'rewardEntries',tasks:'rewardTasks',ddEvents:'rewardDd'},
     countdowns:{items:'countdowns'},cardFlow:{records:'flowRecords',nodes:'flowNodes'},
     calendarCategories:{items:'calendarCategories'},countdownCategories:{items:'countdownCategories'},
     archiveCatalogs:{categories:'archiveCategories',groups:'archiveGroups'},

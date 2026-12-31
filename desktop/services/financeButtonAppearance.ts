@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { User } from "../types";
 
-export const defaultBankRewardsName = "自助餐";
+export const defaultBankRewardsName = "额外收益";
 export function bankRewardsName(user: Pick<User, "bankRewardsName">) {
   const name = user.bankRewardsName;
   return typeof name === "string" && name.trim() ? name.trim() : defaultBankRewardsName;

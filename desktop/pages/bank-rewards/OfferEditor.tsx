@@ -73,7 +73,8 @@ export default function OfferEditor({
   onClose: () => void;
   onSaved: (s: RewardState) => void;
 }) {
-  const [existingAccount] = useState(() => rewardRepository.read(user.id).accounts
+  const [initialState] = useState(() => rewardRepository.read(user.id));
+  const [existingAccount] = useState(() => initialState.accounts
     .filter(a => a.offerId === initial.id && !a.historyOnly)
     .sort((a,b) => b.openedOn.localeCompare(a.openedOn))[0]);
   const [openedOn,setOpenedOn] = useState<string | null>(null);
@@ -121,6 +122,19 @@ export default function OfferEditor({
       onChange={(v) => set(key, v as never)}
     />
   );
+  const hasTasks = initialState.tasks?.some(t=>t.offerId===o.id);
+  const jobs = o.activityType==="long_term" && (o.activityGroup==='jobs'||hasTasks);
+  const accountChoices = (user.financeAccounts||[]).filter(a=>a.id===o.payoutAccountId||(!a.deleted&&a.active!==false));
+  const payoutFields = <>
+    <Field label={user.language==='en'?'Payout account':'收款账户'}>
+      <SettingsSelect aria-label={user.language==='en'?'Payout account':'收款账户'} value={o.payoutAccountId||''} onChange={e=>set('payoutAccountId',e.target.value||undefined)}>
+        <option value="">{user.language==='en'?'Not set':'待设置'}</option>
+        {o.payoutAccountId&&!accountChoices.some(a=>a.id===o.payoutAccountId)&&<option value={o.payoutAccountId} disabled>{user.language==='en'?'Account unavailable':'原账户已停用'}</option>}
+        {accountChoices.map(a=><option key={a.id} value={a.id} disabled={a.deleted||a.active===false}>{a.name}</option>)}
+      </SettingsSelect>
+    </Field>
+    {text("payoutKeyword",user.language==='en'?'Bank description keyword (optional)':'到账关键词（可选）',user.language==='en'?'Name on statement':'银行流水中的付款方名称')}
+  </>
   const ally = o.cycleAnchor === 'ally300_first_qualified_month';
   const base = isISO(previewDate) ? previewDate : todayISO(),
     byRedemption = o.depositDeadlineAnchor==='redemption',
@@ -148,7 +162,9 @@ export default function OfferEditor({
     try {
       if (!o.rewardCycleCount && o.ddAmountMode === 'per_deposit' && !o.ddCount) throw new Error('请填写合格 DD 最低笔数，或改选累计总额。');
       if(hasDdConflict(o))throw new Error('请先核对分期考核与 DD 最低笔数，选择保留的条件。');
-      const offer={...o};
+      const offer={...o,payoutKeyword:o.payoutKeyword?.trim()||undefined};
+      if(o.activityType!=='long_term')delete offer.activityGroup;
+      if(!jobs)delete offer.settlementMode;
       if(!offer.depositGoalCents) {
         delete offer.depositDeadlineAnchor;
         if(offer.rewardMode==='separate') offer.rewardMode='combined';
@@ -191,18 +207,26 @@ export default function OfferEditor({
         <ErrorNote error={error} />
       </header>
       <Field label="活动类型">
-        <SettingsSelect value={o.activityType || "one_time"} onChange={e => set("activityType", e.target.value as RewardOffer["activityType"])}>
-          <option value="one_time">一次性活动</option><option value="long_term">长期活动</option>
+        <SettingsSelect aria-label="活动类型" value={jobs?'jobs':o.activityType || "one_time"} disabled={!!hasTasks} onChange={e => {
+          const value=e.target.value;
+          setO(prev=>({...prev,activityType:value==='one_time'?'one_time':'long_term',activityGroup:value==='one_time'?undefined:value==='jobs'?'jobs':'long_term'}))
+        }}>
+          <option value="one_time">{user.language==='en'?'Bank bonuses':'银行开户奖励'}</option><option value="long_term">长期活动</option><option value="jobs">{user.language==='en'?'Side gigs':'兼职'}</option>
         </SettingsSelect>
       </Field>
       <div className="br-editor-scroll">
         {o.activityType === "long_term" ? <section className="br-section">
-          <h2>长期活动信息</h2>
+          <h2>{jobs?(user.language==='en'?'Side gig platform':'兼职平台'):'长期活动信息'}</h2>
           <div className="br-form-grid">
             {text("bankName", "机构 / 平台名称 *", "平台名称")}
             {text("productName", "活动名称 / 产品", "长期奖励活动")}
             <Field label="币种"><SettingsSelect value={o.currency} onChange={e => set("currency", e.target.value)}>{currencies.map(c => <option key={c}>{c}</option>)}</SettingsSelect></Field>
             <Field label="活动状态"><SettingsSelect value={o.activityStatus || "active"} onChange={e => set("activityStatus", e.target.value as RewardOffer["activityStatus"])}><option value="active">持续中</option><option value="paused">已暂停</option><option value="ended">已结束</option></SettingsSelect></Field>
+            {jobs&&<Field label={user.language==='en'?'Settlement':'结算方式'}><SettingsSelect aria-label="结算方式" value={o.settlementMode||'single'} onChange={e=>set('settlementMode',e.target.value as 'single'|'quarterly')}>
+              <option value="single">{user.language==='en'?'Individual payouts':'逐笔结算'}</option>
+              <option value="quarterly">{user.language==='en'?'Quarterly payout':'季度合并结算'}</option>
+            </SettingsSelect></Field>}
+            {payoutFields}
             <DateField label="活动开始日期" value={o.startsOn} onChange={v => set("startsOn",v)}/>
             <DateField label="活动结束日期" value={o.expiresOn} onChange={v => set("expiresOn",v)}/>
             {text("sourceUrl", "活动来源链接", "https://…")}
@@ -210,7 +234,7 @@ export default function OfferEditor({
             {text("notes", "备注", "活动说明", true)}
           </div>
           <EvidenceImages items={o.images} onChange={images=>set("images",images)}/>
-          <p className="br-hint">保存后逐笔记录收益、存入和提取。收益按明细累计，存提不计入收益；所有记录均独立于财务。</p>
+          <p className="br-hint">{jobs?(user.language==='en'?'Add projects under this platform. Count net earnings once received.':'在平台下添加项目，到账后统计净收益。'):(user.language==='en'?'Enter earnings when received.':'保存后点平台旁的加号，输入实际到账的收益。')}</p>
         </section> : <>
 
         <div className="br-editor-grid">
@@ -224,6 +248,7 @@ export default function OfferEditor({
                 {text("bankName", "机构 / 平台名称 *", "例如 Chase、购物平台")}
                 {text("productName", "活动名称 / 产品", "例如开户奖励、消费返现活动")}
                 {text("accountType", "账户类型", "支票账户 / 储蓄账户")}
+                {payoutFields}
                 <Field label="币种">
                   <SettingsSelect
                     value={o.currency}

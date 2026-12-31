@@ -96,7 +96,7 @@ const modules:Record<string,Descriptor> = {
   insurance:{source:'ub:insurance_records',fields:operatingFields+' startDate endDate paymentDate paymentAmount company notes',day:'paymentDate',accounts:'assetAccountId'},
   registrations:{source:'ub:registration_records',fields:operatingFields+' paymentDate startDate endDate notes',day:'paymentDate',accounts:'assetAccountId'},
   healthcareSubsidies:{source:'ub:healthcare_subsidies',fields:operatingFields+' year quarter receivedDate notes',day:'receivedDate',accounts:'assetAccountId'},
-  rewardOffers:{source:'rewards:offers',fields:'bankName productName activityType activityStatus accountType bonusCents currency startsOn expiresOn requirements monthlyFee archived '+
+  rewardOffers:{source:'rewards:offers',fields:'bankName productName activityType activityStatus activityGroup settlementMode payoutAccountId payoutKeyword accountType bonusCents currency startsOn expiresOn requirements monthlyFee archived '+
     'ddAmountCents ddAmountMode ddCount deadlineDays ddTargetDays rewardCycleCount cycleBasis cycleAnchor statementDay cycleDebitCents cycleCreditCents '+
     'payoutDays payoutAnchor payoutTiming payoutDayUnit additionalConditions minHoldDays feeNote feeMetric feeGoalCents feeBasis feeStatementDay feeFreeCycles '+
     'earlyClosePenalty applicationStatus deniedOn denialReason repeatable repeatIntervalMonths repeatAnchor docCheckedOn closureMethod '+
@@ -104,15 +104,17 @@ const modules:Record<string,Descriptor> = {
     'depositGoalCents depositDeadlineAnchor depositDeadlineDays depositHoldBasis depositHoldDays depositHoldMonths depositStartOffsetDays depositEndOffsetDays depositRestart '+
     'rewardMode ddBonusCents depositBonusCents depositRequiresDd',day:'startsOn'},
   rewardRules:{source:'rewards:rules',fields:'offerId kind months anchor description manualResult'},
-  rewardAccounts:{source:'rewards:accounts',fields:'name offerId openedOn promoRedeemedOn bonusReceivedOn bonusReceivedCents bonusSettled rewardStatus closedOn notes historyOnly depositBalances componentReceipts componentProgress ally300 periods periodRanges additionalConditionsMetOn qualifyingTransactions minHoldDays minHoldOverride closureMethod',day:'openedOn',accounts:'id'},
+  rewardAccounts:{source:'rewards:accounts',fields:'name offerId openedOn promoRedeemedOn payoutTransactionId bonusReceivedOn bonusReceivedCents bonusSettled rewardStatus closedOn notes historyOnly depositBalances componentReceipts componentProgress ally300 periods periodRanges additionalConditionsMetOn qualifyingTransactions minHoldDays minHoldOverride closureMethod',day:'openedOn',accounts:'id'},
   rewardDd:{source:'rewards:ddEvents',fields:'kind date accountId amountCents sourceNote qualifiedDirectDeposit',day:'date',accounts:'accountId'},
-  rewardEntries:{source:'rewards:entries',fields:'offerId kind date title amountCents notes',day:'date'},
+  rewardTasks:{source:'rewards:tasks',fields:'offerId bankName currency title kind status startedOn qualified receivedOn receivedCents expectedCents costCents feeCents purchaseCents faceValueCents reference periods notes stages earningId earningCents '+
+    'payoutAccountId costAccountId payoutKeyword costKeyword payoutDate costDate links excludedIds entryId createdAt updatedAt',day:'startedOn',accounts:'payoutAccountId costAccountId'},
+  rewardEntries:{source:'rewards:entries',fields:'offerId kind date title amountCents payoutTransactionId notes',day:'date'},
 };
 
 function supportedFilters(module:string) {
   const d = modules[module], fields = d.fields.split(' ');
   return ['id','query','limit','offset',...(d.day ? (['flowActivity','walletCards','cardEligibility','taxAnnual','payrollPeriods','workDaySummary'].includes(module) ? ['date'] : ['date','from','to']) : []),
-    ...(module==='walletCards' ? ['archived','merchant','amountCents','channel'] : []),...(module==='rewardAccounts'||module==='rewardRules' ? ['offerId'] : []),
+    ...(module==='walletCards' ? ['archived','merchant','amountCents','channel'] : []),...(['rewardAccounts','rewardRules','rewardTasks','rewardEntries'].includes(module) ? ['offerId'] : []),
     ...(d.accounts ? ['accountId'] : []),...(fields.includes('platform') ? ['platform'] : []),...(fields.includes('vehicleId') ? ['vehicleId'] : [])];
 }
 
@@ -128,6 +130,7 @@ export function assistantQueryCapabilities(external=false) {
       minutes:'hourlyMinutes and platformMinutes sum recorded durations separately. Platforms or jobs may overlap. Do not claim a unique elapsed total.',
       timeReview:'overlapMinutes measures local clock windows only. includesPlatformWindow indicates a possible online window, not continuous work. Do not infer missing times or break positions. Keep earnings unchanged.',
       receipts:'linkedPayReceivedCents uses existing income by posting date. paidOnDateCents uses recorded settlements. outstandingCents uses current allocations to this work day, null if unknown.'}:{}),
+    ...(key==='rewardTasks'?{amount:'Task expectations are not actual income. Match links by transactionId. Do not create another transaction for a received payout.',dateScope:'startedOn',stages:nestedFields.stages.split(' '),links:nestedFields.links.split(' ')}:{}),
     ...(key==='pointAccounts'?{balance:'points includes includedEstimate; never add them together'}:{}),
     ...(key==='walletCards'?{walletProducts:walletProducts.map(({key,name,type})=>({key,name,type})),offerComparison:{
       required:['merchant'],optional:['amountCents','channel'],channels:['store','online'],currency:'USD',
@@ -230,7 +233,18 @@ function selectedRows(user:User, q:Request, anchor:string,refs?:OfferRefs):Row[]
     const state=states[0] as RewardState|undefined;
     if(!state) return [];
     const belongs=(r:Row)=>r.userId===user.id;
-    if(field==='rules') return state.rules.filter(r=>belongs(r)&&(!q.offerId||q.offerId===r.offerId));
+    if(field==='tasks') {
+      const offers=new Map(state.offers.filter(belongs).map(o=>[o.id,o]));
+      const entries=new Map(state.entries?.filter(belongs).map(e=>[e.id,e]));
+      return (state.tasks??[]).filter(t=>belongs(t)&&offers.has(t.offerId)&&(!q.offerId||t.offerId===q.offerId)).map(task=>{
+        const offer=offers.get(task.offerId)!;
+        const candidate=entries.get(task.entryId??'reward-task:'+task.id);
+        const earning=candidate?.offerId===task.offerId&&candidate.kind==='earning'?candidate:null;
+        return {...task,bankName:offer.bankName,currency:offer.currency,
+          earningId:earning?.id??null,earningCents:earning?.amountCents??null};
+      });
+    }
+    if(field==='rules'||field==='entries') return (state[field]||[]).filter(r=>belongs(r)&&(!q.offerId||q.offerId===r.offerId));
     if(field!=='accounts') return (state[field]||[]).filter(belongs);
     const offers=new Map(state.offers.filter(belongs).map(o=>[o.id,o]));
     const scoped={...state,ddEvents:state.ddEvents.filter(belongs)};
@@ -320,6 +334,7 @@ function selectedRows(user:User, q:Request, anchor:string,refs?:OfferRefs):Row[]
 const offerFields='title merchant category state start end channel rateBps rewardCents minCents capCents remainingCents remainingUses reviewReason';
 const nestedFields:Record<string,string>={base:Object.keys(studioLimits).join(' '),narrow:Object.keys(studioLimits).join(' '),benefits:'id title kind sub detail value period limitCents amountCents used origin date uncertain optional sources',sources:'key amountCents',officialSources:'title url',
   offers:offerFields,offerMatches:offerFields+' cardOfferId eligible savingsCents reason',
+  stages:'title timing date endDate afterDays completedOn remindDays',links:'transactionId role cents',
   schedule:'start end breakMinutes',
   hourlyJobs:'jobId name shiftCount minutes grossCents',
   rideSegments:'id start end minutes amountCents',
@@ -380,7 +395,7 @@ export function accountChangeView(user:User,rows:Transaction[],account:FinanceAs
 
 /** Use the same allowlist and redaction for the two sides of a reward preview.
  * Evidence images, promo codes and unrelated metadata stay in the local row. */
-export function rewardChangeView(module:'rewardOffers'|'rewardAccounts',row:Row,patch:Row) {
+export function rewardChangeView(module:'rewardOffers'|'rewardAccounts'|'rewardTasks',row:Row,patch:Row) {
   return project(row,['id',...modules[module].fields.split(' '),...Object.keys(patch)],true);
 }
 

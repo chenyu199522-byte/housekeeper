@@ -314,8 +314,15 @@ export function buildAssetFlow(user:User,transactions:Transaction[],plans:Financ
     points.add(row,target,posting);
     expenses.set(id,row);
   }
+  let nettedCostCents=0;
   for (const row of statement.rows) {
     if (row.type!=='expense') continue;
+    const cost=projected.settledCosts.get(row.id);
+    if (cost && cost===Math.round(row.amount*100)) {
+      // The confirmed project's earning has already absorbed this exact purchase.
+      nettedCostCents+=cost;
+      continue;
+    }
     if (row.amount!==0) expenseCount++;
     const isSubscription=subscriptionPayments.has(row.id) || !!legacySubscriptionOrigin(row);
     const counted=new Set<string>(), kind=row.category==='food'&&!isSubscription?rewardCategory(user,row):expenseCategory(row.category,isSubscription);
@@ -353,6 +360,6 @@ export function buildAssetFlow(user:User,transactions:Transaction[],plans:Financ
   const expenseRows=[...expenses.values()];
   points.finish(expenseRows);
   const incomeTotal=incomeRows.reduce((v,row)=>v+row.cents,0);
-  const expenseTotal=Math.round(statement.expense*100);
+  const expenseTotal=Math.round(statement.expense*100)-nettedCostCents;
   return {...(dailyRoutes.length?{dailyRoutes}:{}),incomes:incomeRows,expenses:expenseRows,incomeTotal,expenseTotal,net:incomeTotal-expenseTotal,expenseCount,excludedCurrencyCount,possibleOverlapCount};
 }

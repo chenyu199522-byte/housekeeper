@@ -25,7 +25,7 @@ export function configureDisplayLanguage(language:string,user?:User|null){
   lastUser=user??null
   if(!user)return
   for(const name of [user.username,user.bankRewardsName,...(user.financeAccounts??[]).map(a=>a.name),...(user.cardFlow?.nodes??[]).map(n=>n.name)]){
-    if(typeof name==='string'&&han.test(name)&&name!=='自助餐'&&name!=='金羊毛'&&name!=='我的资料')personal.add(name.trim())
+    if(typeof name==='string'&&han.test(name)&&name!=='额外收益'&&name!=='自助餐'&&name!=='金羊毛'&&name!=='我的资料')personal.add(name.trim())
   }
 }
 function fragment(s:string){
