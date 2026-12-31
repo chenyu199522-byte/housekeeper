@@ -4,13 +4,15 @@
 
 **Tell your assistant about your day in one message.** Housekeeper keeps track of spending, card benefits, income from multiple jobs, journal entries and habits. Use the Windows or Mac app on its own, or run **Luna**, the headless edition, on a Linux computer your assistant can access.
 
-> I worked three hours at the warehouse and three at the corner store. I drove for Uber for three hours, made $70 and drove 42 miles. Check off my eight-hour work goal and write “Too much going on today. I'm tired.” in my journal.
+## New in 1.0.13 · Extra earnings
 
-Once you’ve set up your jobs and habits, your assistant can log both shifts, record earnings and mileage, check off the habit once and save your words. Estimated pay stays separate from deposits. The assistant can ask for a missing pay rate or clarify which card you used when two offers match. You can change your [personal rules](luna/PREFERENCES.md).
+Open **Finance → Extra earnings** to see bank bonuses, recurring rewards and side gigs together. In this example, four payouts total **\$460**. The two gift cards cost **\$115**, leaving **\$345** in expected profit. Select a screenshot to enlarge it.
+
+[![All activities grouped by type, with upcoming payouts and recent earnings](docs/images/extra-earnings-en.webp)](docs/images/extra-earnings-en.webp)
+
+[Funds calendar](#funds-calendar) · [Side gigs](#side-gigs) · [Recurring rewards](#recurring-rewards) · [Bank bonuses](#bank-bonuses) · [Release notes](docs/releases/v1.0.13.md)
 
 ## Download 1.0.13
-
-Track bank bonuses, recurring rewards and side projects in **Extra earnings**. Switch to the calendar for upcoming payouts. Cash flow and annual records use realized profit after costs and fees. [Release notes](docs/releases/v1.0.13.md).
 
 On Windows and Mac, open **Settings → Automatic backup and sync** to export an encrypted finance file. You can review balances in a read-only snapshot or include transactions and preview a merge before confirming it. You choose how to transfer the file.
 
@@ -37,6 +39,10 @@ Housekeeper now suggests a daily bank import range, follows explicit bank postin
 The desktop app supports English and Simplified Chinese. The Windows installer is unsigned. The Mac builds have an ad hoc signature only, without Developer ID signing or Apple notarization. Your system may block the app. Verify the download and keep system protections enabled.
 
 ## A day with Dot and Luna
+
+> I worked three hours at the warehouse at $20 an hour, then three at the corner store at $18 an hour. I drove for Uber for three hours, about 60 miles, and earned $90 with $15 in tips. Check off my eight-hour work goal and save a journal entry.
+
+Once you’ve set up your jobs and habits, your assistant can log both shifts, record earnings and mileage, check off the habit once and save your words. Estimated pay stays separate from deposits. The assistant can ask for a missing pay rate or clarify which card you used when two offers match. You can change your [personal rules](luna/PREFERENCES.md).
 
 Three jobs, nine hours, a journal entry and a habit check-in in one message. Dot showed both possible totals, depending on whether the $90 included the $15 tip. The test ledger recorded estimated earnings without creating a bank deposit. The bank bonuses at the end still needed verification.
 
@@ -70,6 +76,30 @@ Back up before upgrading. Windows and Mac can [restore each other’s desktop ba
 Under Settings → Auto Backup & Sync → Folder backups, choose a local folder, a synced folder or removable storage. Back up one profile or all profiles every 1–168 hours and keep 1–100 copies. Check upload completion in your cloud client.
 
 The desktop views below use sample records with some localized names and labels. Select an image to view it at full size.
+
+## Funds calendar
+
+Switch **All activities** to **Calendar** and pick a date to see the payout account and expected profit. A gift card payout is due May 14, a subscription starts billing May 16, and a cash back reward needs checking May 18. Scheduled payouts stay out of income until received.
+
+[![May calendar with the May 14 gift card payout and its destination account selected](docs/images/earnings-calendar-en.webp)](docs/images/earnings-calendar-en.webp)
+
+## Side gigs
+
+Track individual gift card sales or group cash back into quarterly payouts. The Brew card cost **\$75** and sold for **\$90**. Once paid, only **\$15** counts as income in cash flow and annual tax records. Housekeeper automatically links a matching bank deposit when the match is unique. Ambiguous matches stay open for review. Linked deposits and costs are counted once.
+
+[![Expanded gift card sales, quarterly cash back and a trial subscription, with the resale margin shown](docs/images/side-projects-en.webp)](docs/images/side-projects-en.webp)
+
+## Recurring rewards
+
+When a referral bonus or reward arrives, select **＋** next to the platform and enter the amount received. Here, **\$8** goes straight into today’s earnings without a separate withdrawal entry.
+
+[![Quick entry for an eight-dollar reward received today](docs/images/recurring-rewards-en.webp)](docs/images/recurring-rewards-en.webp)
+
+## Bank bonuses
+
+Expand a bonus to see direct deposits, debit card spending and remaining requirements for each period. The details show payouts received, the holding period and the payout account. Check eligibility and terms with the bank.
+
+[![Bank bonus requirements by period and a partial payout under review](docs/images/bank-offers-en.webp)](docs/images/bank-offers-en.webp)
 
 ## Wallet
 
@@ -112,12 +142,6 @@ See which expenses have posted and which subscription payments are still ahead.
 Use past opening and closing dates and your own rules to estimate when you might be eligible to apply again or receive a welcome bonus.
 
 [![Card application planning](docs/images/planner-en.png)](docs/images/planner-en.png)
-
-## Bank bonuses
-
-Track deposit requirements, deadlines and payouts. Confirm terms and eligibility with the issuer.
-
-[![Bank bonuses](docs/images/bank-offers-en.png)](docs/images/bank-offers-en.png)
 
 Housekeeper also includes work income, reminders, a calendar, a journal, habits, a bookshelf and archives. Personalization settings let you change the local display name and icon.
 

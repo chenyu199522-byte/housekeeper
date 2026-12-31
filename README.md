@@ -6,13 +6,19 @@
 
 **Tell your AI assistant about your day in one message.** Housekeeper tracks spending, card benefits, income from multiple jobs, journal entries and habits. Use the Windows or Mac app on its own, or ask an authorized assistant to set up Luna on Linux and log entries through conversation.
 
-> 今天在仓库干了 3 小时，时薪 20 美元。便利店 3 小时，时薪 18 美元。晚上跑了 3 小时 Uber，约 60 英里，收入 90 美元，小费 15 美元。帮我给「工作满 8 小时」打卡，再记篇日记。
->
-> I worked three hours at the warehouse at $20 an hour, then three at the corner store at $18 an hour. I drove for Uber for three hours, about 60 miles, and earned $90 with $15 in tips. Check off my eight-hour work goal and save a journal entry.
+## 1.0.13 · 额外收益 · Extra earnings
+
+打开 **财务中心 → 额外收益**，一起看银行开户奖励、长期活动和兼职。示例中，4 笔待到账共 **\$460**，扣除两张礼品卡的 **\$115** 买入成本，预计净赚 **\$345**。点击图片可放大。
+
+Open **Finance → Extra earnings** to see bank bonuses, recurring rewards and side gigs together. In this example, four payouts total **\$460**. The two gift cards cost **\$115**, leaving **\$345** in expected profit. Select a screenshot to enlarge it.
+
+| 中文 · 全部活动 | English · All activities |
+| --- | --- |
+| [![全部活动按银行开户奖励、长期活动和兼职分组，右侧列出近期安排和最近收益](docs/images/extra-earnings.webp)](docs/images/extra-earnings.webp) | [![All activities grouped by type, with upcoming payouts and recent earnings](docs/images/extra-earnings-en.webp)](docs/images/extra-earnings-en.webp) |
+
+[资金日历 / Funds calendar](#资金日历--funds-calendar) · [兼职 / Side gigs](#兼职--side-gigs) · [长期活动 / Recurring rewards](#长期活动--recurring-rewards) · [银行开户奖励 / Bank bonuses](#银行开户奖励--bank-bonuses) · [更新公告 / Release notes](docs/releases/v1.0.13.md)
 
 ## 下载 · Download 1.0.13
-
-在「财务中心 → 额外收益」查看银行开户奖励、长期活动和兼职，切换日历跟进到账。已到账兼职按实收减成本和手续费汇总。详见[更新公告](docs/releases/v1.0.13.md)。
 
 Windows 和 Mac 新增「设置 → 自动备份与同步 → 财务精简包」。可以导出加密的余额快照，或连同流水一起导出。仅资产包只供核对，含流水的包预览确认后才会合并。文件由你自行传递。详见[财务精简包说明](docs/finance-lite-v1.md)。
 
@@ -48,6 +54,10 @@ The desktop app supports English and Simplified Chinese. Windows installers are 
 
 ## 一段话，三份工作 · Three jobs in one message
 
+> 今天在仓库干了 3 小时，时薪 20 美元。便利店 3 小时，时薪 18 美元。晚上跑了 3 小时 Uber，约 60 英里，收入 90 美元，小费 15 美元。帮我给「工作满 8 小时」打卡，再记篇日记。
+>
+> I worked three hours at the warehouse at $20 an hour, then three at the corner store at $18 an hour. I drove for Uber for three hours, about 60 miles, and earned $90 with $15 in tips. Check off my eight-hour work goal and save a journal entry.
+
 这次试用里，Dot 把三份工作分别记入 Luna 测试账本，合计 9 小时。它先按小费另计，暂记收入 $219，并提醒用户如果 $90 已含小费，合计应为 $204。助手另存了日记和打卡，等用户说清个人卡还是商务卡再加卡。
 
 In this trial, Dot logged three jobs totaling nine hours in a separate Luna test ledger. The total was $219 if the $15 tip was extra, or $204 if it was already included in the $90. Dot saved the journal entry and habit check-in and asked which Platinum card to add.
@@ -69,6 +79,46 @@ The English image is a condensed translation. The bank bonuses were still under 
 
 左侧中文，右侧英文。点击图片可放大。以下桌面图使用演示资料，部分示例名称和标签已翻译，实际界面措辞可能略有不同。<br>
 Chinese on the left, English on the right. Select any image to enlarge it. The desktop views use sample data. Some names and labels were translated for this gallery. In-app wording may vary.
+
+### 资金日历 · Funds calendar
+
+在「全部活动」切到「日历」，点一天就能查看收款账户和预计利润。图中 5 月 14 日有一笔回款，16 日是订阅首扣，18 日要核对返现。预计金额不会提前计入收入。
+
+Switch **All activities** to **Calendar** and pick a date to see the payout account and expected profit. A gift card payout is due May 14, a subscription starts billing May 16, and a cash back reward needs checking May 18. Scheduled payouts stay out of income until received.
+
+| 中文 · 资金日历 | English · Funds calendar |
+| --- | --- |
+| [![5 月资金日历，选中 14 日查看礼品卡回款和收款账户](docs/images/earnings-calendar.webp)](docs/images/earnings-calendar.webp) | [![May calendar with the May 14 gift card payout and its destination account selected](docs/images/earnings-calendar-en.webp)](docs/images/earnings-calendar-en.webp) |
+
+### 兼职 · Side gigs
+
+礼品卡可以逐笔收款，购物返现可以按季度合并结算。图中 Brew 礼品卡买入 **\$75**，售出 **\$90**。到账后，收支流向和税表管理中心只计 **\$15** 净收益。银行回款能唯一匹配时自动关联，有歧义的留待核对。已关联的回款和成本不会重复计算。
+
+Track individual gift card sales or group cash back into quarterly payouts. The Brew card cost **\$75** and sold for **\$90**. Once paid, only **\$15** counts as income in cash flow and annual tax records. Housekeeper automatically links a matching bank deposit when the match is unique. Ambiguous matches stay open for review. Linked deposits and costs are counted once.
+
+| 中文 · 兼职 | English · Side gigs |
+| --- | --- |
+| [![展开礼品卡转售、季度返现和试用订阅，查看买入价、售出价和预计净利润](docs/images/side-projects.webp)](docs/images/side-projects.webp) | [![Expanded gift card sales, quarterly cash back and a trial subscription, with the resale margin shown](docs/images/side-projects-en.webp)](docs/images/side-projects-en.webp) |
+
+### 长期活动 · Recurring rewards
+
+推荐奖励或会员返现到手后，点平台旁的 **＋**，输入实收金额即可。图中正在登记今天收到的 **\$8**，无需再记一次提现。
+
+When a referral bonus or reward arrives, select **＋** next to the platform and enter the amount received. Here, **\$8** goes straight into today’s earnings without a separate withdrawal entry.
+
+| 中文 · 长期活动 | English · Recurring rewards |
+| --- | --- |
+| [![在平台旁点击加号，直接填写今天到账的 8 美元](docs/images/recurring-rewards.webp)](docs/images/recurring-rewards.webp) | [![Quick entry for an eight-dollar reward received today](docs/images/recurring-rewards-en.webp)](docs/images/recurring-rewards-en.webp) |
+
+### 银行开户奖励 · Bank bonuses
+
+展开开户奖励，逐期核对工资直存、借记卡消费和剩余条件。右侧显示已到账金额、持有期和收款账户。活动资格及条款以银行确认为准。
+
+Expand a bonus to see direct deposits, debit card spending and remaining requirements for each period. The details show payouts received, the holding period and the payout account. Check eligibility and terms with the bank.
+
+| 中文 · 银行开户奖励 | English · Bank bonuses |
+| --- | --- |
+| [![银行开户奖励分期进度和分笔到账核对](docs/images/bank-offers.webp)](docs/images/bank-offers.webp) | [![Bank bonus requirements by period and a partial payout under review](docs/images/bank-offers-en.webp)](docs/images/bank-offers-en.webp) |
 
 ### 我的卡夹 · Wallet
 
@@ -139,16 +189,6 @@ Use past opening and closing dates and your own rules to estimate when you might
 | 中文 · 申请规划 | English · Card application planning |
 | --- | --- |
 | [![中文 · 申请规划](docs/images/planner.png)](docs/images/planner.png) | [![English · Card application planning](docs/images/planner-en.png)](docs/images/planner-en.png) |
-
-### 银行开户奖励 · Bank bonuses
-
-查看合格入账要求、截止日期和奖励进度。资格、条款和到账情况以银行确认为准。
-
-Track deposit requirements, deadlines and payouts. Confirm terms and eligibility with the issuer.
-
-| 中文 · 银行开户奖励 | English · Bank bonuses |
-| --- | --- |
-| [![中文 · 银行开户奖励](docs/images/bank-offers.png)](docs/images/bank-offers.png) | [![English · Bank bonuses](docs/images/bank-offers-en.png)](docs/images/bank-offers-en.png) |
 
 ## 插件 · Card Offers for Chrome
 
