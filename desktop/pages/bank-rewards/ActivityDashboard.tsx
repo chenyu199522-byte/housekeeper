@@ -116,22 +116,39 @@ export function activityDashboard(rows:Row[],state:RewardState,today:string,curr
   const subtotal=(amounts:Array<number|null>)=>amounts.some(c=>c==null)?null:amounts.reduce((s,c)=>s+(c||0),0)
   const gross=subtotal(unsettled.map(e=>e.amount))
   const net=subtotal(unsettled.map(e=>e.view?.netCents??null))
+  // Use the same unpaid sales as the gross figure. A subscription, a rebate's
+  // purchase basis and a selling fee are not capital tied up in resale stock.
+  const sales=unsettled.filter(e=>e.task?.kind==='resale')
+  const principal=sales.reduce((sum,e)=>sum+(e.view?.costCents??0),0)
+  const missingCosts=sales.filter(e=>e.view?.costCents==null).length
   const totals={
     one_time:{total:bank.total,month:bank.monthTotal,pending:bankPending,profit:bankPending,count:bank.receivedCount},
     long_term:{total:recurring.total,month:recurring.month,pending:0,profit:0,count:recurring.count},
-    jobs:{total:jobs.total,month:jobs.month,pending:gross,profit:net,count:jobs.count},
+    jobs:{total:jobs.total,month:jobs.month,pending:gross,profit:net,count:jobs.count,principal,missingCosts},
     overview:{total:bank.total+recurring.total+jobs.total, month:bank.monthTotal+recurring.month+jobs.month,
       pending:gross==null?null:bankPending+gross, profit:net==null?null:bankPending+net,
       count:bank.receivedCount+recurring.count+jobs.count},
   }
   const amounts=new Map(all.map(o=>[o.id,o]))
+  // The earning already contains the realized net for its task. Never add the
+  // gross bank credit, the cost or the quarterly settlement as a second event.
+  const taskByEntry=new Map((state.tasks||[]).filter(t=>t.entryId&&t.userId===state.userId).map(t=>[t.entryId,t]))
   const recent=[
-    ...(state.entries||[]).filter(e=>e.kind==='earning'&&e.userId===state.userId&&amounts.has(e.offerId))
-      .map(e=>({o:amounts.get(e.offerId)!,cents:e.amountCents,date:e.date,accountId:undefined})),
-    ...state.accounts.filter(a=>a.userId===state.userId&&amounts.has(a.offerId))
-      .flatMap(a=>actualReceipts(a).map(e=>({o:amounts.get(a.offerId)!,cents:e.cents,date:e.date,accountId:a.id})))
+    ...(state.entries||[]).filter(e=>e.kind==='earning'&&e.userId===state.userId&&amounts.get(e.offerId)?.activityType==='long_term')
+      .map(e=>({o:amounts.get(e.offerId)!,cents:e.amountCents,date:e.date,accountId:undefined,task:taskByEntry.get(e.id)})),
+    ...state.accounts.filter(a=>a.userId===state.userId&&amounts.has(a.offerId)&&amounts.get(a.offerId)?.activityType!=='long_term')
+      .flatMap(a=>actualReceipts(a).map(e=>({o:amounts.get(a.offerId)!,cents:e.cents,date:e.date,accountId:a.id,task:undefined})))
   ].sort((a,b)=>b.date.localeCompare(a.date))
   return {entries,agenda:agenda.filter(e=>isISO(e.date)).sort(byDate),recent,totals}
 }
 export type Dashboard=ReturnType<typeof activityDashboard>
 export type ActivityGroup=keyof Dashboard['totals']
+
+/** Filter the calendar and both side panels without changing totals or excluding archived receipts. */
+export function calendarDashboard(model:Dashboard,state:RewardState,group:ActivityGroup):Dashboard{
+  if(group==='overview')return model
+  const ids=new Set(state.offers.filter(o=>o.userId===state.userId&&
+    (o.activityType!=='long_term'?'one_time':isJobOffer(state,o)?'jobs':'long_term')===group).map(o=>o.id))
+  return {...model,agenda:model.agenda.filter(e=>ids.has(e.row.o.id)),
+    entries:model.entries.filter(e=>ids.has(e.item.r.o.id)),recent:model.recent.filter(e=>ids.has(e.o.id))}
+}

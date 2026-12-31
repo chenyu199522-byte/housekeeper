@@ -3,7 +3,7 @@ import SettingsSelect from "../../components/SettingsSelect";
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {
   ArrowDownLeft, ArrowLeft, BriefcaseBusiness, ChevronRight, ChevronsUpDown, ChevronsDownUp, CornerDownLeft,
-  Ellipsis, ExternalLink, History, Info, Landmark, PencilLine, Plus, Search, Trash2, X
+  Ellipsis, ExternalLink, History, Info, PencilLine, Plus, Search, Trash2, X
 } from "lucide-react";
 import "./GoldenLong.css";
 import "./RewardTasks.css";
@@ -16,6 +16,7 @@ import { BankMark, currencies, DateField, ErrorNote, Field, Modal, NumberField }
 import {language, settlement, shortDate, taskSummary, type TaskMoney} from './RewardTaskLabels';
 import {TaskPanel, TaskRow} from './RewardTaskPanel';
 import {PayoutDialog, RewardTaskEditor, emptyTask} from './RewardTaskEditor';
+import {PayoutCard} from './PayoutCard';
 
 const kinds:Record<EntryKind,string>={earning:'收益',deposit:'存入',withdrawal:'提取'};
 const enKinds:Record<EntryKind,string>={earning:'Earnings',deposit:'Deposit',withdrawal:'Withdrawal'};
@@ -182,7 +183,6 @@ export default function LongTermActivities({user,state,today,jobs,currency,setCu
     catch(e){setError((e as Error).message);}
     finally{setBusy(false);submitting.current=false;}
   }
-  const accountName=(id?:string)=>user.financeAccounts?.find(a=>a.id===id)?.name||t('待设置','Not set');
   const close=()=>show();
   const scopeTitle=jobs?t('全部兼职','Side jobs'):title;
   const empty=t('暂无匹配的活动','No matching activities');
@@ -242,7 +242,7 @@ export default function LongTermActivities({user,state,today,jobs,currency,setCu
                 </strong>
                 <button type="button" className="gfl-account" title={t('修改收款账户','Change payout account')}
                   aria-label={t('收款账户 ','Payout account ')+o.bankName} onClick={()=>show({action:'account',offer:o})}>
-                  {!jobs&&<Landmark size={15}/>}{accountName(o.payoutAccountId)}
+                  <PayoutCard user={user} accountId={o.payoutAccountId} compact/>
                 </button>
                 <div className="gfl-row-actions">
                   <button type="button" className="gfl-icon gfl-quick" aria-label={(jobs?t('新增项目 ','Add project '):t('新增收益 ','Add earnings '))+o.bankName}
@@ -297,7 +297,7 @@ export default function LongTermActivities({user,state,today,jobs,currency,setCu
         {dialog.offer.sourceUrl&&<a href={dialog.offer.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink size={16}/>{t('活动链接','Offer link')}</a>}
         {dialog.offer.referralUrl&&<a href={dialog.offer.referralUrl} target="_blank" rel="noreferrer"><ExternalLink size={16}/>{t('推荐链接','Referral link')}</a>}
         <button type="button" onClick={()=>{close();onEdit(dialog.offer);}}><PencilLine size={16}/>{t('编辑平台','Edit platform')}</button>
-        <button type="button" onClick={()=>show({action:'account',offer:dialog.offer})}><Landmark size={16}/>{t('收款账户','Payout account')} · {accountName(dialog.offer.payoutAccountId)}</button>
+        <button type="button" onClick={()=>show({action:'account',offer:dialog.offer})}><PayoutCard user={user} accountId={dialog.offer.payoutAccountId} caption={t('收款账户','Payout account')}/></button>
         <button type="button" onClick={()=>show({action:'entry',entry:makeEntry(dialog.offer,'earning',today)})}><History size={16}/>{t('补记历史记录','Add historical record')}</button>
         <button type="button" className="br-danger-button" onClick={()=>{close();onDelete(dialog.offer);}}><Trash2 size={16}/>{t('删除平台','Delete platform')}</button>
       </div>

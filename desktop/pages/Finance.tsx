@@ -282,12 +282,14 @@ const Finance: React.FC<FinanceProps> = ({ user }) => {
     const range=monthRange(today);
     setStartDate(range.start);setEndDate(range.end);
   },[today,rangePreset]);
-  const selectAdjacentMonth = (direction: -1 | 1) => {
-    const range = monthRange(shiftMonth(startDate, direction));
+  const selectMonth = useCallback((month:string) => {
+    if(!/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/.test(month))return;
+    const range = monthRange(month+'-01');
     setStartDate(range.start);
     setEndDate(range.end);
     setRangePreset(range.start.slice(0, 7) === today.slice(0, 7) ? "thisMonth" : "custom");
-  };
+  },[today]);
+  const selectAdjacentMonth = (direction: -1 | 1) => selectMonth(shiftMonth(startDate,direction).slice(0,7));
   const [rangeDraft, setRangeDraft] = useState<FinanceRangeDraft | null>(null);
   const wheelRef = useRef<DateWheelHandle>(null);
   const readRangeDraft = (draft: FinanceRangeDraft) => ({
@@ -998,38 +1000,33 @@ const Finance: React.FC<FinanceProps> = ({ user }) => {
       <Plus size={14} /> {t("quickEntry", lang)}
     </button>
   );
-  const previousMonthButton = (
-    <UBButton aria-label="上个月" title="上个月" disabled={startDate.slice(0, 7) <= '0001-01'} onClick={() => selectAdjacentMonth(-1)}>
-      <ChevronLeft size={15} />
-    </UBButton>
-  );
-  const rangeButton = (
-    <button
-      type="button" onClick={() => setRangeDraft({start:startDate,end:endDate,field:'start'})}
-      style={financeButtonStyle(user.financeButtonColors,"last30")}
-      title={rangeLabel} aria-description={rangeLabel} aria-label="自选时间" aria-haspopup="dialog" aria-pressed={rangePreset === "custom"}
-      className={`px-4 py-2 rounded-full border text-xs font-bold transition-colors ${rangePreset === "custom" ? "bg-white/20 text-white border-white/30" : "bg-white/5 text-slate-200 border-white/10 hover:bg-white/10"}`}
-    >
-      <span className={shortMonth ? "sr-only finance-selected-range" : "finance-selected-range"}>{rangeLabel}</span>
-      {shortMonth && startDate.slice(0, 7).replace("-", "/")}
-    </button>
-  );
+  const viewMonth=startDate.slice(0,7);
+  const currentMonth=shortMonth&&viewMonth===today.slice(0,7);
+  const monthLabel=lang==='en'
+    ?new Intl.DateTimeFormat('en-US',{year:'numeric',month:'short',timeZone:'UTC'}).format(new Date(viewMonth+'-01T12:00:00Z'))
+    :viewMonth.slice(0,4)+'年'+Number(viewMonth.slice(5))+'月';
   const dateControls = (
-    <div role="group" aria-label="财务日期范围" className="finance-month-controls" data-finance-button="last30">
-      {previousMonthButton}
-      {rangeButton}
-      <UBButton aria-label="下个月" title="下个月" disabled={startDate.slice(0, 7) >= '9999-12'} onClick={() => selectAdjacentMonth(1)}>
-        <ChevronRight size={15} />
-      </UBButton>
+    <div role="group" aria-label="财务日期范围" className="finance-month-controls" data-finance-button="last30" data-current={currentMonth}>
+      <button type="button" aria-label="上个月" title="上个月" disabled={viewMonth <= '0001-01'} onClick={()=>selectAdjacentMonth(-1)}>
+        <ChevronLeft size={16} aria-hidden="true"/>
+      </button>
+      <button type="button" className="finance-period-button" aria-label="自选时间" aria-haspopup="dialog"
+        style={financeButtonStyle(user.financeButtonColors,"last30")} aria-pressed={rangePreset==="custom"}
+        title={rangeLabel} aria-description={rangeLabel} onClick={()=>setRangeDraft({start:startDate,end:endDate,field:'start'})}>
+        <Calendar size={16} aria-hidden="true"/>
+        <span className="finance-selected-range" aria-live="polite">{shortMonth?monthLabel:rangeLabel}</span>
+      </button>
+      <button type="button" aria-label="下个月" title="下个月" disabled={viewMonth >= '9999-12'} onClick={()=>selectAdjacentMonth(1)}>
+        <ChevronRight size={16} aria-hidden="true"/>
+      </button>
+      {!currentMonth&&<button type="button" className="finance-current-jump" title={t("thisMonth", lang)}
+        onClick={()=>selectMonth(today.slice(0,7))}>{t("thisMonth", lang)}</button>}
     </div>
   );
   const thisMonthButton = (
     <button type="button"
       onClick={() => {
-        const range = monthRange(today);
-        setStartDate(range.start);
-        setEndDate(range.end);
-        setRangePreset("thisMonth");
+        selectMonth(today.slice(0,7));
         setRangeDraft(null);
       }}
       data-finance-button="month" style={financeButtonStyle(user.financeButtonColors,"month")} aria-pressed={rangePreset === "thisMonth"}
@@ -1178,7 +1175,7 @@ const Finance: React.FC<FinanceProps> = ({ user }) => {
       {/* Tab Content */}
       {activeTab === "bankRewards" && (
         <div className="flex-1 min-h-0">
-          <BankRewards user={user} focus={bankFocus} sample={sampleView} />
+          <BankRewards user={user} focus={bankFocus} sample={sampleView} viewMonth={viewMonth} onViewMonth={selectMonth} />
         </div>
       )}
       {searchAccountId && <FinanceAccountManager user={user} initialAccountId={searchAccountId} onClose={()=>setSearchAccountId(undefined)}/>}

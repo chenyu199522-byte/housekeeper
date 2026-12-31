@@ -2,7 +2,9 @@ import React, {useLayoutEffect, useRef, useState} from 'react';
 import type {FinanceAssetAccount, User} from '../types';
 import {FinanceArtwork} from './FinanceArtwork';
 import {bankMark} from './FinanceCardMark';
-import {walletFaces as sources} from './financeCardArtwork';
+import {walletFaces,productFaces} from './financeCardArtwork';
+import {productPicture} from './issuerCards';
+const sources={...walletFaces,...productFaces,sapphireBusiness:walletFaces['lion-blue'],sapphireReserve:walletFaces['lion-blue'],freedom:walletFaces['lion-blue']};
 type Artwork = keyof typeof sources;
 const artworkByBank: Record<string, Partial<Record<'debit' | 'credit', Artwork>>> = {
   chase:{debit:'lion-red', credit:'lion-blue'},
@@ -21,8 +23,10 @@ const artworkByBank: Record<string, Partial<Record<'debit' | 'credit', Artwork>>
   spruce:{debit:'issuer-spruce'},
 };
 
-export function walletPictureFor(bank: string, type?: FinanceAssetAccount['accountType'] | '') {
-  return type ? artworkByBank[bank]?.[type] : undefined;
+export function walletPictureFor(bank:string,type?:FinanceAssetAccount['accountType']|'',name='',product?:string):Artwork|undefined {
+  if(!type)return;
+  const exact=productPicture(name,type==='credit',product);
+  return exact&&Object.hasOwn(sources,exact)?exact as Artwork:artworkByBank[bank]?.[type];
 }
 
 // Suppress only the fixed labels already printed on the generated artwork.
@@ -60,7 +64,7 @@ function picture(artwork:Artwork) {
 export function prepareWalletPictures(accounts:User['financeAccounts']) {
   for (const account of accounts ?? []) {
     if (account.deleted || account.inFoldedGroup) continue;
-    const artwork = walletPictureFor(bankMark(account.name).key, account.accountType);
+    const artwork = walletPictureFor(bankMark(account.name).key, account.accountType,account.name);
     if (artwork) picture(artwork);
   }
 }

@@ -1,6 +1,6 @@
 import GoldenBoard from './GoldenBoard';
 import ActivityOverview,{EarningsStats} from './ActivityOverview';
-import {activityDashboard} from './ActivityDashboard';
+import {activityDashboard,calendarDashboard,type ActivityGroup} from './ActivityDashboard';
 import {isJobOffer} from '../../services/bank-rewards/tasks';
 import {language} from './RewardTaskLabels';
 import {Columns3,PanelsTopLeft,Repeat2,BookOpen,Landmark,BriefcaseBusiness,List} from 'lucide-react';
@@ -101,8 +101,9 @@ const filters = [
   ["eligible", "可重奖"],
   ["archived", "已归档"],
 ];
-export default function BankRewards({ user, focus, sample }: {
+export default function BankRewards({ user, focus, sample, viewMonth, onViewMonth }: {
   sample?:{area:'overview'|'one_time'|'long_term';nonce:number};
+  viewMonth?:string;onViewMonth?:(month:string)=>void;
   user: User; focus?: {offerId?:string;accountId?:string;nonce:number};
 }) {
   const today = useLocalToday();
@@ -111,10 +112,11 @@ export default function BankRewards({ user, focus, sample }: {
   const [ddCheck,setDdCheck]=useState(false);
   const english=user.language==='en',t=language(english)
   const [selectedDay,setSelectedDay]=useState<string>()
+  const [calendar,setCalendar]=useState(false)
   const [gridMode,setGridMode]=useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [state, setState] = useState(() => rewardRepository.read(user.id)),
-    [activityView,setActivityView] = useState<"overview"|"one_time"|"long_term"|"jobs"|"calendar"|"guides">("overview"),
+    [activityView,setActivityView] = useState<ActivityGroup|"guides">("overview"),
     [filter, setFilter] = useState(window.katanos?.demoMode?"all":"active"),
     [query, setQuery] = useState(""),
     [sort, setSort] = useState("size"),
@@ -144,7 +146,7 @@ export default function BankRewards({ user, focus, sample }: {
     [importUrl, setImportUrl] = useState("");
   useEffect(() => {
     if(!sample||!window.katanos?.demoMode)return;
-    setActivityView(sample.area);setDetail(null);setEditor(null);setMenu(null);
+    setCalendar(false);setActivityView(sample.area);setDetail(null);setEditor(null);setMenu(null);
   },[sample]);
   useEffect(()=>{
     if (!focus?.offerId) return;
@@ -153,6 +155,7 @@ export default function BankRewards({ user, focus, sample }: {
     setEditor(null);
     setAction(null);
     setCurrency(offer.currency);
+    setCalendar(false);
     setActivityView(isJobOffer(state,offer)?"jobs":offer.activityType || "one_time");
     setLongTermFocus(offer.activityType === "long_term" ? { offerId: offer.id, nonce: focus.nonce } : undefined);
     setDetail(offer.activityType === "long_term" ? null : { offerId: offer.id, accountId: focus.accountId });
@@ -188,7 +191,10 @@ export default function BankRewards({ user, focus, sample }: {
     [state, today, currency],
   );
   const dashboard=useMemo(()=>activityDashboard(data,state,today,currency,english),[data,state,today,currency,english])
+  const visibleDashboard=useMemo(()=>calendar&&activityView!=='guides'
+    ?calendarDashboard(dashboard,state,activityView):dashboard,[calendar,dashboard,state,activityView])
   const openOverview=(offer:RewardOffer,taskId?:string,accountId?:string)=>{
+    setCalendar(false)
     setCurrency(offer.currency)
     if(offer.activityType==='long_term'){
       setLongTermFocus({offerId:offer.id,taskId,nonce:Date.now()})
@@ -201,8 +207,14 @@ export default function BankRewards({ user, focus, sample }: {
       setActivityView('one_time')
     }
   }
-  const openCalendar=(day?:string)=>{setSelectedDay(day);setActivityView("calendar")}
-  const overview=activityView==="overview"||activityView==="calendar"
+  const openCalendar=(day?:string)=>{
+    if(day){
+      setSelectedDay(day)
+      if(day.slice(0,7)!==viewMonth)onViewMonth?.(day.slice(0,7))
+    }
+    setCalendar(true)
+  }
+  const overview=activityView==="overview"
   const ongoing=activityView==="long_term"||activityView==="jobs"
   const match = (row: (typeof data)[number], f: string) =>
     f === "all"
@@ -509,6 +521,7 @@ export default function BankRewards({ user, focus, sample }: {
             const saved = s.offers.find(o => editor.id ? o.id === editor.id : !state.offers.some(old => old.id === o.id));
             if(saved){
               setCurrency(saved.currency);
+              setCalendar(false);
               setActivityView(isJobOffer(s,saved)?"jobs":saved.activityType || "one_time");
               if(saved.activityType==="long_term")setLongTermFocus({offerId:saved.id,nonce:Date.now()});
               else {setCurrency(saved.currency);setQuery("");setFilter(saved.archived?"archived":"all")}
@@ -521,12 +534,12 @@ export default function BankRewards({ user, focus, sample }: {
     );
   return (
     <div
-      className="br-root br-center gf-app" data-section={activityView} data-layout="content"
+      className="br-root br-center gf-app" data-section={activityView} data-view={calendar?'calendar':'list'} data-layout="content"
 
     >
       <header className="br-page-header finance-section-heading">
         <h1 className="finance-section-title"><Gift size={18} aria-hidden="true"/>{pageName}</h1>
-        <div className="br-activity-types" role="group" aria-label="活动类型切换">
+        <div className="br-activity-types" role="group" aria-label={t('活动类型切换','Switch reward type')}>
 
           <button type="button" aria-pressed={overview} onClick={()=>setActivityView("overview")}><LayoutGrid size={18}/>{t('全部活动','All activities')}</button>
           <button type="button" aria-pressed={activityView === "one_time"} onClick={()=>setActivityView("one_time")}><Landmark size={18}/>{t('银行开户奖励','Bank bonuses')}</button>
@@ -534,9 +547,9 @@ export default function BankRewards({ user, focus, sample }: {
           <button type="button" aria-pressed={activityView === "jobs"} onClick={()=>setActivityView("jobs")}><BriefcaseBusiness size={18}/>{t('兼职','Side gigs')}</button>
         </div>
         <div className="br-actions finance-section-tools">
-          {overview&&<div className="gfa-switch" role="group" aria-label={t('切换视图','View')}>
-            <button type="button" aria-pressed={activityView==='overview'} onClick={()=>setActivityView('overview')}><List size={16}/>{t('列表','List')}</button>
-            <button type="button" aria-pressed={activityView==='calendar'} onClick={()=>openCalendar()}><CalendarDays size={16}/>{t('日历','Calendar')}</button>
+          {activityView!=='guides'&&<div className="gfa-switch gfa-view-switch" role="group" aria-label={t('切换视图','View')}>
+            <button type="button" aria-pressed={!calendar} onClick={()=>setCalendar(false)}><List size={17}/>{t('列表','List')}</button>
+            <button type="button" aria-pressed={calendar} onClick={()=>openCalendar()}><CalendarDays size={17}/>{t('日历','Calendar')}</button>
           </div>}
           <button type="button" aria-label={t('活动工具','Activity tools')} aria-haspopup="dialog" onClick={()=>setToolsOpen(true)}><MoreHorizontal size={18}/></button>
           <button type="button" className="br-primary" onClick={()=>{
@@ -549,7 +562,7 @@ export default function BankRewards({ user, focus, sample }: {
       </header>
       {toolsOpen && <WorkspaceDialog title="活动工具" onClose={()=>setToolsOpen(false)}>
         <div className="br-root br-workspace-tools">
-          <button type="button" onClick={()=>{setToolsOpen(false);setActivityView('guides')}}><BookOpen size={16}/>论坛与指南</button>
+          <button type="button" onClick={()=>{setToolsOpen(false);setCalendar(false);setActivityView('guides')}}><BookOpen size={16}/>论坛与指南</button>
           <button type="button" onClick={()=>{setToolsOpen(false);setAICreate(true);}}><Sparkles size={16}/>AI 活动草稿</button>
           <button type="button" onClick={()=>{setToolsOpen(false);setShowImport(true);}}><Link2 size={16}/>导入链接</button>
           <button type="button" onClick={()=>{setToolsOpen(false);void download();}}><Download size={16}/>导出 CSV</button>
@@ -565,9 +578,9 @@ export default function BankRewards({ user, focus, sample }: {
       )}
       <ErrorNote error={error} />
 
-      {activityView!=='guides'&&<EarningsStats model={dashboard} currency={currency} english={english} group={activityView==='calendar'?'overview':activityView}/>}
-      {overview ? <ActivityOverview
-          calendar={activityView==='calendar'} english={english} state={state} model={dashboard} user={user}
+      {activityView!=='guides'&&<EarningsStats model={dashboard} currency={currency} english={english} group={activityView}/>}
+      {overview||calendar ? <ActivityOverview
+          calendar={calendar} english={english} state={state} model={visibleDashboard} user={user} viewMonth={viewMonth}
           currency={currency} setCurrency={setCurrency} today={today} selectedDay={selectedDay}
           openCalendar={openCalendar} open={openOverview}/>
         : activityView === 'guides' ? <ReferenceSites kind={activityView} state={state}/>

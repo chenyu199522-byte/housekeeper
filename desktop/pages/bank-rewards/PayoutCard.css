@@ -1,0 +1,35 @@
+/* The same card face is used in the compact column, details and picker. */
+.br-pay-card{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;text-align:left;line-height:1.4;white-space:normal}
+.br-pay-face{display:block;width:68px;max-width:38%;flex:none}
+.br-pay-face>.aw-picture{width:100%;border-radius:6.3% / 10%;box-shadow:0 1px 4px #0309183b;outline:1px solid #9fadc838;outline-offset:-1px}
+.br-pay-card>svg{flex:none;color:var(--gf-sub,var(--br-muted))}
+.br-pay-text{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:2px 8px}
+.br-pay-caption{color:var(--gf-sub,var(--br-muted));font-size:var(--gf-sm,12px);flex-basis:100%}
+.br-pay-name{font-weight:620;overflow-wrap:anywhere}
+.br-pay-tail{font-variant-numeric:tabular-nums;color:var(--gf-sub,var(--br-muted));white-space:nowrap;font-size:.93em}
+.br-pay-card[data-mini]{gap:6px}
+.br-pay-card[data-mini] .br-pay-name{font-weight:530;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.br-pay-card[data-mini] .br-pay-face{width:46px}
+.br-pay-card[data-mini] .br-pay-text{gap:1px}
+.br-pay-card[data-mini] .br-pay-tail{flex-basis:100%}
+.gf-app .gfl-item button.gfl-account{max-width:100%;min-height:42px}
+.gfl-options button:has(.br-pay-card){min-width:0}
+.gf-app .gf-board .gf-rail .gfa-bonus button.gfa-payout-account{flex-wrap:nowrap}
+.gfa-payout-account>svg{flex:none}
+.br-modal button.br-pay-picker{white-space:normal;text-align:left;justify-content:space-between;min-height:40px;height:auto;padding:6px 10px;font-weight:500}
+.settings-select-value>.br-pay-face{width:48px}
+.br-modal .br-pay-list{border:0;padding:0;min-width:0;margin:0}
+.br-pay-list legend{color:var(--br-muted);font-size:13px;padding:0;margin-bottom:10px}
+.br-pay-list input[type=search]{width:100%;margin-bottom:8px}
+.br-pay-list>div{display:grid;gap:6px;max-height:min(48vh,460px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px}
+.br-pay-list label{display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:48px;padding:9px 12px;border-radius:11px;border:1px solid var(--br-border);cursor:pointer;font-weight:550;line-height:1.4;overflow-wrap:anywhere}
+.br-pay-list label>.br-pay-face{max-width:100%}
+.br-pay-list label>svg{justify-self:center;color:var(--br-muted)}
+.br-pay-list label:not([data-inactive=true]):hover{background:color-mix(in srgb,var(--br-text) 5%,transparent)}
+.br-pay-list label[data-selected=true]{border-color:color-mix(in srgb,var(--br-accent) 66%,transparent);background:color-mix(in srgb,var(--br-accent) 10%,transparent)}
+.br-pay-list label:has(:focus-visible){outline:2px solid var(--hk-accent-ink);outline-offset:-2px}
+.br-pay-list label[data-inactive=true]{color:var(--br-muted);cursor:default}
+.br-modal .br-pay-list label>input[type=radio]{width:17px;height:17px;padding:0;margin:0;accent-color:var(--br-accent);cursor:inherit}
+@container golden-long (max-width:1330px){
+  .br-pay-card[data-mini] .br-pay-face{width:38px}
+}

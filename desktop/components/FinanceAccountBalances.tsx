@@ -58,7 +58,7 @@ export function AccountSyncStatus({account, bank, short = false}: {
 function AccountFace({node}: {node: FlowNode}) {
   const mark = bankMark(node.name);
   const type = node.cardType === '借记卡' ? 'debit' : node.cardType === '信用卡' ? 'credit' : undefined;
-  const artwork = walletPictureFor(mark.key,type);
+  const artwork = walletPictureFor(mark.key,type,node.name);
   return <span className="cfl-thumbnail" aria-hidden="true" style={{'--cfl-color':node.color} as React.CSSProperties}>
     {artwork ? <FinanceWalletPicture artwork={artwork}/> :
       <FinanceArtwork slot={mark.slot}><CreditCard size={20} strokeWidth={1.6}/></FinanceArtwork>}

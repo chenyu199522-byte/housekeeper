@@ -3,6 +3,7 @@ import {rewardRepository} from '../../services/bank-rewards/repository'
 import {language} from './RewardTaskLabels'
 import React,{useState,useRef,useEffect} from 'react'
 import {ChevronRight,ChevronLeft,FileText,History,PencilLine,Images,ChevronDown,ChevronUp,CalendarDays,Check,Wallet,Landmark,ListChecks} from 'lucide-react'
+import {PayoutCard} from './PayoutCard'
 import type {RewardOffer,RewardAccount,RewardState} from '../../services/bank-rewards/types'
 import {accountStatus,qualificationProgress,money,eligibility,feeProgress,countdown,rewardPayoutSchedule,payoutTermLabel,ddRequirementLabel,rewardComponentProgress,hasDdConditions,actualReceipts,hasDdConflict} from '../../services/bank-rewards/logic'
 import {BankMark,Badge} from './ui'
@@ -261,7 +262,6 @@ function BankReceipt({r,p,onPaid}:{r:Row;p:Props;key?:string;onPaid:()=>void}){
  const {o,a,status,dd}=r,t=language(p.user?.language==='en')
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const [calendar,setCalendar]=useState(false)
- const bound=p.user?.financeAccounts?.find(x=>x.id===o.payoutAccountId)
  const paid=a?actualReceipts(a):[]
  const received=status.key==='received'||!!paid.length&&status.key!=='active'
  const payout=rewardPayoutSchedule(o,a?.openedOn,dd?.last)
@@ -308,7 +308,7 @@ function BankReceipt({r,p,onPaid}:{r:Row;p:Props;key?:string;onPaid:()=>void}){
      <button type="button" onClick={()=>p.open(r)}>{t('查看完整条款与历史','Full terms and history')}<ChevronRight size={15}/></button>
      <h3><Wallet size={17}/>{t('收款账户','Payout account')}</h3>
      <button type="button" className="gfa-payout-account" onClick={()=>p.editOffer?.(o)}>
-       <b>{bound?.name||t('待设置','Not set')}</b><PencilLine size={16}/>
+       {p.user?<PayoutCard user={p.user} accountId={o.payoutAccountId}/>:t('待设置','Not set')}<PencilLine size={16}/>
      </button>
      {error&&<p role="alert" className="br-text-red">{error}</p>}
      {a&&!a.historyOnly&&!a.closedOn&&!o.archived&&<>

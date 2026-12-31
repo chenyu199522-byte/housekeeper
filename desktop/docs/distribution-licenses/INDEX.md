@@ -21,7 +21,7 @@ discord-rpc 4.0.1 和 tr46 0.0.3 的 npm 包声明 MIT，发行包中没有单�
 
 ## 图标与表情数据
 
-公开分发版不含参考卡面、发卡机构商标图或专有表情图。随附 YU 提供的 Ko-fi 赞助二维码，标识权利归原权利人。界面图标使用 Lucide，表情按系统字形显示，emoji-datasource 的 MIT 声明只涵盖所用数据。原创图案与音效使用本地代码生成。
+银行卡图案及标识仅用于辨认产品，权利归原权利人。来源和横版适配见 assets/cards/catalog.json。随附 YU 提供的 Ko-fi 赞助二维码，标识权利归原权利人。界面图标使用 Lucide，表情按系统字形显示，emoji-datasource 的 MIT 声明只涵盖所用数据。原创图案与音效使用本地代码生成。
 
 跑单账本（paodan-ledger 1.0.1）源包声明作者为跑单账本、许可为 MIT。分发时另附[原包声明及 MIT 标准许可条款](other/paodan-ledger-MIT.txt)。
 

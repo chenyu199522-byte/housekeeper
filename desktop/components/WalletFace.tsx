@@ -3,7 +3,8 @@ import type {User} from '../types'
 import type {FlowNode} from '../services/cardFlowModel'
 import {cardDisplayName} from '../services/cardDisplayName'
 import {walletDisplayName} from '../services/cardFlowPresentation'
-import {useArtwork} from '../services/artwork'
+import {FinanceArtwork} from './FinanceArtwork'
+import {productPicture} from './issuerCards'
 import type {RewardRow} from '../services/rewardAssets'
 import type {WalletProduct} from '../services/walletBenefits'
 import {assetFaceOwner, readFace} from './asset-metal/Face'
@@ -45,7 +46,7 @@ export function walletIdentity(user:User,node:FlowNode,product?:WalletProduct,ro
   const bank=bankMark(product?.name||original).key
   const productKey=product?.key || (credit?(row?.auto==='MR'?'amex':row?.auto==='UR'?'sapphire':undefined):undefined)
   const key=productKey || (!credit&&bank==='walmartcard'?'walmart':'')
-  const artwork=key==='sapphireBusiness'?undefined:key==='amex'||key==='sapphire'?key:walletPictureFor(bank,credit?'credit':'debit')
+  const artwork=productPicture(node.name,credit,product?.key) || productPicture(original,credit,key) || walletPictureFor(bank,credit?'credit':'debit')
   const sample=id&&window.katanos?.demoMode&&id.startsWith('demo-')?id.replace(/^demo-preview-/,''):''
   const demoKey=sample?(samples[key]||key||samples[sample]||sample):''
   const tone=face.tone??baseColor({name:product?.name||original,credit,reward:row})
@@ -70,15 +71,16 @@ export type WalletIdentity=ReturnType<typeof walletIdentity>
 
 export function WalletFace({identity,small=false}:{identity:WalletIdentity;small?:boolean}){
   const {face,artwork,demoKey,credit,name,tone}=identity
-  const pack=useArtwork(artwork?'card.'+artwork:undefined)
   const [failed,setFailed]=useState<string[]>([])
-  const image=[face.custom, demoKey&&demoRewardFaces[demoKey], pack].find(src=>src&&!failed.includes(src))
+  const image=[face.custom, !artwork&&demoKey&&demoRewardFaces[demoKey]].find(src=>src&&!failed.includes(src))
   const background=image&&image===face.custom&&!credit&&face.placement==='edge'
   return <span className="aw-picture" aria-hidden={small||!identity.last4?true:undefined}>
     <span className="wallet-face" data-small={small||undefined}
       onErrorCapture={image?()=>setFailed(prev=>[...prev,image]):undefined}>
       {image&&!background?<img alt="" draggable={false} src={image}/>:
-        <Metal name={name} theme={tone} credit={credit} image={background?image:undefined}/>}
+        <FinanceArtwork slot={!image&&!face.tone&&artwork?'card.'+artwork:undefined}>
+          <Metal name={name} theme={tone} credit={credit} image={background?image:undefined}/>
+        </FinanceArtwork>}
       <CardLast4 value={identity.last4}/>
     </span>
   </span>

@@ -4,11 +4,13 @@ import type {User,Transaction} from '../types'
 import {formatReward,type RewardBook,type Certificate,type RewardRow} from '../services/rewardAssets'
 import {overviewCard,overviewTotals,postedMovements,type AssetCard,type CardState} from '../services/assetOverview'
 import {RewardFace,rewardVisual,sortRewards} from './RewardVisual'
-import {isBusinessSapphire} from '../services/walletCardType'
+import {profileNodeId} from '../services/cardFlowModel'
+import {profileOf} from '../services/walletBenefits'
+import {FinanceArtwork} from './FinanceArtwork'
 import {WalletArt} from './WalletArt'
 import {CardName,SyncDot,Sync,syncTitle,PaintButton,Palette,useFaces} from './asset-metal/Face'
 import {baseColor,surface} from './asset-metal/Finishes'
-import {useDebit,DebitArea,DebitAside} from './asset-metal/Debit'
+import {useDebit,DebitArea,DebitAside,DebitFace} from './asset-metal/Debit'
 import {CreditArea} from './asset-metal/CardOrder'
 import {CardLast4,accountLast4} from './asset-metal/CardLast4'
 import {Metal} from './asset-metal/Metal'
@@ -56,11 +58,10 @@ function useCardColumns(key:string,label:string){
  return {cols,picker}
 }
 const display=(r:RewardRow)=>r.unit&&(r.known||r.balance)?(r.known?'':'约 ')+formatReward(r.balance,r.unit):'待校准'
-function Artwork({card:c,image,name,tone}:{card:BoardCard,image?:string,name?:string,tone?:ReturnType<typeof baseColor>}){
+function Artwork({card:c,image,name,tone,picture}:{card:BoardCard,image?:string,name?:string,tone?:ReturnType<typeof baseColor>,picture?:string}){
  if(image)return <img className="rv-face cm-original" src={image} alt=""/>
  if(c.credit){
-   if(standalone(c)?c.product?.key==='sapphireBusiness':isBusinessSapphire(c.name))
-     return <Metal name={name||c.name} theme={tone||baseColor(c)} credit/>
+   if(picture)return <FinanceArtwork slot={'card.'+picture} className="rv-face cm-original"><Metal name={name||c.name} theme={tone||baseColor(c)} credit/></FinanceArtwork>
    if(standalone(c)&&c.product)return <WalletArt product={c.product.key} name={c.name} credit small/>
    if(c.reward&&(c.reward.auto||window.katanos?.demoMode||c.reward.manual))return <RewardFace row={c.reward} small accountType="credit"/>
    if(standalone(c)||c.account.originalWalletCardId||!walletPictureFor(bankMark(c.name).key,'credit'))
@@ -97,6 +98,13 @@ export function AssetHome(p:Props){
  const visual=(r:RewardRow)=>rewardVisual(r,metadata.get(r.accountId))
  const fmt=(n:number|null|undefined)=>hidden?'••••':n==null?dash:(user.currency||'USD')==='USD'?formatReward(n/100,'USD'):money(n)
  const faces=useFaces(key)
+ const picture=(c:BoardCard)=>{
+   if(standalone(c))return c.identity.artwork
+   const product=profileOf(user,profileNodeId(c.id))?.product
+   const name=c.account.name
+   return walletPictureFor(bankMark(name).key,c.credit?'credit':'debit',name,product)
+     || walletPictureFor(bankMark(c.name).key,c.credit?'credit':'debit',c.name)
+ }
  const last4=(c:BoardCard)=>hidden?undefined:standalone(c)?c.identity.last4:accountLast4(user,c.id)
  const view=useDebit(wall,hidden,key+'.debit',faces,fmt)
  const editing=wall.find(c=>preferenceKey(c)===faces.active?.id)
@@ -177,9 +185,8 @@ export function AssetHome(p:Props){
       <button onClick={()=>onTransfer(a.id)}><ArrowRightLeft/>转账</button>
       <button className="ah-main" onClick={()=>onManage(a.id)}>编辑账户</button></div>
      <section className="ah-panel ah-dossier">
-      <header>{a.credit?<span className="card-art-detail"><Artwork card={a} image={faces.style(a).custom}/><CardLast4 value={last4(a)}/></span>:<div className="mt-thumb"><Metal
-       name={faces.style(a).alias||a.name} amount={fmt(a.amounts.balanceCents)} sync={a.sync}
-       theme={view.tone(a)} image={faces.style(a).custom} placement={faces.style(a).placement}/><CardLast4 value={last4(a)}/></div>}
+      <header>{a.credit?<span className="card-art-detail"><Artwork card={a} image={faces.style(a).custom} picture={picture(a)}/><CardLast4 value={last4(a)}/></span>:<div className="mt-thumb">
+       <DebitFace card={a} view={view} label={fmt(a.amounts.balanceCents)} picture={picture(a)}/><CardLast4 value={last4(a)}/></div>}
        <h2>{a.name}</h2><i/>{a.sync.lastSuccessAt&&<small>上次同步 {a.sync.lastSuccessAt.slice(0,16).replace('T',' ')}</small>}</header>
       <div className="ah-stats">
        <div>{a.credit?'当前欠款':'当前余额'}<strong className={a.credit?'ah-red':'ah-mint'}>{fmt(a.credit?a.amounts.debtCents:a.amounts.balanceCents)}</strong><Sync sync={a.sync}/></div>
@@ -241,7 +248,7 @@ export function AssetHome(p:Props){
     {p.integrated&&!hidden&&r&&<button type="button" className="cm-paint fm-setup" title="设置开卡奖励" aria-label={c.name+' 设置开卡奖励'} onClick={()=>open({kind:'setup',row:rows.find(x=>x.accountId===c.id)})}><Gift size={14}/></button>}
     <button className="ah-upper" onClick={()=>openCard(c)} title={c.name+' · '+(solo?'未关联记账账户':syncTitle(c.sync))}>
      <span className="ah-name"><CardName name={face.alias||title}/><small>{isClosed(c)?'已关卡':solo?'信用卡'+(plan?' · '+plan:''):skin==='art'?(c.name!==title?c.name:v?.program||'信用卡'):('信用卡'+(c.name!==title?' · '+c.name:r?.unit?' · '+v?.program:''))}</small>
-      <span className="ah-face"><Artwork card={c} image={face.custom} name={face.alias} tone={view.tone(c)}/></span></span>
+      <span className="ah-face"><Artwork card={c} image={face.custom} name={face.alias} tone={view.tone(c)} picture={picture(c)}/></span></span>
      <span className="ah-pair"><span>当前欠款 <strong className="ah-red">{fmt(solo?null:c.amounts.debtCents)}</strong></span>
       <span>可用额度 <b className="ah-yellow">{fmt(solo?null:c.amounts.availableCents)}</b></span></span>
      {solo?<span className="ah-bill"><CalendarDays/>{schedule(c)}</span>:
@@ -286,7 +293,7 @@ export function AssetHome(p:Props){
     {visibleCredit.length>0&&<CreditArea key={key} storageKey={key+'.credit'} today={today}
       accounts={wall.filter(a=>a.credit)} visible={visibleCredit} columns={size} columnPicker={creditLayout.picker}
       name={a=>faces.style(a).alias?.trim()||(a.reward&&visual(a.reward).card)||a.name} tile={creditTile}/>}
-    {visibleCash.length>0&&<DebitArea view={view} visible={visibleCash} cols={debitLayout.cols} columnPicker={debitLayout.picker} detail={openCard} last4={last4} editButton={editButton}/>}
+    {visibleCash.length>0&&<DebitArea view={view} visible={visibleCash} cols={debitLayout.cols} columnPicker={debitLayout.picker} detail={openCard} last4={last4} editButton={editButton} picture={picture}/>}
     {!shown.length&&<p>{scope==='all'&&wall.length>0&&wall.every(a=>p.integrated?.hiddenCards?.has(a.id))
       ?'卡片已收起，可在卡片管理中恢复。'
       :<>{wall.length?'没有符合条件的卡片或账户':'还没有卡片或账户'}　{wall.length>0&&<button onClick={()=>selectScope('all')}>清除筛选</button>}</>}</p>}

@@ -48,6 +48,21 @@ test('separates realized, pending and net earnings and excludes unqualified and 
  s.tasks![0].status='cancelled'
  expect(dashboard(s).totals.overview).toMatchObject({profit:0,pending:0})
 })
+test('capital held in pending sales uses known purchase costs, never payout minus fees or other activities',()=>{
+ const s=fixture(),[sale,trial,rebate]=s.tasks!
+ sale.feeCents=100
+ s.tasks!.push({...sale,id:'sale2',costCents:null,purchaseCents:8000,expectedCents:8200,feeCents:0})
+ expect(dashboard(s).totals.jobs).toMatchObject({principal:14400,missingCosts:0,pending:15400,profit:900,total:0})
+ trial.qualified=true
+ rebate.qualified=true
+ rebate.purchaseCents=50000
+ sale.costCents=null
+ expect(dashboard(s).totals.jobs).toMatchObject({principal:8000,missingCosts:1,profit:null})
+ sale.status='cancelled'
+ s.tasks![3].receivedOn=today
+ s.tasks![3].receivedCents=8200
+ expect(dashboard(s).totals.jobs).toMatchObject({principal:0,missingCosts:0,pending:14050})
+})
 test('four tabs, month switch, concurrent activities and direct project navigation use the same state',()=>{
  const s=fixture()
  vi.spyOn(rewardRepository,'read').mockImplementation(()=>structuredClone(s))

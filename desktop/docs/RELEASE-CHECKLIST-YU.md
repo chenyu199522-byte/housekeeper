@@ -27,6 +27,6 @@ Electron 39.8.10 的 Windows 运行环境包含 ffmpeg.dll。分发前对照实�
 
 ## 使用品牌图形的边界
 
-卡面、程序图标和徽章采用本项目绘制的几何图案。产品名称仅用来说明账户、服务和产品身份，避免仿制专属字标、构图、卡面截图或足以造成来源混淆的外观。开源及免费分发本身不提供额外的品牌授权。参阅[美国版权局](https://www.copyright.gov/help/faq/faq-protect.html)、[美国专利商标局](https://www.uspto.gov/trademarks/search/likelihood-confusion)和[Apple 第三方指南](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html)。
+桌面版使用产品卡面及横版适配图，未匹配时保留通用图案。发布前对照 [卡面来源清单](../assets/cards/catalog.json) 逐项核对来源、用途与校验值。银行及品牌标识仅用于辨认产品，权利归各权利人。不得随包分发个人卡片截图、用户素材包或账户资料。开源及免费分发本身不提供额外的品牌授权。参阅[美国版权局](https://www.copyright.gov/help/faq/faq-protect.html)、[美国专利商标局](https://www.uspto.gov/trademarks/search/likelihood-confusion)和[Apple 第三方指南](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html)。
 
 适用地域、具体标志和使用场景会影响法律结论。尚未进行名称及图形商标全面检索、跨市场法律评估或正式代码签名。

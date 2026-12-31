@@ -46,6 +46,17 @@ it('registers every wallet face, bank and legacy icon and prefers explicit slots
   expect(resolveFinanceArtwork(set,bankMark('Unknown Bank').slot)).toBeUndefined();
 });
 
+it('replaces classic card decorations while retaining bank icons and explicit replacement packs',async()=>{
+  const assets={'card.lion-red':mockURL('lion'),'bank.chase':mockURL('chase')};
+  vi.stubGlobal('katanos',{artwork:{confirm:async()=>({assets,active:'classic',packs:[{key:'classic',id:'personal-classic',version:'1.0.0'}]})}});
+  await act(async()=>changeArtwork('confirm'));
+  const {container}=render(<><WalletArt name="Chase"/><BankMark name="Chase"/></>);
+  expect(container.querySelector('[data-issuer-card="card.lion-red"]')).toBeTruthy();
+  expect(container.querySelector('[data-artwork-slot="bank.chase"]')?.getAttribute('src')).toBe(assets['bank.chase']);
+  await change(assets);
+  expect(container.querySelector('[data-artwork-slot="card.lion-red"]')?.getAttribute('src')).toBe(assets['card.lion-red']);
+});
+
 it('switches and resets active wallet, product and reward images without stale canvas or failed image state',async()=>{
   const view=render(<><FinanceWalletPicture artwork="lion-blue"/><WalletArt product="amex"/>
     <WalletArt product="sapphire"/><BankMark name="Chase"/><BankMark name="Fifth Third"/></>);
@@ -67,6 +78,9 @@ it('switches and resets active wallet, product and reward images without stale c
   await change({});
   expect(view.container.querySelector('[data-artwork-slot]')).toBeNull();
   expect(view.container.querySelector('canvas')).toBeTruthy();
+  const original=view.container.querySelector('.is-sapphire')!;
+  expect(original.getAttribute('src')).toBe('./assets/cards/sapphire.png');
+  fireEvent.error(original);
   expect(view.container.querySelector('.is-sapphire')?.getAttribute('src')).toBe(productFaces.sapphire);
   expect(view.container.textContent).toContain('CH');
 });

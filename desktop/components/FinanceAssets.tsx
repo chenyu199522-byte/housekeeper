@@ -68,7 +68,7 @@ export function FinanceAccountManager({
   const accounts = (user.financeAccounts || []).filter(account => !account.deleted);
   const names = accountLabels(user.financeAccounts);
   const previewMark = bankMark(name);
-  const previewPicture = walletPictureFor(previewMark.key, accountType);
+  const previewPicture = walletPictureFor(previewMark.key, accountType,name);
   const previewCaption = walletFaceCaption(previewPicture,name.trim() || '新账户');
   const editingAccount = accounts.find(account => account.id === editing);
   const bank = editingAccount ? accountBankState(editingAccount) : null;
@@ -172,7 +172,7 @@ export function FinanceAccountManager({
             {accounts.map(a => {
               const label = names.get(a.id)!;
               const mark = bankMark(label);
-              const picture = walletPictureFor(mark.key, a.accountType);
+              const picture = walletPictureFor(mark.key, a.accountType,a.name);
               const caption = walletFaceCaption(picture,label);
               const foldLabel = a.inFoldedGroup ? '移出折叠' : '移入折叠';
               return <div className="ub-catalog-row asset-library-row" key={a.id} data-editing={editing === a.id} style={financeCardStyle(mark)}>
@@ -571,7 +571,7 @@ export default function FinanceAssets({
     const label = accountCardDisplayName(account);
     const mark = bankMark(label);
     const isCredit = account.accountType === 'credit';
-    const artwork = walletPictureFor(mark.key, account.accountType);
+    const artwork = walletPictureFor(mark.key, account.accountType,account.name);
     const cardImage = artwork && <FinanceWalletPicture artwork={artwork}/>;
     const isOpen = isCredit && expanded.has(account.id);
     const imported = isCredit && /^(chase)\s*[-·]\s*credit card$/i.exec(label);

@@ -75,6 +75,16 @@
 .hk-assets .ah-credit.ah-art .ah-name :is(img,canvas){object-fit:cover;object-position:50% 46%}
 .hk-assets .ah-credit.ah-art .ah-name>b{margin:0;font-size:16px;text-shadow:0 1px 3px #0008;line-height:22px}
 .hk-assets .ah-credit.ah-art .ah-name>small{margin:0;font-size:12px;color:#e3eaf2;line-height:17px;max-width:100%;text-shadow:0 1px 2px #000}
+/* Keep the whole printed card clear of account labels and last four digits. */
+.hk-assets .ah-credit.ah-float:has(>.card-last4) .ah-face:has([data-issuer-card]){top:34px}
+.hk-assets .ah-credit.ah-art .ah-name:has([data-issuer-card]){
+ padding-right:calc(min(40%,128px) + var(--cm-side) + 8px);background:linear-gradient(102deg,var(--cm-low),#101827)
+}
+.hk-assets .ah-credit.ah-art .ah-name .ah-face:has([data-issuer-card]){
+ inset:50% var(--cm-side) auto auto;transform:translateY(-50%);width:min(40%,128px);height:auto;aspect-ratio:1.586;
+ z-index:0;border-radius:6%/9.5%;box-shadow:0 3px 8px #05091460
+}
+.hk-assets .ah-credit.ah-art:has([data-issuer-card])>.card-last4{left:var(--cm-side);right:auto}
 .hk-assets .ah-credit.ah-art .ah-pair{margin:0 var(--cm-side);align-items:center}
 .hk-assets .ah-credit.ah-art .ah-pair>span{gap:0}
 .hk-assets .ah-credit.ah-art .ah-pair :is(b,strong){font-size:18px;line-height:22px}

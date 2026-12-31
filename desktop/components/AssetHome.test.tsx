@@ -75,6 +75,9 @@ it('renders both kinds of standalone cards without adding accounts, bills or bal
  expect(root.textContent).not.toContain('其他卡片')
  const creditTile=root.querySelector('[data-cm-id="wallet:old"]')!
  const debitTile=root.querySelector('[data-cm-id="wallet:debit"]')!
+ const business=creditTile.querySelector('.ah-face [data-issuer-card="card.sapphireBusiness"]')!
+ expect(business.getAttribute('src')).toBe('./assets/cards/sapphire-business.png')
+ fireEvent.error(business)
  expect(creditTile.querySelector('.ah-face .mt-face')?.textContent).toContain('CREDIT CARD')
  expect(creditTile.querySelector('.ah-pair')?.textContent).toContain('可用额度 待补')
  expect(creditTile.querySelector('.ah-bill')?.textContent).toContain('每月 3 日出账 · 28 日还款')

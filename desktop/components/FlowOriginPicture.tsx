@@ -1,4 +1,4 @@
-import React, {useState} from 'react'
+import React from 'react'
 import type {User} from '../types'
 import type {buildAssetFlow} from '../services/assetFlow'
 import type {RewardRow} from '../services/rewardAssets'
@@ -7,9 +7,6 @@ import {profileOf,walletProduct} from '../services/walletBenefits'
 import {WalletFace,walletIdentity,type WalletIdentity} from './WalletFace'
 import {FinanceArtwork} from './FinanceArtwork'
 import {bankMark,financeCardStyle} from './FinanceCardMark'
-import {productFaces,walletFaces} from './financeCardArtwork'
-
-const faces={...walletFaces,...productFaces}
 
 // Match the wallet by the original source account. A platform can have a
 // different receiving account, which is used for navigation only.
@@ -27,19 +24,8 @@ export function flowIdentities(user:User,balances:ReadonlyMap<string,RewardRow>,
  return result
 }
 
-function CardPicture({identity}:{identity:WalletIdentity}){
- const {artwork,face,demoKey}=identity
- const [failed,setFailed]=useState<string>()
- if(artwork&&faces[artwork]&&!face.custom&&!face.tone&&!demoKey&&failed!==artwork){
-  return <FinanceArtwork slot={'card.'+artwork}>
-   <img alt="" draggable={false} src={faces[artwork]} onError={()=>setFailed(artwork)}/>
-  </FinanceArtwork>
- }
- return <WalletFace identity={identity} small/>
-}
-
 export const FlowOriginPicture=React.memo(function FlowOriginPicture({identity,name}:{identity?:WalletIdentity;name:string}){
- if(identity)return <span className="nf-picture" aria-hidden="true"><CardPicture identity={identity}/></span>
+ if(identity)return <span className="nf-picture" aria-hidden="true"><WalletFace identity={identity} small/></span>
  const mark=bankMark(name)
  const slot=mark.key==='uber'?'income.uber':mark.slot!=='bank.bank'?mark.slot:undefined
  const label=name.trim()

@@ -97,7 +97,7 @@ function LibraryCard({node,product,name,selected,onSelect,onOpen,reward,period}:
   const nameId=useId();
   const mark=bankMark(node.name);
   const type=node.cardType==='信用卡' ? 'credit' : node.cardType==='借记卡' ? 'debit' : undefined;
-  const artwork=walletPictureFor(mark.key,type);
+  const artwork=walletPictureFor(mark.key,type,node.name,product);
   const task=activeWelcome(reward);
   return <div className="cfl-entry" data-selected={selected} data-welcome={task?true:undefined}
     data-reward-unit={reward?.unit} style={{'--cfl-color':node.color} as React.CSSProperties}>

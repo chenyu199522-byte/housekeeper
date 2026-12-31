@@ -1,0 +1,9 @@
+/* The original artwork stays local. Select only the card rectangle inside
+   the issuer's promotional image. Do not clip the card to fill the host. */
+img[data-issuer-card] {object-fit:contain!important;pointer-events:none}
+img[data-issuer-card="card.lion-black"] {object-view-box:inset(139px 195px 183px 285px);object-fit:fill!important}
+img[data-issuer-card="card.lion-purple"] {object-view-box:inset(255px 70px 209px 71px)}
+img[data-issuer-card="card.lion-gold"] {object-view-box:inset(9px 91px 76px 90px)}
+img[data-issuer-card="card.lion-red"] {object-view-box:inset(17px 0 17px)}
+img[data-issuer-card="card.sapphireReserve"] {object-view-box:inset(19px 0 16px)}
+img[data-issuer-card="card.freedom"] {object-view-box:inset(11px 0)}

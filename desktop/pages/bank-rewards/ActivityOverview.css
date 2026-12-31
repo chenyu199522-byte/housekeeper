@@ -7,7 +7,7 @@
 .gf-app .gfa-stats:not([data-group=overview]){border:1px solid var(--gf-line);border-radius:14px;gap:0;padding:5px 0}
 .gf-app .gfa-stats:not([data-group=overview]) article{border:0;border-radius:0;background:none;padding-block:7px}
 .gf-app .gfa-stats:not([data-group=overview]) article+article{border-left:1px solid var(--gf-line)}
-.gf-app .gfa-stats span,.gfa-tools,.gfa-panel h2,.gfa-panel>header,.gfa-day-item,.gfa-panel footer,.gfa-meta,.gfa-meta span,.gfa-highlight,.gfa-legend,.gfa-legend span,.gfa-ticket,.gfa-search,.gfa-switch,.gfa-bonus h2,.gfa-bonus h3,.gfa-checks,.gfa-checks span,.gfa-day-panel header span{display:flex;align-items:center;gap:8px}
+.gf-app .gfa-stats span,.gfa-tools,.gfa-panel h2,.gfa-panel>header,.gfa-day-item,.gfa-panel footer,.gfa-meta,.gfa-meta>span,.gfa-highlight,.gfa-legend,.gfa-legend span,.gfa-ticket,.gfa-search,.gfa-switch,.gfa-bonus h2,.gfa-bonus h3,.gfa-checks,.gfa-checks span,.gfa-day-panel header span{display:flex;align-items:center;gap:8px}
 .gf-app .gfa-stats span{font-weight:600}
 .gf-app .gfa-stats strong{font-size:clamp(19px,1.42cqi,26px);line-height:1.28;font-weight:675}
 .gf-app .gfa-stats :is(strong,svg){color:var(--accent)}
@@ -28,6 +28,19 @@
 .gf-app .gfa-switch{gap:2px;padding:3px;border-radius:10px;border:1px solid var(--gf-line);background:var(--gf-soft)}
 .finance-shell .gf-app :is(.br-page-header,.gfa-tools) .gfa-switch>button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:7px;background:transparent;font-size:var(--gf-regular);color:var(--gf-sub);padding:5px 11px;min-height:28px;gap:6px}
 .finance-shell .gf-app :is(.br-page-header,.gfa-tools) .gfa-switch>button[aria-pressed=true]{color:var(--gf-mint);background:var(--gf-picked);font-weight:650}
+.finance-shell .gf-app .br-page-header .gfa-view-switch{flex:none;gap:3px;background:var(--gf-soft);border-color:color-mix(in srgb,var(--gf-mint) 36%,var(--gf-line));border-radius:12px}
+.finance-shell .gf-app .br-page-header .gfa-view-switch>button{min-height:32px;min-width:76px;gap:7px;padding:5px 12px;color:var(--gf-text);font-weight:600;border-radius:8px}
+.finance-shell .gf-app .br-page-header .gfa-view-switch>button[aria-pressed=false]:hover{background:var(--gf-raised)}
+.finance-shell .gf-app .br-page-header .gfa-view-switch>button[aria-pressed=true]{background:var(--gf-mint);color:var(--gf-soft);font-weight:700}
+.finance-shell .gf-app .br-page-header .gfa-view-switch>button[aria-pressed=false] svg{color:var(--gf-mint)}
+.finance-shell .gf-app .br-page-header .gfa-view-switch>button:focus-visible{outline:2px solid var(--gf-blue);outline-offset:2px}
+@container golden (min-width:720px){
+ .finance-shell .gf-app .br-page-header .br-actions>.br-primary{min-inline-size:calc(6em + 50px)}
+ .finance-shell .gf-app .br-page-header .br-actions>.br-primary:lang(en){min-inline-size:calc(8em + 50px)}
+}
+@container golden (max-width:520px){
+ .finance-shell .gf-app .br-page-header .gfa-view-switch>button{padding-inline:7px;min-width:48px}
+}
 .gf-app .gfa-search,.gf-app .gfa-tools>button{border:1px solid var(--gf-line);color:var(--gf-sub);background:var(--gf-soft);border-radius:9px;height:34px;gap:6px;padding:0 10px}
 .gf-app .gfa-tools>button{display:inline-flex;align-items:center;justify-content:center}
 .gf-app .gfa-search{margin-left:auto;min-width:0;max-width:230px}
@@ -73,6 +86,9 @@
 .gf-app .gfa-recent h2{margin-bottom:12px}
 .gf-app .gfa-recent strong,.gf-app .gfa-meta b{color:var(--gf-mint)}
 .gf-app .gfa-layout.gfa-calendar{grid-template-columns:minmax(0,1fr) clamp(320px,28%,500px)}
+.gf-app .gfa-calendar [data-kind=received]{--accent:var(--gfa-cyan)}
+.gf-app .gfa-calendar [data-kind=received][data-tone=negative]{--accent:var(--gf-danger)}
+.gf-app .gfa-calendar .gfa-tools button:disabled{opacity:.45;cursor:default}
 .gfa-month .gfa-tools{border-bottom:1px solid var(--gf-line)}
 .gfa-month .gfa-legend{margin-left:auto;max-width:100%;flex-wrap:wrap;color:var(--gf-sub);gap:14px;font-size:var(--gf-sm)}
 .gf-app .gfa-quarters,.gf-app .gfa-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}

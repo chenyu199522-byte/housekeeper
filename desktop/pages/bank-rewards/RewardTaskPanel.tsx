@@ -1,5 +1,6 @@
 import React from "react";
-import { CalendarDays, Check, ChevronDown, ChevronRight, CircleDollarSign, Gift, Landmark, PencilLine, ShoppingBag, Trash2, Undo2, UserRoundPlus } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ChevronRight, CircleDollarSign, Gift, PencilLine, ShoppingBag, Trash2, Undo2, UserRoundPlus } from "lucide-react";
+import {PayoutCard} from './PayoutCard';
 import type {User} from "../../types";
 import type {RewardOffer,RewardTask} from "../../services/bank-rewards/types";
 import {language,shortDate,taskSummary,taskKindLabel,payoutBatch,type TaskMoney} from "./RewardTaskLabels";
@@ -59,7 +60,6 @@ export function TaskPanel({task,tasks,user,offer,onEdit,onRemove,onReceive,onRev
   const {today,cash,english}=common;
   const t=language(english);
   const {v,rows,when,netTone}=taskFields(task,common);
-  const incoming=user.financeAccounts?.find(a=>a.id===(task.payoutAccountId||offer.payoutAccountId));
   const batch=payoutBatch(tasks,task,offer,today);
   const grouped=batch.length>1;
   const ready=batch.every(r=>r.expectedCents>0&&taskSummary(r,today,english).netCents!=null);
@@ -86,8 +86,8 @@ export function TaskPanel({task,tasks,user,offer,onEdit,onRemove,onReceive,onRev
     {v.received&&v.netCents==null&&<p className="gft-note">{t('补齐成本后再核算净收益。','Complete costs to calculate profit.')}</p>}
     <div className="gft-bottom">
       <button className="gft-account" type="button" onClick={onAccount} disabled={busy||v.received}>
-        <span><Landmark size={17}/>{t('收款账户','Payout account')}</span>
-        <strong>{incoming?.name||t('待设置','Not set')}{!v.received&&<ChevronDown size={15}/>}</strong>
+        <PayoutCard user={user} accountId={task.payoutAccountId||offer.payoutAccountId} caption={t('收款账户','Payout account')}/>
+        {!v.received&&<ChevronDown size={16}/>}
       </button>
       {v.active && (ready?<button type="button" className="gft-receive" disabled={busy} onClick={()=>onReceive(batch)}>
         <Check size={17}/>{grouped?t('确认合并到账','Confirm combined payout'):t('确认到账','Confirm receipt')}

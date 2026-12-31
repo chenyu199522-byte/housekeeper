@@ -22,7 +22,7 @@ function Face({name,accountType,small=false,platform=false,description,outlet=fa
   const isWallet=/^x\s*钱包$/i.test(name), mark=bankMark(isWallet?'X Money':name);
   const isPaper=/支票|check\b/i.test(name), isStore=/^(沃尔玛|walmart)$/i.test(name);
   const type=accountType || (/credit|信用|apple card/i.test(name)?'credit':'debit');
-  const artwork=platform || isPaper || isStore ? undefined : walletPictureFor(mark.key,type);
+  const artwork=platform || isPaper || isStore ? undefined : walletPictureFor(mark.key,type,name);
   const label=name.replace(/^x\s*money$/i,'X Money').replace(/^(?:walmart\s*(?:money\s*)?card|wmc|沃尔玛借记卡)$/i,'Walmart Card');
   const caption=walletFaceCaption(artwork,label);
   const hasWordmark=caption!==label;

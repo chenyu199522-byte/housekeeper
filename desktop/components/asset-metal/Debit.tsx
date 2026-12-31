@@ -2,7 +2,8 @@ import React,{useState,useEffect} from 'react'
 import {Wallet,ArrowDownWideNarrow,ArrowLeft,ArrowRight,Pin,PinOff,GripVertical,Check} from 'lucide-react'
 import {Distribution} from './Distribution'
 import {preferenceKey,standalone,type BoardCard} from './BoardCard'
-import {syncTitle,PaintButton,type Faces} from './Face'
+import {syncTitle,PaintButton,SyncDot,type Faces} from './Face'
+import {FinanceArtwork} from '../FinanceArtwork'
 import {tones,baseColor} from './Finishes'
 import {Metal} from './Metal'
 import {moveVisible} from './CardOrder'
@@ -94,7 +95,7 @@ export function DebitAside({view:v,visible}:Shared){
  <Distribution fmt={v.fmt} rows={rows} selected={v.selected} onSelect={v.pick} onHover={v.hover} metric={v.metric} hidden={v.hidden}/>
  </div>
 }
-export function DebitArea({view:v,visible,cols,columnPicker,detail,editButton,last4}:Shared&{cols:string,columnPicker?:React.ReactNode,detail:(card:BoardCard)=>void,editButton?:(card:BoardCard)=>React.ReactNode,last4?:(card:BoardCard)=>string|undefined}){
+export function DebitArea({view:v,visible,cols,columnPicker,detail,editButton,last4,picture}:Shared&{cols:string,columnPicker?:React.ReactNode,detail:(card:BoardCard)=>void,editButton?:(card:BoardCard)=>React.ReactNode,last4?:(card:BoardCard)=>string|undefined,picture?:(card:BoardCard)=>string|undefined}){
  const items=v.order(visible)
  const [drop,setDrop]=useState(''),[src,setSrc]=useState('')
  const hasPin=v.hasPin
@@ -125,8 +126,7 @@ export function DebitArea({view:v,visible,cols,columnPicker,detail,editButton,la
       onMouseEnter={()=>v.hover(a.id)} onMouseLeave={()=>v.hover('')}
       onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))v.hover(a.id)}} onBlur={()=>v.hover('')}
       onClick={()=>{if(!v.editing){v.hover('');detail(a)}else v.toggle(a.id)}}>
-       <Metal name={face.alias?.trim()||a.name} sync={standalone(a)?undefined:a.sync} placement={face.placement} amount={label} theme={v.tone(a)} image={face.custom}/>
-       <CardLast4 value={suffix}/>
+       <DebitFace card={a} view={v} label={label} picture={picture?.(a)} suffix={suffix}/>
        {isPinned&&!v.editing&&<span className="pv-pinned"><Pin size={14}/></span>}
      </button>
      {!v.editing&&<PaintButton card={a} edit={v.faces.edit}/>}
@@ -140,4 +140,16 @@ export function DebitArea({view:v,visible,cols,columnPicker,detail,editButton,la
    })}
   </div>
  </section>
+}
+
+export function DebitFace({card,view,label,picture,suffix}:{card:BoardCard;view:View;label:string;picture?:string;suffix?:string}){
+ const face=view.faces.style(card),name=face.alias?.trim()||card.name
+ const sync=standalone(card)?undefined:card.sync
+ const fallback=<><Metal name={name} sync={sync} placement={face.placement} amount={label} theme={view.tone(card)} image={face.custom}/><CardLast4 value={suffix}/></>
+ if(face.custom||face.tone||!picture)return fallback
+ return <span className="pv-issued">
+   <FinanceArtwork slot={'card.'+picture} className="pv-issued-image">{fallback}</FinanceArtwork>
+   <span className="pv-issued-caption"><span>{name}</span><CardLast4 value={suffix}/><strong>{label}</strong></span>
+   {sync&&<SyncDot sync={sync}/>}
+ </span>
 }

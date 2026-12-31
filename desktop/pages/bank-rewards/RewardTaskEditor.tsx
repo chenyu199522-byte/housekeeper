@@ -5,22 +5,11 @@ import {rewardRepository} from '../../services/bank-rewards/repository';
 import type {RewardOffer,RewardTask,RewardState,TaskStage,TaskKind} from '../../services/bank-rewards/types';
 import {taskView} from '../../services/bank-rewards/tasks';
 import SettingsSelect from '../../components/SettingsSelect';
+import {AccountSelect} from './PayoutCard';
 import {DateField,Field,NumberField,ErrorNote,Modal} from './ui';
 import {kinds,language,taskKindLabel,settlement} from './RewardTaskLabels';
 
 type Props={offer:RewardOffer;user:User;onSaved:(s:RewardState,id?:string)=>void;onClose:()=>void};
-function AccountSelect({user,value,placeholder,onChange,label,disabled}:{
-  user:User;value?:string;placeholder:string;onChange:(id?:string)=>void;label:string;disabled?:boolean
-}){
-  const accounts=user.financeAccounts||[];
-  const unavailable=value&&!accounts.some(a=>a.id===value);
-  return <Field label={label}><SettingsSelect aria-label={label} disabled={disabled} value={value||''} onChange={e=>onChange(e.target.value||undefined)}>
-    <option value="">{placeholder}</option>
-    {unavailable&&<option value={value} disabled>{language(user.language==='en')('原账户已停用','Previous account unavailable')}</option>}
-    {accounts.filter(a=>a.id===value||(!a.deleted&&a.active)).map(a=>
-      <option value={a.id} key={a.id} disabled={a.deleted||!a.active}>{a.name}</option>)}
-  </SettingsSelect></Field>;
-}
 function useSave(onSaved:Props['onSaved']){
   const saving=useRef(false), [busy,setBusy]=useState(false), [error,setError]=useState('');
   async function save(commit:()=>Promise<RewardState>,selected?:(state:RewardState)=>string|undefined){
@@ -38,7 +27,6 @@ export function PayoutDialog({offer,user,onSaved,onClose,task}:Props&{task?:Rewa
   const t=language(user.language==='en');
   const [value,setValue]=useState((task||offer).payoutAccountId);
   const {busy,error,save}=useSave(onSaved);
-  const parent=user.financeAccounts?.find(a=>a.id===offer.payoutAccountId);
   return <Modal title={(task?.title||offer.bankName)+' · '+t('收款账户','Payout account')} onClose={onClose}>
     <form onSubmit={e=>{
       e.preventDefault();
@@ -51,7 +39,7 @@ export function PayoutDialog({offer,user,onSaved,onClose,task}:Props&{task?:Rewa
         }));
     }}>
       <ErrorNote error={error}/>
-      <AccountSelect user={user} value={value} placeholder={task&&parent?t('沿用平台 · ','Use platform · ')+parent.name:t('待设置','Not set')} onChange={setValue}
+      <AccountSelect user={user} value={value} inherited={task&&offer.payoutAccountId} onChange={setValue} expanded disabled={busy}
         label={task?t('本笔收款账户','Account for this payout'):t('默认收款账户','Default payout account')}/>
       <footer className="br-modal-footer"><button type="button" onClick={onClose}>{t('取消','Cancel')}</button>
         <button className="br-primary" disabled={busy}>{t('保存','Save')}</button></footer>
@@ -70,7 +58,6 @@ export function RewardTaskEditor({task,offer,user,onSaved,onClose,today}:Props&{
   const stage=(idx:number,s:Partial<TaskStage>)=>patch({stages:row.stages.map((v,i)=>i===idx?{...v,...s}:v)});
   const sale=row.kind==='resale',trial=row.kind==='subscription',rebate=row.kind==='cashback';
   const linked=!!row.links?.length,paid=!!task.id&&taskView(task,today).received;
-  const account=user.financeAccounts?.find(a=>a.id===offer.payoutAccountId);
   const cc=' ('+offer.currency+')';
   return <Modal title={offer.bankName+' · '+(task.id?t('编辑项目','Edit project'):t('新增项目','Add project'))} onClose={onClose}>
     <form className="gft-editor" onSubmit={e=>{
@@ -96,7 +83,7 @@ export function RewardTaskEditor({task,offer,user,onSaved,onClose,today}:Props&{
         <DateField label={sale?t('成交日','Sale date'):t('开始日期','Start date')} value={row.startedOn} onChange={date=>patch({startedOn:date||''})}/>
         {trial&&<DateField label={t('首次扣款','First charge')} value={row.costDate||null} onChange={v=>patch({costDate:v||undefined})}/>}
         <DateField label={t('预计到账','Expected payout')} value={row.payoutDate||null} onChange={v=>patch({payoutDate:v||undefined})}/>
-        <AccountSelect user={user} value={row.payoutAccountId} placeholder={account?t('沿用平台 · ','Use platform · ')+account.name:t('待设置','Not set')}
+        <AccountSelect user={user} value={row.payoutAccountId} inherited={offer.payoutAccountId}
           onChange={payoutAccountId=>patch({payoutAccountId})} disabled={paid} label={t('收款账户','Payout account')}/>
         {!sale&&!paid&&<Field label={t('奖励资格','Qualification')}><SettingsSelect aria-label={t('奖励资格','Qualification')} value={row.qualified?'yes':'no'} onChange={e=>patch({qualified:e.target.value==='yes'})}>
           <option value="no">{t('待确认','Pending')}</option><option value="yes">{t('已达标，待到账','Qualified, awaiting payment')}</option>
@@ -110,7 +97,7 @@ export function RewardTaskEditor({task,offer,user,onSaved,onClose,today}:Props&{
           <Field label={t('订单号','Order reference')}><input value={row.reference||''} onChange={e=>patch({reference:e.target.value||undefined})}/></Field>
           {rebate&&<NumberField label={t('额外成本','Additional cost')+cc} money value={row.costCents??null} onChange={costCents=>patch({costCents})}/>}
           <Field label={t('收款关键字','Payout keyword')}><input value={row.payoutKeyword||''} placeholder={offer.payoutKeyword} onChange={e=>patch({payoutKeyword:e.target.value||undefined})}/></Field>
-          <AccountSelect user={user} value={row.costAccountId} placeholder={t('待设置','Not set')} onChange={costAccountId=>patch({costAccountId})} label={t('支出账户','Cost account')}/>
+          <AccountSelect user={user} value={row.costAccountId} onChange={costAccountId=>patch({costAccountId})} label={t('支出账户','Cost account')}/>
           {!trial&&<DateField label={t('支出日期','Cost date')} value={row.costDate||null} onChange={v=>patch({costDate:v||undefined})}/>}
           <Field label={t('支出关键字','Cost keyword')}><input value={row.costKeyword||''} onChange={e=>patch({costKeyword:e.target.value||undefined})}/></Field>
           {!paid&&<Field label={t('项目状态','Project status')}><SettingsSelect aria-label={t('项目状态','Project status')} value={row.status} onChange={e=>patch({status:e.target.value as RewardTask['status']})}>

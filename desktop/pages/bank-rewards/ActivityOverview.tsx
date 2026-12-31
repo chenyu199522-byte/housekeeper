@@ -13,6 +13,10 @@ import ActivityCalendar,{ActivityCurrency,showRange} from './ActivityCalendar'
 export function EarningsStats({group,model,currency,english}:{group:ActivityGroup;model:Dashboard;currency:string;english:boolean}){
   const t=language(english),cash=formatActivityAmount(currency,english),s=model.totals[group],all=model.totals
   const count=t(s.count+' 笔已到账',s.count+' received')
+  const {principal,missingCosts}=all.jobs
+  const capital=missingCosts
+    ? (principal?t('已知本金 ','Known principal ')+cash(principal)+' · ':'')+t(missingCosts+' 笔本金待补',missingCosts+' missing costs')
+    : t('占用本金 ','Capital tied up ')+cash(principal)
   const lines=[
     {Icon:Coins,tone:'gold',title:t('累计收益','Total earnings'),amount:s.total,
       hint:group==='overview'?t('银行、长期活动和兼职合计','Bank bonuses, recurring and side gigs'):count},
@@ -20,7 +24,7 @@ export function EarningsStats({group,model,currency,english}:{group:ActivityGrou
       hint:group==='overview'?t('银行 ','Bank ')+cash(all.one_time.month)+' · '+t('长期活动 ','Recurring ')+cash(all.long_term.month)+' · '+t('兼职 ','Gigs ')+cash(all.jobs.month):t('按实际到账日期统计','By date received')},
     {Icon:HandCoins,tone:'cyan',title:t('待到账金额','Awaiting payout'),amount:s.pending,
       hint:group==='overview'?t('银行 ','Bank ')+cash(all.one_time.pending)+' · '+t('兼职 ','Gigs ')+cash(all.jobs.pending):
-        group==='jobs'?t('含转售回款本金','Includes resale principal'):group==='one_time'?t('已达标，尚未到账','Qualified, awaiting payment'):t('只记实际到账','Received amounts only')},
+        group==='jobs'?capital:group==='one_time'?t('已达标，尚未到账','Qualified, awaiting payment'):t('只记实际到账','Received amounts only')},
     {Icon:ChartNoAxesCombined,tone:'purple',title:t('预计净利润','Expected net profit'),amount:s.profit,
       hint:s.profit===null?t('有项目待补金额或成本','Missing amounts or costs'):group==='overview'?t('银行 ','Bank ')+cash(all.one_time.profit)+' · '+t('兼职 ','Gigs ')+cash(all.jobs.profit):
         group==='jobs'?t('已成交或已达标，扣除成本','Qualified or sold, less cost'):group==='one_time'?t('按已达标奖励估算','Based on qualified rewards'):t('平台余额不计入收益','Excludes platform balances')},
@@ -34,7 +38,7 @@ export function EarningsStats({group,model,currency,english}:{group:ActivityGrou
 
 type Props={
   model:Dashboard;state:RewardState;currency:string;setCurrency:(s:string)=>void;today:string;english:boolean;calendar:boolean
-  user:User;selectedDay?:string;openCalendar:(day?:string)=>void
+  user:User;selectedDay?:string;viewMonth?:string;openCalendar:(day?:string)=>void
   open:(o:RewardOffer,taskId?:string,accountId?:string)=>void
 }
 
@@ -111,7 +115,7 @@ export default function ActivityOverview(props:Props){
     <aside className="gfa-side">
       <ActivityCalendar {...props} compact/>
       <section className="gfa-panel gfa-recent"><h2><History size={17}/>{t('最近收益','Recent earnings')}</h2>
-        {recent.slice(0,3).map((e,i)=><button key={i} type="button" onClick={()=>open(e.o,undefined,e.accountId)}>
+        {recent.slice(0,3).map((e,i)=><button key={i} type="button" onClick={()=>open(e.o,e.task?.id,e.accountId)}>
           <BankMark name={e.o.bankName}/><span><b>{e.o.bankName}</b><small>{showRange(e,today)}</small></span><strong>{signed(e.cents)}</strong>
         </button>)}
         {!recent.length&&<p className="gfa-empty">{t('暂无已到账收益','No earnings received yet')}</p>}

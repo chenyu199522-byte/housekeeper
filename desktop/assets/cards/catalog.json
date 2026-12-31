@@ -1,0 +1,105 @@
+{
+  "lion-purple": {
+    "file": "apple-cash.jpg",
+    "sha256": "04e342ae56d579b6db940bf12585f8297431c57618572908a257c70180220869",
+    "source": "https://www.apple.com/v/apple-cash/h/images/overview/hero__b48dkf54iseu_large_2x.jpg"
+  },
+  "lion-gold": {
+    "file": "apple-card.jpg",
+    "sha256": "12ac706c8945bad4499b7a4ebe3107b4e866af3ca948131aadd96814b6a386a9",
+    "source": "https://www.apple.com/v/apple-cash/h/images/overview/routers/apple_card__d2n8rrc157gy_large_2x.jpg"
+  },
+  "lion-black": {
+    "file": "uber-pro.png",
+    "sha256": "15977ab17a30ca535e32d8aeda17c41c64a933bfd2c46ed7938af21181d56f8c",
+    "source": "https://tb-static.uber.com/prod/udam-assets/c20a0162-a70a-5dc4-8bde-2ed5d7aba297.png"
+  },
+  "lion-silver": {
+    "file": "x-money.webp",
+    "sha256": "493929944ae83c8c39f36d2b348169fc8d36f1e9014e873081bc71803affd6d1",
+    "source": "https://money.x.com/_next/image?url=%2Fstatic%2Fillustrations%2Fcard-flip%2Ffront.webp&w=750&q=90"
+  },
+  "lion-red": {
+    "file": "chase-debit.png",
+    "sha256": "3926d7662262bdfe0b5c976a4d117aacaaeaccc616cfa470f62ec6990f8483c0",
+    "source": "https://www.chase.com/content/dam/unified-assets/card-art/chase-debit/debit_core_RFID_V.png"
+  },
+  "sapphire": {
+    "file": "sapphire.png",
+    "sha256": "a58310138bb8d38168da45f538a84d53043a64d7ba82b1d4bc5c074c6e4df254",
+    "source": "https://www.chase.com/content/dam/unified-assets/card-art/chase-sapphire/sapphire-preferred/card_sapphirePref_chip_rfid_VS.png"
+  },
+  "sapphireBusiness": {
+    "file": "sapphire-business.png",
+    "sha256": "0f34b5628222bfe3773b9c155af5846efc943be02929fe02417654b7959386ff",
+    "source": "https://creditcards.chase.com/content/dam/jpmc-marketplace/card-art/sapphire_reserve_biz_card.png"
+  },
+  "sapphireReserve": {
+    "file": "sapphire-reserve.png",
+    "sha256": "1ced9e25d8b7560584506333619d12dbea455006d0193f29605cd77ab1b88bb8",
+    "source": "https://www.chase.com/content/dam/unified-assets/card-art/chase-sapphire/sapphire-reserve/card_sapphireRes_VI.png"
+  },
+  "freedom": {
+    "file": "freedom.png",
+    "sha256": "a6a1deb63baac1ce78440e15a92f12d44ab86d50067848fa041648bcf798d9e0",
+    "source": "https://www.chase.com/content/dam/unified-assets/card-art/chase-freedom/freedom-5-percent/card_freedom_V.png"
+  },
+  "amex": {
+    "file": "amex-gold.png",
+    "sha256": "c013d9ebfb9024a58f9a7a7aa56a0fc9783b1956000545cf680f7eca086227c2",
+    "source": "https://icm.aexp-static.com/Internet/Acquisition/US_en/AppContent/OneSite/category/cardarts/gold-card.png"
+  },
+  "issuer-current": {
+    "file": "issuer-current.png",
+    "sha256": "fdbb3bcf3fe500179ae182d65e0be1914d224c127f8be5df96c20df5068527df",
+    "source": "https://current.com/blog/introducing-the-new-current-redesign-launch-blog-post/",
+    "layout": "landscape adaptation"
+  },
+  "issuer-paypal": {
+    "file": "issuer-paypal.webp",
+    "sha256": "821549ff733176053b011b6d037f7e95167332a337d9d55c09d1e75b942620f1",
+    "source": "https://newsroom.paypal-corp.com/2024-09-05-Introducing-PayPal-Everywhere"
+  },
+  "issuer-venmo": {
+    "file": "issuer-venmo.png",
+    "sha256": "c9d86c06408a905ed9a2ded1119cd6e49d13c29ec18d2c809cb99006d30d6941",
+    "source": "https://venmo.com/about/debitcard",
+    "layout": "landscape adaptation"
+  },
+  "issuer-onepay": {
+    "file": "issuer-onepay.webp",
+    "sha256": "9bf94c1626d73258e549e85301df80189021c3800c2fda9e8a3c67bc8f9a40c5",
+    "source": "https://www.onepay.com/banking"
+  },
+  "issuer-walmart": {
+    "file": "issuer-walmart.webp",
+    "sha256": "8418ba10b2093433f9941c8bc14798f59485d94fbadc032a90ceca2aa02913a6",
+    "source": "https://corporate.walmart.com/news/2021/06/24/walmart-moneycard-issued-by-green-dot-bank-now-offered-as-demand-deposit-account-with-enhanced-digital-banking-tools-and-features-for-customers"
+  },
+  "issuer-varo": {
+    "file": "issuer-varo.png",
+    "sha256": "36a3c1cc62958922bcbc7bf32bad6d8599d8da68463b7bf97ad72d6986a2d810",
+    "source": "https://www.varomoney.com/bank-account/",
+    "layout": "landscape adaptation"
+  },
+  "issuer-usbank": {
+    "file": "issuer-usbank.webp",
+    "sha256": "1ea929621053f0744a31e45599806b29ae8996c47e6e85e535398a4458e3b4cc",
+    "source": "https://www.usbank.com/bank-accounts/checking-accounts/debit-cards.html"
+  },
+  "issuer-pnc": {
+    "file": "issuer-pnc.webp",
+    "sha256": "cd098ff1449a9027e19b841972f9d504694cb53333cdc37a346531c267590c04",
+    "source": "https://www.pnc.com/en/personal-banking/banking/debit-and-prepaid-cards/pnc-bank-visa-debit-card.html"
+  },
+  "issuer-citi": {
+    "file": "issuer-citi.webp",
+    "sha256": "1013d2899f07dbc5c6398a6945ae6d3e23b4399647746a174de031990bb49ffa",
+    "source": "https://www.fdic.gov/system/files/2024-07/2014-10-29-presentation-beck.pdf#page=5"
+  },
+  "issuer-spruce": {
+    "file": "issuer-spruce.webp",
+    "sha256": "090e6a7310fe0c9d67fb8918f5a499921731b4ddbc924a87fbc82561f7eb6413",
+    "source": "https://www.sprucemoney.com/mobile-banking-app/"
+  }
+}

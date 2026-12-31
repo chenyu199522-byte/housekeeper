@@ -2,6 +2,7 @@ import {ally300Deadline} from "../../services/bank-rewards/ally300";
 import {bankRewardsName} from "../../services/financeButtonAppearance";
 import EvidenceImages from "./EvidenceImages";
 import SettingsSelect from "../../components/SettingsSelect";
+import {AccountSelect} from "./PayoutCard";
 import React, { useState } from "react";
 import {
   ArrowLeft,
@@ -124,15 +125,9 @@ export default function OfferEditor({
   );
   const hasTasks = initialState.tasks?.some(t=>t.offerId===o.id);
   const jobs = o.activityType==="long_term" && (o.activityGroup==='jobs'||hasTasks);
-  const accountChoices = (user.financeAccounts||[]).filter(a=>a.id===o.payoutAccountId||(!a.deleted&&a.active!==false));
   const payoutFields = <>
-    <Field label={user.language==='en'?'Payout account':'收款账户'}>
-      <SettingsSelect aria-label={user.language==='en'?'Payout account':'收款账户'} value={o.payoutAccountId||''} onChange={e=>set('payoutAccountId',e.target.value||undefined)}>
-        <option value="">{user.language==='en'?'Not set':'待设置'}</option>
-        {o.payoutAccountId&&!accountChoices.some(a=>a.id===o.payoutAccountId)&&<option value={o.payoutAccountId} disabled>{user.language==='en'?'Account unavailable':'原账户已停用'}</option>}
-        {accountChoices.map(a=><option key={a.id} value={a.id} disabled={a.deleted||a.active===false}>{a.name}</option>)}
-      </SettingsSelect>
-    </Field>
+    <AccountSelect user={user} value={o.payoutAccountId} offerField label={user.language==='en'?'Payout account':'收款账户'}
+      onChange={value=>set('payoutAccountId',value)}/>
     {text("payoutKeyword",user.language==='en'?'Bank description keyword (optional)':'到账关键词（可选）',user.language==='en'?'Name on statement':'银行流水中的付款方名称')}
   </>
   const ally = o.cycleAnchor === 'ally300_first_qualified_month';
