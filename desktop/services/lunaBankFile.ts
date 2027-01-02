@@ -7,6 +7,7 @@ import { parseBankSnapshot } from './financeBankSync';
 import { bankSpendingPreview } from './financeBankSpending';
 import { financeCategory, matchesOriginalTransaction, parseFinancesExport, sourceKey, validSourceDate, type SourceBatch, type SourceTransaction } from './bankSourceAdapter';
 import { bankSettlement } from './bankSettlement';
+import {isPlaidFile,parsePlaidFile,stagePlaidChanges} from './lunaPlaid';
 import { bankFetchCheckpoint, bankFetchPlan } from './bankFetchPlan';
 import { classificationAnchor } from './bankClassificationRules';
 import { prepareBankReview, type BankReviewDecision } from './bankReview';
@@ -39,7 +40,7 @@ function safeFields(raw:unknown,depth=0) {
   if (!raw || typeof raw!=='object') return;
   check(depth<50,'文件嵌套过深 / Nested document limit exceeded.');
   for(const [k,v] of Object.entries(raw)){
-    check(!/^(proto|constructor|prototype|userId|password|passcodeHash|apiKey|accessToken|refreshToken|clientSecret|authRecoveryHash|cardNumber|accountNumber|cvv|cvc|pin)$/i.test(k.replace(/[_-]/g,'')),
+    check(!/^(proto|constructor|prototype|userId|password|passcodeHash|apiKey|accessToken|refreshToken|clientSecret|clientId|secret|publicToken|linkToken|authorization|authRecoveryHash|cardNumber|accountNumber|cvv|cvc|pin)$/i.test(k.replace(/[_-]/g,'')),
       '请勿提供密钥、完整账户号码或配置文件 / Credentials, full account numbers and private configuration are not accepted.');
     safeFields(v,depth+1);
   }
@@ -63,11 +64,12 @@ function bankType(value:unknown) {
   throw Error('只支持信用卡、借记卡、支票和储蓄账户 / Unsupported bank account type.');
 }
 
-function selectSource(user:User, state:BankImportState, raw:unknown, localId:string, sourceId:string) {
+function selectSource(user:User, state:BankImportState, raw:Body, localId:string, sourceId:string, request:string) {
   // Parse and validate the entire original export before selecting a single source.
   // Don't accept normalized rows or silently import other cards listed in the file.
-  const parsed=parseFinancesExport(raw);
   bankId(sourceId);
+  const plaid=isPlaidFile(raw)?parsePlaidFile(raw,state,sourceId,request):undefined;
+  const parsed=plaid?.batch??parseFinancesExport(raw);
   const original=parsed.accounts.find(a=>a.id===sourceId);
   check(original && original.raw.account_id===sourceId,'导出中没有指定来源账户 / Source account missing from file.');
   // Preserve provider fields verbatim for later inspection. Only the UI-facing
@@ -77,6 +79,7 @@ function selectSource(user:User, state:BankImportState, raw:unknown, localId:str
   const local=user.financeAccounts!.find(a=>a.id===localId)!;
   check(local.accountType===snapshot.accountType,'请核对信用卡或借记卡类型 / Card type mismatch.');
   const prior=state.accounts.find(a=>a.id===sourceId);
+  check(!prior||!!prior.plaid===!!plaid,'请勿混用已绑定的银行来源 / Bank provider mismatch.');
   if(prior) {
     check(prior.raw.account_id===sourceId&&source.type===bankType(prior.raw.type)&&
       source.type===bankType(prior.type),'来源账户编号或类型改变 / Source account identity changed.');
@@ -106,7 +109,9 @@ function selectSource(user:User, state:BankImportState, raw:unknown, localId:str
       '该来源或卡片已有其他绑定，请核对重连 / Check an existing card connection.');
   }
   const transactions=parsed.transactions.filter(t=>t.accountId===sourceId);
-  check(transactions.length,'指定账户没有交易 / No transactions for this account.');
+  const removals=plaid?.removed.filter(r=>r.accountId===sourceId).length??0;
+  check(transactions.length||removals||plaid&&!parsed.transactions.length&&!plaid.removed.length,
+    '指定账户没有交易 / No transactions for this account.');
   for(const t of transactions){
     bankId(t.id);
     if(t.raw.pending_transaction_id!=null)bankId(t.raw.pending_transaction_id);
@@ -114,10 +119,11 @@ function selectSource(user:User, state:BankImportState, raw:unknown, localId:str
   }
   const batch:SourceBatch={...parsed,accounts:[source],transactions};
   if(!binding)state.bindings.push({sourceAccountId:sourceId,accountId:localId,startDate:local.openingDate});
-  return {batch,source:{name:source.name,institution:source.institution,type:source.type,originalType:original.type,
+  return {batch,plaid,source:{name:source.name,institution:source.institution,type:source.type,originalType:original.type,
     mask:snapshot.mask&&/^\d{4}$/.test(snapshot.mask)?snapshot.mask:undefined,
     fetchedAt:batch.fetchedAt,newBinding:!binding,startDate:binding?.startDate??local.openingDate,
-    selected:transactions.length,excluded:parsed.transactions.length-transactions.length}};
+    ...(plaid?{format:plaid.format,removed:removals,balancesImported:false}:{}),
+    selected:transactions.length+removals,excluded:parsed.transactions.length-transactions.length+(plaid?.removed.length??0)-removals}};
 }
 
 async function overview(user:User, ledger:Transaction[], plans:FinanceRecurring[], accountId?:string) {
@@ -148,6 +154,9 @@ async function overview(user:User, ledger:Transaction[], plans:FinanceRecurring[
   },records:await Promise.all(sources.map(async r=>{
     const row=r.transactionId?lines.get(r.transactionId):undefined;
     return {sourceAccountId:r.source.accountId,sourceId:r.source.id,pendingId:r.source.pendingId,
+      ...(r.source.provider?{provider:r.source.provider,plaidChange:r.plaidReview?.action,
+        proposedCents:r.plaidReview?.candidate?.cents,proposedDate:r.plaidReview?.candidate?.date,
+        proposedDirection:r.plaidReview?.candidate?.direction}:{}),
       kind:r.source.kind,confirmedKind:r.classificationOverride?.kind,resolution:r.resolution,
       evidenceDigest:r.state==='review'||r.resolution?.action==='ignore'||r.classificationOverride||!r.source.pending&&r.source.postedDate
         ?await hash([user.id,r.source]):undefined,
@@ -202,6 +211,7 @@ async function verifiedPosting(user:User,localId:string,sourceId:string,id:unkno
   const bindings=state.bindings.filter(b=>b.sourceAccountId===sourceId);
   const records=state.records.filter(r=>r.key===key||r.source.accountId===sourceId&&r.source.id===id);
   const [record]=records;
+  check(!record?.plaidReview,'请先核对银行更正或撤销 / Unresolved Plaid event.');
   check(bindings.length===1&&bindings[0].accountId===localId&&!bindings[0].canonicalSourceAccountId&&
     records.length===1&&record.key===key&&record.source.key===key&&record.source.accountId===sourceId&&
     record.source.id===id&&!record.source.pending&&record.source.postedDate&&record.source.cents>0&&
@@ -278,6 +288,7 @@ async function decision(user:User,ledger:Transaction[],localId:string,sourceId:s
   else allowed(raw,action==='link'?[...fields,'transactionId']:action==='undo-expense-correction'?fields:[...fields,'category','projectId']);
   const key=sourceKey(sourceId,text(raw.sourceId));
   const record=user.bankImport!.records.find(r=>r.key===key);
+  check(!record?.plaidReview,'请先核对银行更正或撤销 / Unresolved Plaid event.');
   check(record && !record.source.pending && record.source.postedDate && record.source.cents>0,'请核对原银行正式流水。');
   const s=record.source;
   const input:BankReviewDecision={key,action,reason:text(raw.reason)};
@@ -382,8 +393,15 @@ export async function lunaBankFile(userId:string,opt:Options) {
   let changes:unknown,ledgerAdded=0,ledgerUpdated=0;
   let stagedRewards:ReturnType<typeof rewardEvidence>;
   if(mode==='file'){
-    const {batch,source}=selectSource(user,state,raw,accountId,sourceAccountId);
+    const {batch,source,plaid}=selectSource(user,state,body,accountId,sourceAccountId,request);
+    if(plaid&&!source.selected){
+      check(!commit,'没有变更，无需提交 / No changes to commit.');
+      return {mode,noChanges:true,applied:0,persisted:false,ledgerAdded:0,ledgerUpdated:0,
+        changes:{source,details:[]},...await overview(user,ledger,plans,accountId)};
+    }
+    const finishPlaid=plaid&&stagePlaidChanges(plaid,batch,sourceAccountId,state);
     const prepared=reconcileBankBatch(next,ledger,batch,undefined,weekly,rewards,undefined,plans);
+    finishPlaid?.(prepared.state,prepared.details);
     stagedRewards=stageImportedRewards(next,prepared,batch,rewards);
     check(!prepared.result.failed&&!prepared.result.accountSync?.issues.length,
       prepared.result.accountSync?.issues[0]?.message||'文件含有无法安全处理的记录，已取消整批写入。');
@@ -393,7 +411,7 @@ export async function lunaBankFile(userId:string,opt:Options) {
     check(!prepared.details.some(d=>protectedKeys.has(d.key)&&['added','updated'].includes(d.ledgerEffect||'')),
       '分类规则与退款、转账、还款或其他特殊凭据冲突，已暂停整批写入。请核对分类规则。');
     const settlement=bankSettlement(user.bankImport,prepared.state,prepared.details,batch.coverage.complete);
-    prepared.state.fetchProgress=bankFetchCheckpoint(prepared.state,batch,prepared.result,true);
+    if(!plaid)prepared.state.fetchProgress=bankFetchCheckpoint(prepared.state,batch,prepared.result,true);
     next={...next,bankImport:prepared.state,financeAccounts:prepared.financeAccounts};
     rows=prepared.rows;
     ledgerAdded=settlement.actualAdded;

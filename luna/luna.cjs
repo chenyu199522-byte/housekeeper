@@ -38,7 +38,7 @@ const usage = [
   'offers use --user <id> --source <id> [--card <id>] [--merchant <name>] [--offer <id>] [--discount <fixed-value>] [--amount <sum>] [--date <day>] [--apply]',
   'offers preview --user <id> --card <wallet-id> < offers.json',
   'offers commit --user <id> --card <wallet-id> --revision <baseRevision> --digest <planDigest> < offers.json',
-  'bank status --user <id> [--account <id>] | bank preview|commit --user <id> --account <local-id> --source-account <source-id> [--revision <baseRevision> --digest <planDigest>] < finances.json',
+  'bank status --user <id> [--account <id>] | bank preview|commit --user <id> --account <local-id> --source-account <source-id> [--revision <baseRevision> --digest <planDigest>] < bank.json (Finances or Plaid GET/SYNC)',
   'bank review-preview|review-commit|rules-preview|rules-commit (see BANK.md)',
   'bank-preview --user <id> < batches.json  (offline simulation only)',
   'alerts status|scan|configure|due|ack|snooze --user <id>',

@@ -1,11 +1,13 @@
 import {hasBankTestMarker} from './bankImportSafety';
 
 export interface SourceAccount {
+  plaid?: {itemId?:string; institutionId?:string};
   id: string; name: string; institution: string; type: string;
   raw: Record<string, unknown>;
   observedAt?: string;
 }
 export interface SourceTransaction {
+  provider?: 'plaid';
   key: string; accountId: string; id: string; pendingId?: string;
   date: string; postedDate?: string; pending: boolean; cents: number;
   direction: 'inflow' | 'outflow'; description: string; category: string;
@@ -13,7 +15,7 @@ export interface SourceTransaction {
   raw: Record<string, unknown>;
 }
 export interface SourceBatch {
-  batchId: string; source: 'finances'; fetchedAt: string;
+  batchId: string; source: 'finances'|'plaid'; fetchedAt: string;
   coverage: {from:string;to:string;complete:boolean;freshness:string};
   accounts: SourceAccount[]; transactions: SourceTransaction[];
 }
@@ -60,16 +62,31 @@ function normalizeTransaction(t:any,accountId:string,id:string,key:string,oldPro
       pending:t.pending,cents,direction:t.amount<0?'inflow':'outflow',description,category,kind,raw:structuredClone(t)};
 }
 
+/** Plaid uses uppercase PFC values and the posted transaction's date is its
+ * posting day. Never alter the evidence or infer a UTC instant from that day. */
+export function normalizePlaidTransaction(t:any):SourceTransaction {
+  const account=required(t.account_id,'账户'),id=required(t.transaction_id,'交易编号');
+  const primary=financeCategory(t,'primary')?.toLowerCase();
+  const detailed=financeCategory(t,'detailed')?.toLowerCase();
+  const confidence_level=financeCategory(t,'confidence_level');
+  const projection={...t,posted_datetime:t.pending?undefined:t.date,
+    personal_finance_category_primary:undefined,personal_finance_category_detailed:undefined,
+    personal_finance_category:{primary:primary==='transfer_in'||primary==='transfer_out'?'transfers':primary,
+      detailed,confidence_level}};
+  const row=normalizeTransaction(projection,account,id,sourceKey(account,id));
+  return {...row,provider:'plaid',raw:structuredClone(t)};
+}
+
 /** Re-read saved evidence through the same normalizer used by incoming bank files. */
 export function normalizedSavedSource(source:SourceTransaction):SourceTransaction|undefined {
   try {
     const raw=source.raw;
     if (!raw || hasBankTestMarker(raw) || !date(raw.date) || typeof raw.pending !== 'boolean' || raw.amount===0) return;
     const account=required(raw.account_id,'账户'), id=required(raw.transaction_id,'交易编号');
-    const parsed=normalizeTransaction(raw,account,id,sourceKey(account,id));
+    const parsed=source.provider==='plaid'?normalizePlaidTransaction(raw):normalizeTransaction(raw,account,id,sourceKey(account,id));
     const exact=(candidate:SourceTransaction)=>(Object.keys(candidate) as (keyof SourceTransaction)[]).every(k=>k==='raw'||candidate[k]===source[k]);
     if(parsed.id===parsed.pendingId)return;
-    if(exact(parsed)||exact(normalizeTransaction(raw,account,id,sourceKey(account,id),true)))return parsed;
+    if(exact(parsed)||!source.provider&&exact(normalizeTransaction(raw,account,id,sourceKey(account,id),true)))return parsed;
   } catch { return; }
 }
 export function matchesOriginalTransaction(source:SourceTransaction){

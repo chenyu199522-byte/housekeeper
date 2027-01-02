@@ -1,5 +1,7 @@
 # Housekeeper Luna · 1.0.14 正式版
 
+**Plaid JSON · Luna 1.0.14**　需要直接导入 Plaid 时，请使用文件名带 `Plaid` 的签名补丁包，手动切换程序并沿用原 `LUNA_HOME`，不要重新初始化。支持 [GET 与 SYNC 文件导入 / Offline import](BANK.md)。For Plaid, install the ZIP marked Plaid manually and keep the existing ledger path. The original ZIP and same-version update checks do not include this patch.
+
 **额外收益**　按原平台查询 `rewardOffers` 和 `rewardTasks`。长期活动记实际收益，兼职按净额入账。查看[项目与到账操作手册](../desktop/docs/assistant-entry/housekeeper-records/SKILL.md)。
 
 [通过 AI 或 CLI 更新 Luna / Update Luna with AI or CLI](UPDATE.md)
@@ -36,7 +38,7 @@ Luna 让 Dot、脚本和其他已获授权的助手在没有桌面界面的电�
 
 - 核对 `status` 后运行 `node luna.cjs guide --user "$profile"`。用户能随时改动、撤销[个人规则](PREFERENCES.md)，升级不需要改动随包文件。用 `profile set-zone --user ID --zone America/Los_Angeles` 可单独指定此资料的时区。提醒时区在提醒设置中单独选择。
 - [加卡](CARDS.md)会匹配产品并核对原始来源编号。[专属优惠](OFFERS.md)可按商家查，渠道、分类都可留空。“这张券用了”可只登记已用，不写支出或到账。插件文件导入要核对目标和变更。
-- [银行文件](BANK.md)支持经授权导入 Finances 格式的美元交易 JSON。先预览、确认账户与变动，再提交、查询。旧命令 bank-preview 仍只做内存预演。两种功能均不连接银行。
+- [银行文件](BANK.md)支持 Finances 和 Plaid Transactions GET / SYNC 的美元交易 JSON。通过 `bank preview` 预览，核对账户与变动后再提交、查询。旧命令 `bank-preview` 仍只做内存预演。两种功能均不连接银行。
 - [分段接单、主设备、规则同步和异机恢复](CONTINUITY.md)支持选择主设备、单独选择规则共享和提醒分工。旧客户端需要先升级。
 
 ## 第一次使用
@@ -139,6 +141,7 @@ node cards-acceptance.cjs
 node offer-acceptance.cjs
 node bank-acceptance.cjs
 node bank-file-acceptance.cjs
+node plaid-acceptance.cjs
 node continuity-acceptance.cjs
 node handoff-acceptance.cjs
 node clock-acceptance.cjs

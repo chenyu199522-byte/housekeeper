@@ -202,7 +202,7 @@ export function bankSpendingPreview(user: User, ledger: readonly Transaction[], 
   }
   // A posted credit needs an explicit bank refund ID, or an explicit bank refund label and a unique
   // same-card, same-merchant, exact full purchase match. Missing rows and unlabeled credits prove nothing.
-  const refunds = records.filter(r=>!r.source.pending&&r.state==='review'&&r.source.direction==='inflow'&&
+  const refunds = records.filter(r=>!r.plaidReview&&!r.source.pending&&r.state==='review'&&r.source.direction==='inflow'&&
     !!r.source.postedDate&&Number.isSafeInteger(r.source.cents)&&r.source.cents>0&&eligible(r)&&
     !['transfer','settlement','interest'].includes(r.source.kind)&&
     !['transfer_transaction_id','transfer_to_account_id','transfer_counterparty_entity_id'].some(k=>!!r.source.raw[k]));

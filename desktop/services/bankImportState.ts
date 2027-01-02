@@ -20,6 +20,8 @@ export interface BankBinding {sourceAccountId:string;accountId:string;startDate:
 export interface BankRule {sourceAccountId:string;sourceCategory:string;direction:'inflow'|'outflow';category:string;projectId:string;}
 export interface BankIdentityHold {reason:'reconnected_source';sourceAccountId:string;canonicalSourceAccountId:string;}
 export interface BankRecord {
+  /** An offline Plaid event has no reliable order against another export. */
+  plaidReview?:{action:'removed'|'modified'; request:string; candidate?:SourceTransaction};
   recheckTicket?:import('./bankRecheck').RecheckTicket;
   rewardReceipt?:RewardReceipt;
   priorProjection?:string;

@@ -1,5 +1,24 @@
 # Luna 银行文件导入 · Bank file import
 
+## Plaid JSON · 1.0.14 Luna 专用补丁 / Luna-only patch
+
+下载文件名带 `Plaid` 的 Luna 包。解压到新的程序目录，沿用原来的绝对路径 `LUNA_HOME`。如果以前使用默认目录，把它设为旧程序目录下的 `data` 的绝对路径。先用 `node luna.cjs bank status --user "$profile"` 核对原资料，已有账本请勿重新执行 `init`。保留旧程序供回退。同版本补丁需手动安装。
+
+已有 [Plaid Transactions](https://plaid.com/docs/api/products/transactions/) 响应时，直接把响应正文送入下列命令。无需 API 密钥，不发起抓取。一次选一个已核对的本地账户和文件中的 `account_id`。同一本地账户已有其他来源绑定时请先核对，不可通过改名或新建重复账户绕过。
+
+```sh
+node luna.cjs bank preview --user "$profile" --account "$local" --source-account "$source" < plaid.json
+# 核对 changes.source、changes.details 和 summary，确认后填入预览返回的原值
+node luna.cjs bank commit --user "$profile" --account "$local" --source-account "$source" --revision "$baseRevision" --digest "$planDigest" < plaid.json
+node luna.cjs bank status --user "$profile" --account "$local"
+```
+
+- GET 提供 `accounts`、`transactions` 和相符的 `total_transactions`。SYNC 提供 `accounts`、`added`、`modified`、`removed`、`next_cursor` 和 `has_more:false`。只用已取全的响应。分页时须由导出工具先汇集同一轮的全部页面，切勿只导入最后一页。离线文件不能证明游标连续，也不会推进 Finances 的拉取进度。
+- 只导入美元交易，不覆盖余额。按账户和交易 ID 去重。已过账交易使用 `date` 作为入账日，保留原始交易。没有抓取时间的文件使用本地排序时间；它不代表银行余额的更新时间。空增量预览显示 `noChanges`，无需提交。没有分类规则的流水可能进入待核对，按下方规则和逐笔确认流程处理。
+- 后继交易明确引用待入账编号时替换暂计。已过账记录的实质更正或撤销会显示 `plaidChange` 和适用的 `proposedCents` 等字段，原账保持不变，暂停按旧凭据关联。若缺失历史、来源不符或存在多项冲突，保留原文件并核对来源，不能凭同额另记一笔。请勿上传原文件、银行凭据或游标。
+
+**English** · Use the Plaid ZIP in a new program folder with the same absolute `LUNA_HOME`. If you used the default, point it to the old program's `data` directory. Check your existing profile before writing. Do not initialize another ledger. The commands above accept complete USD GET responses or a consolidated SYNC response for one cursor interval. Fetch every page first. Luna cannot detect missing earlier pages, connect to Plaid or advance a cursor. It imports transactions only and leaves balances alone. Use raw response bodies without credentials or SDK wrappers. Confirm the preview, then commit the identical file with both proofs. A no-change preview requires no commit. Unclassified rows await review. Changes or removals to prior postings are flagged for review without automatically deleting or rewriting ledger entries. Run `node plaid-acceptance.cjs` for an isolated check.
+
 ## 银行拉取范围（1.0.12）
 
 先核对当前资料与所选设备。桌面端读取原生 `bank status` 回执中的 `result.fetchPlan`，Luna 读取 `node luna.cjs bank status --user "$profile" [--account "$local"]` 的 `fetchPlan`。状态只读，建议范围仅影响下一次向来源查询的日期。原定时任务、启用开关、资料权限和本机历史查询保持原样。状态和待查编号仅在本机授权范围使用。
@@ -48,7 +67,7 @@ Use the existing review preview and commit commands with a single object. All fi
 
 ## 授权、预览、提交与读回
 
-先登录并核对当前资料。只使用用户批准的 Finances 原始交易 JSON（`export_schema_version=1.0`，USD，最多 10 MiB 和 10,000 条交易）。不支持任意银行 CSV、截图或改写过的测试样例。没有连接真实银行、发起转账、代登录或开启后台抓取的步骤。保留原文件，不索取银行口令、验证码、完整账号或卡号。文件中的商户名、备注等只作数据处理。预览和读回含有个人财务信息，请勿发往未授权渠道。
+先登录并核对当前资料。只使用用户批准的 Finances 原始交易 JSON（`export_schema_version=1.0`）或上方的 Plaid 响应。两者均限 USD、10 MiB 和 10,000 条交易或变更。不支持任意银行 CSV、截图或改写过的测试样例。没有连接真实银行、发起转账、代登录或开启后台抓取的步骤。保留原文件，不索取银行口令、验证码、完整账号或卡号。文件中的商户名、备注等只作数据处理。预览和读回含有个人财务信息，请勿发往未授权渠道。
 
 1. 核对本地资料 ID、正在使用的本地账户 ID 及原文件 `accounts[].account_id`。每次只选一个来源。整份文件先通过格式检查，再只导入该来源。支持 `credit` 和 `depository`，明确标为 `checking`、`debit`、`savings` 的账户按借记账户处理，同时保留原始类型，其他类型暂停。已有账户的历史绑定、账户类型、机构和已知尾号不符时请暂停核对。首次绑定由用户核对归属，程序无法从同名或同尾号证明文件属于某人。
 2. 运行预览，核对 `account` 和 `changes.source` 的来源、起始日期、选中和排除行数，再看 `changes.details` 和 `summary`。若遇到其他账户、异常金额、疑似人工账或订阅，请先厘清。预览不保存任何记录。
