@@ -1,0 +1,74 @@
+name: Luna 1.0.14 signed Plaid add-on
+on:
+  push:
+    branches: [release/luna-plaid-114]
+    paths: ['.github/workflows/luna-plaid-114.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'chenyu199522-byte/housekeeper' && github.ref == 'refs/heads/release/luna-plaid-114'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      GIT_CONFIG_KEY_1: url.https://github.com/.insteadOf
+      GIT_CONFIG_VALUE_1: ssh://git@github.com/
+      ZIP: Housekeeper-1.0.14-Luna-Linux-x64-Plaid.zip
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: a6c4e6303b08fc7fee208cd5ae381e43351d178f
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build just the CLI from the fixed source
+        run: |
+          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund --fetch-retries=2
+          node luna/build.cjs "$RUNNER_TEMP/build"
+          python3 luna/package.py "$RUNNER_TEMP/build" "$RUNNER_TEMP/delivery"
+      - name: Verify reproducibility and publisher signature before testing
+        run: |
+          cd "$RUNNER_TEMP/delivery"
+          mv Housekeeper-1.0.14-Luna-Linux-x64.zip "$ZIP"
+          echo "97fab2963d2761c088e124fa747e736edcbc8c799a6455104d97480c16f59194  $ZIP" > "$ZIP.sha256"
+          sha256sum -c "$ZIP.sha256"
+          echo '6J2Hbdn1vuc2uB/pgFOS3/bmz20qsr5r7AURzdTNt/kLvZgKWP3UogXAv6b4d3Xi0dM2c3Q3oz9APjUTVSaxCg==' | base64 -d > "$ZIP.sha256.sig"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$GITHUB_WORKSPACE/desktop/electron/updates/public.pem" -sigfile "$ZIP.sha256.sig" -in "$ZIP.sha256"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/installed"
+      - name: Test the signed ZIP with disposable ledgers
+        run: |
+          cd "$RUNNER_TEMP/installed"
+          node plaid-acceptance.cjs
+          node bank-file-acceptance.cjs
+          node review-test.cjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: signed-luna
+          path: ${{ runner.temp }}/delivery/*-Plaid.zip*
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+  append:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Append the exact three verified assets without replacing any existing file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: Housekeeper-1.0.14-Luna-Linux-x64-Plaid.zip
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n signed-luna
+          test "$(sha256sum "$ZIP" | cut -d' ' -f1)" = 97fab2963d2761c088e124fa747e736edcbc8c799a6455104d97480c16f59194
+          test "$(base64 -w0 "$ZIP.sha256.sig")" = '6J2Hbdn1vuc2uB/pgFOS3/bmz20qsr5r7AURzdTNt/kLvZgKWP3UogXAv6b4d3Xi0dM2c3Q3oz9APjUTVSaxCg=='
+          test "$(cat "$ZIP.sha256")" = "97fab2963d2761c088e124fa747e736edcbc8c799a6455104d97480c16f59194  $ZIP"
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v1.0.14 --jq .object.sha)" = cd1963f9fe2d81ec5d8d4caf9633cfda307a4e3e
+          gh release upload v1.0.14 "$ZIP.sha256" "$ZIP.sha256.sig" "$ZIP" -R "$GITHUB_REPOSITORY"
